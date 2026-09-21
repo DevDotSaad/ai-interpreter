@@ -1,0 +1,31 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.egg-info/
+
+# Node
+node_modules/
+.next/
+out/
+dist/
+build/
+.vercel/
+
+# Secrets - never commit provider keys
+.env
+.env.local
+.env*.local
+
+# Phase 0 generated audio
+phase0/test_tone.wav
+phase0/*.captured.wav
+
+# Local models / caches
+models/
+.cache/
+
+# OS
+Thumbs.db
+desktop.ini

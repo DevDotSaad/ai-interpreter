@@ -1,0 +1,6 @@
+# Phase 0 - outgoing audio path de-risk only.
+# Deliberately minimal: no STT/LLM deps yet, so this venv stays small
+# and installs in under a minute on a low-RAM machine.
+sounddevice==0.5.1
+soundfile==0.12.1
+numpy==2.1.3

@@ -1,0 +1,51 @@
+# Universal AI Interpreter
+
+Real-time AI interpreter for online calls. Urdu ↔ English first.
+
+You speak your language; the other person hears and reads the conversation in
+theirs — as a layer over Zoom, Meet, Teams and Discord rather than a
+replacement for them.
+
+Built to `Universal_AI_Interpreter_PRD_SRS_v1.pdf`. This is a new, separate
+codebase; the Thelaywala SalesCoach project is a read-only reference only.
+
+## Stack
+
+| Layer | Technology |
+|---|---|
+| Desktop | Electron + React + TypeScript |
+| Local AI worker | Python sidecar (faster-whisper) |
+| Web + dashboard | Next.js + TypeScript + Tailwind |
+| Backend | Supabase (Postgres + Auth) |
+| Deploy | Vercel (web) |
+
+## Build order
+
+| Phase | Scope | State |
+|---|---|---|
+| **0** | Virtual-cable outgoing audio path + echo behaviour | **In progress** — blocked on driver install |
+| 1 | Incoming direction: system audio → local STT → translation → captions | Not started |
+| 2 | Outgoing direction: mic → STT → translation → TTS → virtual cable | Not started |
+| 3 | Auth, usage/cost metering, processing modes, fallback, dashboard | Not started |
+| 4 | Remaining PRD s6.1 MVP scope | Not started |
+
+Out of scope throughout (PRD s6.2): voice cloning, macOS, browser extension,
+official platform API integrations, CRM/summary features, fine-tuning, mobile.
+
+## Layout
+
+```
+docs/
+  machine-profile.md            hardware profile + local model sizing
+  salescoach-reuse-report.md    what carries over from SalesCoach, what does not
+phase0/
+  README.md                     Phase 0 instructions and findings
+  list_devices.py               enumerate audio endpoints, detect the cable
+  make_test_audio.py            generate a test clip via Windows SAPI
+  play_to_device.py             play a file into a chosen playback device
+  echo_probe.py                 measure digital and acoustic echo paths
+```
+
+## Start here
+
+See [`phase0/README.md`](phase0/README.md).
