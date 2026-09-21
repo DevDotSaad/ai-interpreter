@@ -46,25 +46,64 @@ def describe(index: int, dev: dict, default_in: int, default_out: int) -> str:
     return f"  [{index:>3}] {dev['name']}  ({hostapi})  [{', '.join(tags)}]"
 
 
-def find_cable(devices) -> dict:
-    """Return the playback ('input' end) and capture ('output' end) of the cable."""
-    play_into = None   # we PLAY into this -> "CABLE Input", has output channels
-    record_from = None  # Zoom/we RECORD from this -> "CABLE Output", has input channels
+# Windows exposes every endpoint once per host API. They are not equivalent:
+# measured on the dev machine, WASAPI reports ~2-3 ms device latency at 48 kHz
+# while MME reports ~90 ms at 44.1 kHz and truncates names to 31 chars. With a
+# 1-3 s end-to-end voice budget (PRD s13) that difference is worth taking, so
+# WASAPI wins whenever it is available. WDM-KS is excluded: it is the raw
+# kernel-streaming layer and refused streams outright in early testing.
+HOSTAPI_PREFERENCE = ("Windows WASAPI", "Windows DirectSound", "MME")
 
+
+def _hostapi_rank(dev: dict) -> int:
+    name = sd.query_hostapis(dev["hostapi"])["name"]
+    return HOSTAPI_PREFERENCE.index(name) if name in HOSTAPI_PREFERENCE else len(HOSTAPI_PREFERENCE)
+
+
+def _endpoint(i: int, d: dict, channels_key: str) -> dict:
+    return {"index": i, "name": d["name"], "channels": d[channels_key],
+            "samplerate": int(d["default_samplerate"]),
+            "hostapi": sd.query_hostapis(d["hostapi"])["name"]}
+
+
+def find_cable(devices) -> dict:
+    """Return the playback ('input' end) and capture ('output' end) of the cable,
+    choosing the lowest-latency host API that exposes each."""
+    plays, records = [], []
     for i, d in enumerate(devices):
         name = d["name"].lower()
         if not any(h in name for h in VIRTUAL_HINTS):
             continue
+        if _hostapi_rank(d) >= len(HOSTAPI_PREFERENCE):
+            continue
         # "CABLE Input" is a playback endpoint -> exposes output channels.
-        if "cable input" in name and d["max_output_channels"] > 0 and play_into is None:
-            play_into = {"index": i, "name": d["name"], "channels": d["max_output_channels"],
-                         "samplerate": int(d["default_samplerate"])}
+        # ("CABLE In 16ch" is VB-Audio's multichannel variant; we want the stereo one.)
+        if "cable input" in name and d["max_output_channels"] > 0:
+            plays.append((_hostapi_rank(d), i, d))
         # "CABLE Output" is a recording endpoint -> exposes input channels.
-        if "cable output" in name and d["max_input_channels"] > 0 and record_from is None:
-            record_from = {"index": i, "name": d["name"], "channels": d["max_input_channels"],
-                           "samplerate": int(d["default_samplerate"])}
+        if "cable output" in name and d["max_input_channels"] > 0:
+            records.append((_hostapi_rank(d), i, d))
 
+    play_into = _endpoint(*min(plays, key=lambda t: t[:2])[1:], "max_output_channels") if plays else None
+    record_from = _endpoint(*min(records, key=lambda t: t[:2])[1:], "max_input_channels") if records else None
     return {"play_into": play_into, "record_from": record_from}
+
+
+def wasapi_twin(index: int, direction: str) -> int:
+    """Return the WASAPI instance of the same physical endpoint, if there is one.
+
+    PortAudio's "default device" is usually the MME instance (higher latency,
+    31-char truncated name). Match on the name prefix MME keeps.
+    direction: "in" or "out".
+    """
+    devices = sd.query_devices()
+    base = devices[index]["name"][:31].rstrip().lower()
+    key = "max_input_channels" if direction == "in" else "max_output_channels"
+    for i, d in enumerate(devices):
+        if (sd.query_hostapis(d["hostapi"])["name"] == "Windows WASAPI"
+                and d[key] > 0 and d["name"].lower().startswith(base)):
+            return i
+    return index
 
 
 def main() -> int:
@@ -108,7 +147,7 @@ def main() -> int:
     ok = True
     if cable["play_into"]:
         c = cable["play_into"]
-        print(f"  PLAY INTO   -> [{c['index']}] {c['name']}")
+        print(f"  PLAY INTO   -> [{c['index']}] {c['name']}  ({c['hostapi']}, {c['samplerate']} Hz)")
         print(f"                 (the app writes translated TTS here)")
     else:
         print("  PLAY INTO   -> MISSING ('CABLE Input' playback endpoint not found)")
@@ -116,7 +155,7 @@ def main() -> int:
 
     if cable["record_from"]:
         c = cable["record_from"]
-        print(f"  RECORD FROM -> [{c['index']}] {c['name']}")
+        print(f"  RECORD FROM -> [{c['index']}] {c['name']}  ({c['hostapi']}, {c['samplerate']} Hz)")
         print(f"                 (select this as the microphone inside Zoom/Meet/Teams)")
     else:
         print("  RECORD FROM -> MISSING ('CABLE Output' recording endpoint not found)")

@@ -36,6 +36,24 @@ Two things here matter for the product:
   digital path from output back into capture — exactly the echo loop PRD s22.3
   warns about. The echo probe checks for this.
 
+## Audio path measurements (Phase 0)
+
+Measured after VB-Audio Virtual Cable was installed, output on Speakers
+(Realtek) at 23 % volume, mic at 82 %.
+
+| Item | Value |
+|---|---|
+| Host API to use | **WASAPI** — ~2–3 ms device latency at 48 kHz. MME reports ~90 ms at 44.1 kHz and truncates device names. WDM-KS refuses streams. |
+| Cable endpoints | `CABLE Input` [14] / `CABLE Output` [17], WASAPI, 48 kHz stereo |
+| System-audio capture | PyAudioWPatch WASAPI loopback works here (`Speakers (Realtek) [Loopback]`, 48 kHz) — the SalesCoach capture path carries over |
+| Laptop speaker → mic | **114 ms** with a freshly reset mic processing chain; **296–376 ms** after it had been running a while. The air gap is ~1 ms; the rest is this laptop's audio processing. |
+| Mic processing | Waves MaxxAudio + Realtek + Intel SST. Its shared-mode chain drifted into a state that added ~250 ms latency *and* injected cable audio into the mic; opening the mic in exclusive mode reset it. Details: `phase0/RESULTS.md` §5. |
+| Free RAM during tests | 175–585 MB — scheduling stalls are plausible and show up in the timing tests |
+
+For echo gating, size the hold time to the worst case observed (~550 ms
+arrival), not the best: an outgoing-STT gate that closes too early lets the
+tail of our own translated voice get transcribed.
+
 ## What this implies for local models
 
 No CUDA means `faster-whisper` runs on CPU with `int8`, using CTranslate2. On 4

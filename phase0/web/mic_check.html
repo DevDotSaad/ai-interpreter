@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CABLE Output mic check</title>
+<style>
+  :root { color-scheme: light dark; --fg: #1d1d1f; --bg: #fafafa; --muted: #6e6e73; --ok: #1a7f37; --bad: #b42318; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #f5f5f7; --bg: #161618; --muted: #a1a1a6; --ok: #3fb950; --bad: #f85149; } }
+  body { font: 15px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); max-width: 44rem; margin: 0 auto; padding: 2rem 1rem; }
+  h1 { font-size: 1.25rem; margin: 0 0 .25rem; }
+  p { color: var(--muted); margin: 0 0 1.25rem; }
+  button { font: inherit; padding: .5rem 1rem; cursor: pointer; }
+  #bar { height: 14px; background: color-mix(in srgb, var(--fg) 12%, transparent); border-radius: 7px; overflow: hidden; margin: 1rem 0 .25rem; }
+  #fill { height: 100%; width: 0; background: var(--ok); transition: width 80ms linear; }
+  #status.bad { color: var(--bad); }
+  pre { font-size: 12px; color: var(--muted); white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Can a browser call app use CABLE Output as its microphone?</h1>
+<p>Selects "CABLE Output (VB-Audio Virtual Cable)" through getUserMedia - the same API Google Meet
+uses to open a mic - and shows its live level. Play anything into CABLE Input and the bar should move.</p>
+<button id="go">Start</button>
+<div id="bar"><div id="fill"></div></div>
+<div id="status">idle</div>
+<pre id="log"></pre>
+<script>
+// Readable by the test harness via window.__state.
+window.__state = { status: "idle", device: null, inputs: [], levels: [], error: null };
+const $ = (id) => document.getElementById(id);
+
+function show(msg, bad) { $("status").textContent = msg; $("status").className = bad ? "bad" : ""; }
+
+async function start() {
+  const st = window.__state;
+  try {
+    // Labels are hidden until mic permission is granted once.
+    const unlock = await navigator.mediaDevices.getUserMedia({ audio: true });
+    unlock.getTracks().forEach((t) => t.stop());
+
+    const inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
+    st.inputs = inputs.map((d) => d.label);
+    $("log").textContent = "audio inputs visible to the browser:\n  " + st.inputs.join("\n  ");
+
+    const cable = inputs.find((d) => /CABLE Output/i.test(d.label));
+    if (!cable) { st.status = "no-cable"; show("CABLE Output is not visible to the browser", true); return; }
+    st.device = cable.label;
+
+    // Processing off: we want to see exactly what arrives, as a call app would before its own DSP.
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: {
+      deviceId: { exact: cable.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const ctx = new AudioContext();
+    await ctx.resume();
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    const buf = new Float32Array(analyser.fftSize);
+
+    st.status = "listening";
+    st.t0 = performance.now();
+    show("listening on: " + cable.label);
+    setInterval(() => {
+      analyser.getFloatTimeDomainData(buf);
+      let e = 0; for (const v of buf) e += v * v;
+      const db = 10 * Math.log10(e / buf.length + 1e-12);
+      st.levels.push([Math.round(performance.now() - st.t0), +db.toFixed(1)]);
+      if (st.levels.length > 1200) st.levels.shift();
+      $("fill").style.width = Math.max(0, Math.min(100, (db + 80) * 1.25)) + "%";
+    }, 100);
+  } catch (e) {
+    st.status = "error"; st.error = String(e); show("error: " + e, true);
+  }
+}
+$("go").addEventListener("click", start);
+</script>
+</body>
+</html>

@@ -7,14 +7,10 @@ doing so create an echo loop?**
 This is the one part of the PRD with no equivalent in SalesCoach, so it is
 tested in isolation first.
 
-## Status
+## Results
 
-| Step | State |
-|---|---|
-| 1. Install VB-Audio Virtual Cable | **Blocked — needs you.** Driver install requires admin + reboot. |
-| 2. Play generated audio into the cable | Scripts written and working; untested against a cable that does not exist yet. |
-| 3. Confirm a call app can select it as a mic | Waiting on step 1. |
-| 4. Echo behaviour | Harness written. Path A blocked on step 1; Path B inconclusive so far (see below). |
+See [RESULTS.md](RESULTS.md) for the measured numbers and what they mean for
+Phase 2. This file covers how to run everything.
 
 ## Setup
 
@@ -22,106 +18,61 @@ tested in isolation first.
 cd phase0
 py -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe -m pip install PyAudioWPatch          # speaker loopback tap
+.venv\Scripts\python.exe -m pip install -r requirements-stt.txt # only for transcribe_captures.py
 ```
 
-## Step 1 — install the virtual cable (you need to do this one)
+VB-Audio Virtual Cable must be installed (admin + reboot):
+<https://vb-audio.com/Cable/> → run `VBCABLE_Setup_x64.exe` as administrator →
+Install Driver → reboot.
 
-This is a kernel audio driver: it needs an admin UAC prompt and a reboot, so it
-is not something to automate from here.
+## Scripts, in the order to run them
 
-1. Download from the vendor directly: <https://vb-audio.com/Cable/>
-2. Unzip.
-3. Right-click `VBCABLE_Setup_x64.exe` → **Run as administrator**.
-4. Click *Install Driver*, accept the Windows driver prompt.
-5. **Reboot.** The endpoints do not appear reliably until you do.
+| Step | Script | What it answers |
+|---|---|---|
+| 1 | `list_devices.py` | Is the cable installed? Which WASAPI endpoints are its two ends? |
+| 2 | `make_test_audio.py` | Generates `test_tone.wav` with Windows SAPI — no API key, no download |
+| 3 | `cable_loopback.py` | Does audio written to CABLE Input arrive intact at CABLE Output? |
+| 3b | `cable_timing_diag.py` | Does that audio arrive with timing slips, and what output buffer prevents them? |
+| 3c | `web/mic_check.html` | Can a real call-app API (browser `getUserMedia`, as Google Meet uses) open CABLE Output as its mic? |
+| 4 | `echo_probe.py` | Does our generated audio reach the real mic — via the cable, via the speakers? |
+| 4b | `transcribe_captures.py` | If it leaks, does faster-whisper actually turn the leak into text? |
+| 4c | `mic_path_diag.py` | Is the laptop's own mic processing creating an echo path? (resets it as a side effect — read its docstring) |
 
-Then confirm it took:
+Helpers: `signal_check.py` (level, correlation, sync signals, integrity
+tracking), `multitrack.py` (independent-stream recorder), `player.py`
+(separate-process player).
 
-```bash
-.venv\Scripts\python.exe list_devices.py
-```
+### The naming trap
 
-Expected after install — two new endpoints:
+The cable is a virtual sound card. **CABLE Input** is a *playback* device — the
+app writes translated voice into it. **CABLE Output** is a *recording* device —
+Zoom/Meet/Teams select it as their microphone. Two ends of one pipe.
 
-- `CABLE Input (VB-Audio Virtual Cable)` — a **playback** device. We write TTS here.
-- `CABLE Output (VB-Audio Virtual Cable)` — a **recording** device. Zoom reads its mic here.
+## Method notes — read before trusting any number
 
-The naming is genuinely confusing. The cable is a virtual sound card: its
-*Input* is the jack you plug a source into, its *Output* is the jack a recorder
-listens to. Two ends of one pipe.
+Measuring audio leakage turned out to be easy to get wrong. Each of these gave a
+confidently wrong answer during Phase 0 before being caught:
 
-Exit code `0` means both ends were found, `2` means not installed.
+1. **Failed playback reads as "no echo".** If the output stream never starts,
+   the mic records a quiet room. Every probe now checks that playback actually
+   happened, and treats "mic got quieter than baseline" as *inconclusive*.
+2. **Speech-vs-speech correlation.** SAPI voices are nearly monotone, so speech
+   shifted by one pitch period (~11.7 ms) correlates almost perfectly. That
+   caused false "corrupted" verdicts on a perfect copy, and it also let a
+   person talking in the room pass as our clip. Detection now uses a noise
+   burst or a frequency sweep, which correlate with nothing but themselves.
+3. **`sd.play()` stops a running `sd.rec()`.** sounddevice's convenience
+   functions share one global stream, so a "record the mic while playing"
+   test recorded ~0.2 s and then zeros, and reported that as clean.
+4. **Full-duplex `sd.playrec()` across two devices contaminates its own
+   capture.** With mic-in / cable-out in one stream, the mic side contained our
+   playback while a tap on the speakers showed they were silent. Every
+   measurement now uses independent streams (`multitrack.py`), and the echo
+   probe plays from a **separate process** (`player.py`).
+5. **PortAudio's default ~22 ms output buffer causes timing slips** when feeding
+   the cable on this machine, and PortAudio reports no underflow when it
+   happens. Buffer size is now an explicit parameter everywhere.
 
-## Step 2 — generate a test clip
-
-```bash
-.venv\Scripts\python.exe make_test_audio.py
-```
-
-Uses the SAPI voices already on Windows, so Phase 0 needs no API key and no
-third-party download. Writes `test_tone.wav` with a deliberately distinctive
-phrase (`"...marker seven seven seven"`) so that a later transcript match is
-unambiguous.
-
-## Step 3 — play into the cable and check it in a call app
-
-```bash
-.venv\Scripts\python.exe play_to_device.py --cable --loop 5
-```
-
-While that loops, in Zoom (or Meet/Teams/Discord):
-
-1. Settings → Audio → Microphone → select **CABLE Output (VB-Audio Virtual Cable)**
-2. Watch the input level meter, or use Zoom's *Test Mic*.
-3. The meter should move in time with the clip.
-
-If the meter moves, the outgoing path works and Phase 2 has somewhere to send
-TTS audio.
-
-## Step 4 — echo probe
-
-```bash
-.venv\Scripts\python.exe echo_probe.py
-```
-
-Measures two separate echo paths against a room-noise baseline, because they
-carry very different risk and very different fixes:
-
-- **Path A — digital.** Play into the cable, record the real mic. Expected to be
-  clean: they are separate Windows endpoints. If this ever shows bleed, some
-  machine setting is routing output back into capture — `Stereo Mix`, or
-  *Listen to this device*. This machine **does** expose a `Stereo Mix` endpoint,
-  so it is worth confirming rather than assuming.
-
-- **Path B — acoustic.** Play through the speakers, record the real mic. This is
-  the path that actually bites: PRD s22.1 sends translated voice to the user's
-  own output, and if that is on speakers, the mic hears it and re-translates it.
-
-Useful flags: `--mic N`, `--speakers N` (indices from `list_devices.py`), and
-`--skip-acoustic`.
-
-### A note on trusting this script
-
-An earlier version of the probe reported a confident "clean" for Path B when
-playback had silently failed and the mic had simply recorded a quiet room. It
-now distinguishes three outcomes rather than two:
-
-- **clean** — audio demonstrably played, mic did not pick it up
-- **BLEED DETECTED** — mic level rose ≥ 6 dB over baseline
-- **INVALID / INCONCLUSIVE** — the stream errored, or the mic went *quieter*
-  than baseline while audio was supposedly playing, meaning nothing was emitted
-
-The third case is the important one. A false "no echo" here would propagate a
-wrong assumption into Phase 2, where it is expensive to unpick.
-
-## Result so far
-
-Path B has been run three times on this machine and is **inconclusive**, not
-clean. Cause: default output is a Bluetooth P9 headset at 25 % volume, and the
-laptop speakers produced nothing the mic could measure (mic level came in
-2–8 dB *below* the room baseline each time).
-
-To get a real Path B answer, set Windows output to **Speakers (Realtek)**, raise
-volume to a normal call level, disconnect or ignore the Bluetooth headset, and
-re-run. That result is the one that decides whether "recommend headphones" is a
-suggestion or a hard requirement.
+Every capture is saved as `*.captured.wav` (gitignored) so results can be
+listened to, not just read.

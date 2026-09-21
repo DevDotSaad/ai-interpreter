@@ -1,0 +1,6 @@
+# Optional Phase 0 add-on: the re-transcription check (transcribe_captures.py).
+# Kept separate from requirements.txt so the core audio-routing probe stays
+# small. faster-whisper is the STT engine the product itself will use.
+faster-whisper==1.1.0
+# faster-whisper 1.1.0 imports requests but does not declare it.
+requests==2.32.3

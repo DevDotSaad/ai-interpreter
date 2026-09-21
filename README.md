@@ -23,7 +23,7 @@ codebase; the Thelaywala SalesCoach project is a read-only reference only.
 
 | Phase | Scope | State |
 |---|---|---|
-| **0** | Virtual-cable outgoing audio path + echo behaviour | **In progress** — blocked on driver install |
+| **0** | Virtual-cable outgoing audio path + echo behaviour | **Measured** — one step (Zoom mic check) needs a human. See [`phase0/RESULTS.md`](phase0/RESULTS.md) |
 | 1 | Incoming direction: system audio → local STT → translation → captions | Not started |
 | 2 | Outgoing direction: mic → STT → translation → TTS → virtual cable | Not started |
 | 3 | Auth, usage/cost metering, processing modes, fallback, dashboard | Not started |
@@ -39,11 +39,17 @@ docs/
   machine-profile.md            hardware profile + local model sizing
   salescoach-reuse-report.md    what carries over from SalesCoach, what does not
 phase0/
-  README.md                     Phase 0 instructions and findings
+  README.md                     how to run the Phase 0 probes, method notes
+  RESULTS.md                    measured results and Phase 2 implications
   list_devices.py               enumerate audio endpoints, detect the cable
   make_test_audio.py            generate a test clip via Windows SAPI
   play_to_device.py             play a file into a chosen playback device
-  echo_probe.py                 measure digital and acoustic echo paths
+  cable_loopback.py             does audio written to the cable arrive intact?
+  cable_timing_diag.py          timing slips vs how the cable is fed
+  echo_probe.py                 does generated audio reach the real mic?
+  transcribe_captures.py        would faster-whisper re-transcribe a leak?
+  mic_path_diag.py              is the laptop's mic processing an echo path?
+  web/mic_check.html            browser getUserMedia check on CABLE Output
 ```
 
 ## Start here
