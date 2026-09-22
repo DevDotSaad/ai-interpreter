@@ -23,7 +23,7 @@ codebase; the Thelaywala SalesCoach project is a read-only reference only.
 
 | Phase | Scope | State |
 |---|---|---|
-| **0** | Virtual-cable outgoing audio path + echo behaviour | **Measured** — one step (Zoom mic check) needs a human. See [`phase0/RESULTS.md`](phase0/RESULTS.md) |
+| **0** | Virtual-cable outgoing audio path + echo behaviour | **Complete** — see [`phase0/RESULTS.md`](phase0/RESULTS.md) |
 | 1 | Incoming direction: system audio → local STT → translation → captions | Not started |
 | 2 | Outgoing direction: mic → STT → translation → TTS → virtual cable | Not started |
 | 3 | Auth, usage/cost metering, processing modes, fallback, dashboard | Not started |
