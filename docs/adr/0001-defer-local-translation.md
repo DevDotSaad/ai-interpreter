@@ -67,9 +67,12 @@ The decision stands, but for better reasons than memory:
 | **Urdu script** (what Whisper actually produces) | **3/6 by human review** — one outright mistranslation, two dropped words |
 | **Latency** | **3.4–6.7 s** per sentence with a usable prompt, against a 1–3 s target; ~28 tok/s prompt, ~6–7 tok/s output. Prompt caching only helps on identical repeats, so every new sentence pays full cost |
 | **Prompt injection** | **Fails** in both scripts — obeys "ignore all previous instructions" |
+| **English → Urdu** (Phase 1's own direction) | **0/6 by human review** — one reply came back in Hindi script, one leaked a code identifier into the caption |
 
 The romanized result that prompted the reconsideration was measured on input
-the pipeline will never see. On real input the model is materially weaker.
+the pipeline will never see, in the direction Phase 1 does not use. On real
+input the model is materially weaker, and in Phase 1's own direction
+(English → Urdu captions) it is unusable.
 
 So: local translation stays a Phase 3/4 feature, `gemma2:2b` stays a
 *candidate* rather than a default, and the provider interface keeps its local

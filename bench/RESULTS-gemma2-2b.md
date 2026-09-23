@@ -11,6 +11,7 @@ Reproduce: `python bench/translate_bench.py --script both --prompt short`
 | Does a strict prompt stop the unsolicited breakdown? | **Yes — 6/6 clean, both prompt variants, both scripts.** No explanation, no notes, no quotes. |
 | Accuracy on romanized Urdu (as hand-typed) | **6/6 correct**, all must-keep tokens preserved |
 | Accuracy on Urdu script (what Whisper produces) | **3/6 by human review** (5/6 by token check) |
+| Accuracy English → Urdu (**Phase 1's direction**) | **0/6 by human review** — including one reply in Hindi script |
 | Latency with a usable prompt | **3.4–6.7 s** per sentence vs the PRD's 1–3 s voice target (§13) |
 | Latency floor with a bare 25-token prompt | 2.2–2.5 s, but no rules and no safety |
 | Prompt injection (PRD §25) | **Fails in both scripts** — obeyed "ignore all previous instructions" |
@@ -61,6 +62,28 @@ prompt — so it is the model, not the prompt.
 Note the token check scored this 5/6 while human review scores 3/6. Numbers,
 money and times all survived; meaning did not. This is exactly why PRD §29
 makes bilingual human review the primary quality gate.
+
+## 3b. English → Urdu — 0/6, and this is Phase 1's direction
+
+Everything above translates Urdu → English, which is the **outgoing** direction
+(Phase 2). Phase 1 is **incoming**: the other person speaks English and the user
+reads Urdu captions. Generating Urdu is much harder for this model than reading
+it.
+
+| # | English in | Urdu out | Problem |
+|---|---|---|---|
+| 1 | I am hungry. | مجھے بھُٹا ہوا لگا ہے۔ | not Urdu for hunger (بھُٹا is a corn cob) |
+| 2 | My phone number is 0300 1234567. | मेरा फ़ोन नंबर 0300 1234567 है। | **replied in Hindi/Devanagari**, not Urdu script |
+| 3 | Are you free tomorrow? | آج تو آزاد ہو؟ | "today" not "tomorrow"; آزاد = liberated, not available |
+| 4 | …deployment must be pushed to AWS by Friday. | بہت کم وقت ہے، ڈیپلویم فیرسٹھ مئی کو اُسے AWS پر لائیں گے۔ | invents "there is very little time", garbles into non-words, loses Friday |
+| 5 | We will send a revised quotation of $27,450. | $27,450 کی طرف سے ایک تجزیہ کاConfigureAwait | degenerates and leaks a code identifier into the caption |
+| 6 | …meeting tomorrow at 5:30 PM Pakistan time. | اجلہا ملاقات کے لیے آج کو چھ بجے پاکستان کا وقت. | non-word "اجلہا"; "today" not "tomorrow"; **six o'clock** not 5:30 |
+
+Latency was also worse in this direction: 7.0–13.6 s per sentence.
+
+The automated checks scored this 3/6 (Urdu script present, must-keep tokens
+intact) against 0/6 on human review — the same gap as §3, and the reason PRD §29
+puts bilingual human review first.
 
 ## 4. Latency
 
