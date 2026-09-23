@@ -34,3 +34,7 @@ desktop.ini
 
 # Benchmark raw output (regenerate with bench/format_matrix.py --json-out)
 bench/results-*.json
+
+# TTS artefacts: voice models and generated audio (regenerate with bench/tts_bench.py)
+bench/voices/
+bench/tts_samples/

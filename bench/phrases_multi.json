@@ -1,0 +1,69 @@
+{
+  "note": "The same six golden phrases (PRD s29) in each launch language. The non-English sentences were authored by Claude and need native-speaker review before they are treated as a reference set - they are the INPUT for the X->English direction, so an error here would be scored against the translator unfairly.",
+  "english": [
+    "I am hungry.",
+    "My phone number is 0300 1234567.",
+    "Are you free tomorrow?",
+    "The client said the deployment must be pushed to AWS by Friday.",
+    "We will send a revised quotation of $27,450.",
+    "Let's schedule the meeting tomorrow at 5:30 PM Pakistan time."
+  ],
+  "expect_english": [
+    ["hungry"],
+    ["0300", "1234567"],
+    ["free", "tomorrow"],
+    ["AWS"],
+    ["27,450"],
+    ["5:30"]
+  ],
+  "languages": {
+    "hi": {
+      "name": "Hindi",
+      "script": "deva",
+      "phrases": [
+        "मुझे भूख लगी है।",
+        "मेरा फ़ोन नंबर 0300 1234567 है।",
+        "क्या आप कल खाली हैं?",
+        "क्लाइंट ने कहा कि डिप्लॉयमेंट शुक्रवार तक AWS पर पुश करनी है।",
+        "हम $27,450 का संशोधित कोटेशन भेजेंगे।",
+        "मीटिंग कल शाम 5:30 बजे पाकिस्तान समय पर रखते हैं।"
+      ]
+    },
+    "ar": {
+      "name": "Arabic",
+      "script": "arab",
+      "phrases": [
+        "أنا جائع.",
+        "رقم هاتفي هو 0300 1234567.",
+        "هل أنت متفرغ غدًا؟",
+        "قال العميل إنه يجب رفع النشر إلى AWS بحلول يوم الجمعة.",
+        "سنرسل عرض سعر منقح بقيمة $27,450.",
+        "لنحدد موعد الاجتماع غدًا الساعة 5:30 مساءً بتوقيت باكستان."
+      ]
+    },
+    "es": {
+      "name": "Spanish",
+      "script": "latn",
+      "phrases": [
+        "Tengo hambre.",
+        "Mi número de teléfono es 0300 1234567.",
+        "¿Estás libre mañana?",
+        "El cliente dijo que el despliegue debe subirse a AWS antes del viernes.",
+        "Enviaremos una cotización revisada de $27,450.",
+        "Programemos la reunión mañana a las 5:30 PM hora de Pakistán."
+      ]
+    },
+    "fr": {
+      "name": "French",
+      "script": "latn",
+      "phrases": [
+        "J'ai faim.",
+        "Mon numéro de téléphone est le 0300 1234567.",
+        "Es-tu libre demain ?",
+        "Le client a dit que le déploiement doit être poussé sur AWS d'ici vendredi.",
+        "Nous enverrons un devis révisé de $27,450.",
+        "Planifions la réunion demain à 17:30, heure du Pakistan."
+      ]
+    }
+  }
+}
