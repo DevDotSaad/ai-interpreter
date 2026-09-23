@@ -1,8 +1,8 @@
 # ADR 0001 — Defer local translation to Phase 3/4
 
-- **Status:** Accepted
+- **Status:** Accepted — reaffirmed 2026-09-23 on stronger evidence (see *Update*)
 - **Date:** 2026-09-23
-- **PRD refs:** §17 (model plan), §18–19 (processing modes, routing), §13 (latency), §29 (benchmarks)
+- **PRD refs:** §17 (model plan), §18–19 (processing modes, routing), §13 (latency), §29 (benchmarks), §25 (prompt injection)
 
 ## Context
 
@@ -51,6 +51,29 @@ golden phrases (§29) to choose the product default.
 - "Local/Privacy mode" (§18) cannot be demonstrated on this machine; it needs a
   second test machine before it can be claimed in marketing (§11 rule: do not
   advertise untested capability).
+
+## Update — gemma2:2b tested the same day
+
+`gemma2:2b` (1.6 GB) *does* run on this machine, which overturned the original
+"no local model fits" reasoning. It was benchmarked properly against the golden
+phrases; full results in [`bench/RESULTS-gemma2-2b.md`](../../bench/RESULTS-gemma2-2b.md).
+
+The decision stands, but for better reasons than memory:
+
+| Finding | Detail |
+|---|---|
+| Output cleanliness | **Solved.** A strict prompt plus a `\n\n` stop sequence removes the unsolicited breakdown — 6/6 clean |
+| Romanized Urdu | 6/6 correct |
+| **Urdu script** (what Whisper actually produces) | **3/6 by human review** — one outright mistranslation, two dropped words |
+| **Latency** | **3.4–6.7 s** per sentence with a usable prompt, against a 1–3 s target; ~28 tok/s prompt, ~6–7 tok/s output. Prompt caching only helps on identical repeats, so every new sentence pays full cost |
+| **Prompt injection** | **Fails** in both scripts — obeys "ignore all previous instructions" |
+
+The romanized result that prompted the reconsideration was measured on input
+the pipeline will never see. On real input the model is materially weaker.
+
+So: local translation stays a Phase 3/4 feature, `gemma2:2b` stays a
+*candidate* rather than a default, and the provider interface keeps its local
+slot. Re-benchmark against the same golden set when revisited.
 
 ## Alternatives considered
 

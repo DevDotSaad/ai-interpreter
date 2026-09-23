@@ -39,6 +39,10 @@ docs/
   machine-profile.md            hardware profile + local model sizing
   salescoach-reuse-report.md    what carries over from SalesCoach, what does not
   adr/                          architecture decision records (PRD s37)
+bench/
+  phrases_ur_en.json            golden Urdu-English phrases (PRD s29)
+  translate_bench.py            benchmark a translation provider on them
+  RESULTS-gemma2-2b.md          local gemma2:2b benchmark, 2026-09-23
 phase0/
   README.md                     how to run the Phase 0 probes, method notes
   RESULTS.md                    measured results and Phase 2 implications
