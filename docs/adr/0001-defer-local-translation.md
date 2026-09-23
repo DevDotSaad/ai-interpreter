@@ -1,6 +1,6 @@
 # ADR 0001 — Defer local translation to Phase 3/4
 
-- **Status:** Accepted — reaffirmed 2026-09-23 on stronger evidence (see *Update*)
+- **Status:** **Superseded by [ADR 0003](0003-fully-local-stack.md) (2026-09-24)** — local Argos with digit repair is now the default translation path from Phase 1 onward, not a Phase 3/4 candidate. The reasoning below stands for *gemma2:2b*; it was the LLM route that failed, not the local route.
 - **Date:** 2026-09-23
 - **PRD refs:** §17 (model plan), §18–19 (processing modes, routing), §13 (latency), §29 (benchmarks), §25 (prompt injection)
 

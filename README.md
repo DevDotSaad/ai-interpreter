@@ -14,9 +14,10 @@ codebase; the Thelaywala SalesCoach project is a read-only reference only.
 | Layer | Technology |
 |---|---|
 | Desktop | Electron + React + TypeScript |
-| Local AI worker | Python sidecar (faster-whisper) |
+| Local AI worker | Python sidecar: faster-whisper (STT), Argos (translation), Piper/Coqui (TTS) |
 | Web + dashboard | Next.js + TypeScript + Tailwind |
 | Backend | Supabase (Postgres + Auth) |
+| Cloud AI | **none** — the pipeline is fully local and offline ([ADR 0003](docs/adr/0003-fully-local-stack.md)) |
 | Deploy | Vercel (web) |
 
 ## Build order
@@ -48,6 +49,9 @@ bench/
   RESULTS-gemma2-2b.md          local gemma2:2b benchmark
   RESULTS-gemini.md             Gemini benchmark
   RESULTS-libretranslate.md     LibreTranslate/Argos benchmark
+  masking.py                    protect numbers/names across translation
+  argos_masked_bench.py         does that protection actually hold?
+  RESULTS-argos-masking.md      number-protection results
 phase0/
   README.md                     how to run the Phase 0 probes, method notes
   RESULTS.md                    measured results and Phase 2 implications

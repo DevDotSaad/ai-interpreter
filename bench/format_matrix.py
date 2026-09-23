@@ -7,8 +7,6 @@ Runs the same six golden phrases (PRD s29) through six configurations:
   Roman Urdu   -> English      (for comparison with earlier hand tests)
   English -> Urdu script       (Phase 1 captions; the PRD's canonical format)
   English -> Hindi script      (Devanagari)
-  English -> Roman Urdu        (Latin letters, Urdu vocabulary)
-  English -> Roman Hindi       (Latin letters, Hindi vocabulary)
 
 What is checked automatically:
   - script:  which scripts appear in the output, and whether that matches the
@@ -184,7 +182,7 @@ def main() -> int:
     ap.add_argument("--provider", default="gemini", choices=("gemini", "ollama", "argos"))
     ap.add_argument("--model", default="argos", help="model id (ignored for argos)")
     ap.add_argument("--configs", default="all",
-                    help="comma list of ur2en,roman2en,en2urdu,en2hindi,en2roman_urdu,en2roman_hindi")
+                    help="comma list of ur2en,roman2en,en2urdu,en2hindi")
     ap.add_argument("--phrases", default="all",
                     help="1-based phrase numbers to run, e.g. 2,4,6 - for working "
                          "within a provider's daily request quota")
@@ -210,9 +208,9 @@ def main() -> int:
         ("roman2en", "ROMAN URDU -> ENGLISH", "roman", "english", to_english["roman"]),
         ("en2urdu", "ENGLISH -> URDU SCRIPT", "english", "urdu", EN_SOURCES),
         ("en2hindi", "ENGLISH -> HINDI SCRIPT", "english", "hindi", EN_SOURCES),
-        ("en2roman_urdu", "ENGLISH -> ROMAN URDU", "english", "roman_urdu", EN_SOURCES),
-        ("en2roman_hindi", "ENGLISH -> ROMAN HINDI", "english", "roman_hindi", EN_SOURCES),
     ]
+    # Roman Urdu / Roman Hindi were dropped as targets: ADR 0002 makes script
+    # the canonical format, and the pipeline is script-only (Urdu, Hindi).
     wanted = {c.strip() for c in args.configs.split(",")} if args.configs != "all" else None
     if args.phrases != "all":
         keep = [int(x) - 1 for x in args.phrases.split(",")]
