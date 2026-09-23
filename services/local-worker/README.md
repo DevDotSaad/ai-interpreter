@@ -43,7 +43,7 @@ Whisper downloads itself on first use. The script is idempotent.
 directory fails with `[WinError 206] The filename or extension is too long`
 partway through, leaving a half-installed environment — some of these packages
 (onnxruntime especially) have very long internal paths. Either clone somewhere
-short like `C:\devi-interpreter`, or enable Windows long-path support.
+short like `C:/dev/ai-interpreter`, or enable Windows long-path support.
 
 ## Run it
 
