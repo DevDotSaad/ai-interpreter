@@ -38,3 +38,6 @@ bench/results-*.json
 # TTS artefacts: voice models and generated audio (regenerate with bench/tts_bench.py)
 bench/voices/
 bench/tts_samples/
+
+# Generated test audio for the worker self-test
+services/local-worker/samples/

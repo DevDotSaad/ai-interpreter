@@ -1,0 +1,13 @@
+{
+  "name": "ai-interpreter-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Phase 1 captions overlay: local STT, translation and voice",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.4.11"
+  }
+}

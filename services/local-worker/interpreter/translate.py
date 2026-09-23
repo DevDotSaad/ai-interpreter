@@ -1,0 +1,130 @@
+"""Local translation via Argos, with the protections the benchmarks required.
+
+Every language pair carries a measured status. Pairs that are known broken are
+refused with a reason rather than silently producing garbage - the Spanish
+es->en package returns "mainstremainstre..." for every input, including "Hola.",
+and there is no other version in the Argos index.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+
+from . import protect
+
+# Measured in bench/RESULTS-multilang.md. "ok" = build on it, "review" = works
+# but needs a native-speaker pass, "broken" = refuse.
+PAIR_STATUS: dict[tuple[str, str], tuple[str, str]] = {
+    ("fr", "en"): ("ok", ""),
+    ("en", "fr"): ("ok", ""),
+    ("en", "es"): ("ok", ""),
+    ("es", "en"): ("broken",
+                   "The Spanish->English model is defective: it returns a repeating "
+                   "loop for every input. Spanish is supported outgoing only."),
+    ("hi", "en"): ("review", "Hindi is usable but unreviewed; expect occasional errors."),
+    ("en", "hi"): ("review", "Hindi is usable but unreviewed; expect occasional errors."),
+    ("ar", "en"): ("ok", ""),
+    ("en", "ar"): ("review",
+                   "English->Arabic needs the glossary; product names were mistranslated "
+                   "without it."),
+}
+
+LANGUAGE_NAMES = {"en": "English", "fr": "French", "es": "Spanish",
+                  "hi": "Hindi", "ar": "Arabic", "ur": "Urdu"}
+
+# Output whose most repeated token exceeds this share is degenerate, not a
+# translation. Healthy output measured 0.33-0.50; the broken pair hits 1.00.
+REPETITION_LIMIT = 0.45
+
+
+class UnsupportedPair(RuntimeError):
+    pass
+
+
+@dataclass
+class Translation:
+    text: str
+    source_text: str
+    src: str
+    tgt: str
+    warnings: list[str] = field(default_factory=list)
+    repetition: float = 0.0
+    ms: float = 0.0
+
+
+class Translator:
+    """Argos with name masking and digit repair applied around it."""
+
+    def __init__(self, glossary: list[str] | None = None, allow_review: bool = True):
+        self.glossary = glossary
+        self.allow_review = allow_review
+        self._checked: set[tuple[str, str]] = set()
+
+    @staticmethod
+    def status(src: str, tgt: str) -> tuple[str, str]:
+        return PAIR_STATUS.get((src, tgt), ("unknown",
+                                            "This language pair has not been benchmarked."))
+
+    def ensure_available(self, src: str, tgt: str) -> None:
+        state, reason = self.status(src, tgt)
+        if state == "broken":
+            raise UnsupportedPair(reason)
+        if state == "unknown" and not self.allow_review:
+            raise UnsupportedPair(reason)
+        if (src, tgt) in self._checked:
+            return
+        import argostranslate.package as pkg
+        installed = {(p.from_code, p.to_code) for p in pkg.get_installed_packages()}
+        if (src, tgt) not in installed:
+            raise UnsupportedPair(
+                f"No local model installed for {LANGUAGE_NAMES.get(src, src)} -> "
+                f"{LANGUAGE_NAMES.get(tgt, tgt)}. Install it with argostranslate.")
+        self._checked.add((src, tgt))
+
+    def translate(self, text: str, src: str, tgt: str) -> Translation:
+        self.ensure_available(src, tgt)
+        import argostranslate.translate as at
+
+        t0 = time.perf_counter()
+        warnings: list[str] = []
+
+        masked, names = protect.mask_names(text, self.glossary)
+        raw = at.translate(masked, src, tgt)
+        restored, lost = protect.unmask_names(raw, names)
+        if lost:
+            warnings.append(f"names lost in translation: {lost}")
+
+        # Digit repair is conservative by design: when the counts disagree it
+        # does nothing, which is what keeps legitimate localisation intact
+        # (French "27 450 $" for "$27,450", "17h30" for "5:30 PM").
+        final, problems = protect.repair_digits(text, restored)
+        warnings.extend(problems)
+
+        rep = protect.repetition_ratio(final)
+        if rep >= REPETITION_LIMIT:
+            warnings.append(f"output looks degenerate (repetition {rep:.2f}); discarding")
+            final = ""
+
+        state, reason = self.status(src, tgt)
+        if state == "review" and reason:
+            warnings.append(reason)
+
+        return Translation(text=final, source_text=text, src=src, tgt=tgt,
+                           warnings=warnings, repetition=rep,
+                           ms=(time.perf_counter() - t0) * 1000)
+
+
+def available_pairs() -> list[dict]:
+    """What this installation can actually do, with its measured status."""
+    import argostranslate.package as pkg
+    out = []
+    for p in pkg.get_installed_packages():
+        state, reason = Translator.status(p.from_code, p.to_code)
+        out.append({
+            "from": p.from_code, "to": p.to_code,
+            "from_name": LANGUAGE_NAMES.get(p.from_code, p.from_code),
+            "to_name": LANGUAGE_NAMES.get(p.to_code, p.to_code),
+            "status": state, "note": reason,
+        })
+    return out

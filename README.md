@@ -25,7 +25,7 @@ codebase; the Thelaywala SalesCoach project is a read-only reference only.
 | Phase | Scope | State |
 |---|---|---|
 | **0** | Virtual-cable outgoing audio path + echo behaviour | **Complete** — see [`phase0/RESULTS.md`](phase0/RESULTS.md) |
-| 1 | Incoming direction: system audio → local STT → translation → captions | Not started |
+| 1 | Incoming direction: system audio → local STT → translation → captions + voice | **In progress** — French |
 | 2 | Outgoing direction: mic → STT → translation → TTS → virtual cable | Not started |
 | 3 | Auth, usage/cost metering, processing modes, fallback, dashboard | Not started |
 | 4 | Remaining PRD s6.1 MVP scope | Not started |
@@ -56,6 +56,13 @@ bench/
   RESULTS-multilang.md          Hindi/Arabic/Spanish/French translation results
   tts_bench.py                  Piper vs Coqui, intelligibility + latency
   RESULTS-tts.md                voice-engine comparison and recommendation
+services/local-worker/          Phase 1 Python worker (STT, translation, TTS)
+  README.md                     how to run it, and the design notes
+  run_worker.py                 entry point; emits JSON-lines events
+  interpreter/protect.py        number repair + name masking
+  interpreter/translate.py      Argos with per-pair measured status
+  interpreter/pipeline.py       capture -> caption -> voice, with the echo gate
+apps/desktop/                   Electron captions overlay
 phase0/
   README.md                     how to run the Phase 0 probes, method notes
   RESULTS.md                    measured results and Phase 2 implications

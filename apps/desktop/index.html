@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI Interpreter — captions</title>
+<style>
+  :root { color-scheme: dark; --bg: rgba(18,18,20,0.92); --fg: #f2f2f4; --muted: #9a9aa2;
+          --line: rgba(255,255,255,0.10); --ok: #3fb950; --warn: #d29922; --bad: #f85149; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; color: var(--fg);
+         background: var(--bg); height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+           border-bottom: 1px solid var(--line); -webkit-app-region: drag; }
+  header .spacer { flex: 1; }
+  button { -webkit-app-region: no-drag; font: inherit; color: var(--fg); cursor: pointer;
+           background: rgba(255,255,255,0.08); border: 1px solid var(--line);
+           border-radius: 6px; padding: 4px 10px; }
+  button:hover { background: rgba(255,255,255,0.14); }
+  button[disabled] { opacity: .45; cursor: default; }
+  #dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  #dot.live { background: var(--ok); }
+  #dot.error { background: var(--bad); }
+  #state { color: var(--muted); font-size: 12px; }
+  #meter { height: 3px; background: rgba(255,255,255,0.08); }
+  #meterfill { height: 100%; width: 0; background: var(--ok); transition: width .15s linear; }
+  #captions { flex: 1; overflow-y: auto; padding: 10px; display: flex;
+              flex-direction: column; gap: 10px; }
+  .caption { border-left: 2px solid var(--line); padding-left: 9px; }
+  .translated { font-size: 16px; }
+  .source { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .meta { color: var(--muted); font-size: 11px; margin-top: 3px; }
+  .warn { color: var(--warn); font-size: 11px; margin-top: 3px; }
+  .bad { color: var(--bad); }
+  .empty { color: var(--muted); font-size: 13px; margin: auto; text-align: center; padding: 0 20px; }
+  footer { border-top: 1px solid var(--line); padding: 5px 10px; color: var(--muted);
+           font-size: 11px; display: flex; gap: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <span id="dot"></span>
+  <strong id="pair">French → English</strong>
+  <span id="state">idle</span>
+  <span class="spacer"></span>
+  <button id="go">Start</button>
+  <button id="min">–</button>
+  <button id="x">×</button>
+</header>
+<div id="meter"><div id="meterfill"></div></div>
+<div id="captions"><div class="empty" id="empty">Press Start, then play or join a call.
+  The other side’s French is transcribed, translated to English, shown here and spoken.</div></div>
+<footer><span id="stats">no segments yet</span><span class="spacer"></span><span id="mode"></span></footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const api = window.interpreter;          // absent when opened in a plain browser
+let running = false, segments = 0;
+
+function setState(text, cls) {
+  $("state").textContent = text;
+  $("dot").className = cls || "";
+}
+
+function addCaption(ev) {
+  $("empty")?.remove();
+  const el = document.createElement("div");
+  el.className = "caption";
+  const t = ev.timing_ms || {};
+  const total = [t.stt && `STT ${t.stt}ms`, t.translate && `MT ${t.translate}ms`,
+                 t.tts && `TTS ${t.tts}ms`].filter(Boolean).join(" · ");
+  el.innerHTML = `
+    <div class="translated"></div>
+    <div class="source"></div>
+    <div class="meta">${ev.audio_seconds ?? "?"}s audio · ${total}${ev.spoken ? " · spoken" : ""}</div>`;
+  el.querySelector(".translated").textContent = ev.translated_text || "(no translation)";
+  el.querySelector(".source").textContent = ev.source_text || "";
+  for (const w of ev.warnings || []) {
+    const warn = document.createElement("div");
+    warn.className = "warn";
+    warn.textContent = "⚠ " + w;
+    el.appendChild(warn);
+  }
+  $("captions").appendChild(el);
+  $("captions").scrollTop = $("captions").scrollHeight;
+  segments += 1;
+  $("stats").textContent = `${segments} segment${segments === 1 ? "" : "s"}`;
+}
+
+function addNotice(text, bad) {
+  $("empty")?.remove();
+  const el = document.createElement("div");
+  el.className = "caption";
+  el.innerHTML = `<div class="${bad ? "warn bad" : "warn"}"></div>`;
+  el.firstElementChild.textContent = (bad ? "✕ " : "⚠ ") + text;
+  $("captions").appendChild(el);
+  $("captions").scrollTop = $("captions").scrollHeight;
+}
+
+function handle(ev) {
+  switch (ev.type) {
+    case "caption": addCaption(ev); break;
+    case "mic_level": {
+      const pct = Math.max(0, Math.min(100, (ev.db + 60) * 1.6));
+      $("meterfill").style.width = pct + "%";
+      break;
+    }
+    case "status":
+      if (ev.state === "listening") { setState("listening", "live"); running = true; $("go").textContent = "Stop"; }
+      else if (ev.state === "capturing") setState(`capturing ${ev.component}`, "live");
+      else if (ev.state === "model_loaded") setState(`${ev.component} ready (${Math.round(ev.ms)}ms)`);
+      else if (ev.state === "starting") setState("starting…");
+      else if (ev.state === "stopped" || ev.state === "exited") {
+        setState("stopped"); running = false; $("go").textContent = "Start"; $("go").disabled = false;
+      }
+      break;
+    case "notice": addNotice(ev.message); break;
+    case "error": setState("error", "error"); addNotice(`${ev.component}: ${ev.message}`, true); break;
+    case "demo": $("mode").textContent = ev.state === "far_end_speaking" ? "demo: far end speaking" : "demo"; break;
+  }
+}
+
+$("go").onclick = async () => {
+  if (!api) return addNotice("Not running inside the desktop app.", true);
+  $("go").disabled = true;
+  if (running) { await api.stop(); return; }
+  setState("starting…");
+  const r = await api.start({ from: "fr", to: "en" });
+  if (!r.ok) { setState("error", "error"); addNotice(r.error, true); $("go").disabled = false; }
+  else $("go").disabled = false;
+};
+$("min").onclick = () => api?.minimize();
+$("x").onclick = () => (api ? api.close() : window.close());
+
+if (api) {
+  api.onEvent(handle);
+  api.onLog((line) => console.log("[worker]", line));
+} else {
+  // Opened outside Electron (e.g. to check the layout): show what a caption
+  // looks like rather than an empty shell.
+  setState("preview — not connected to the worker");
+  addCaption({
+    translated_text: "The client said the deployment must be pushed to AWS by Friday.",
+    source_text: "Le client a dit que le déploiement doit être poussé sur AWS d'ici vendredi.",
+    audio_seconds: 4.7, timing_ms: { stt: 980, translate: 120, tts: 640 }, spoken: true,
+    warnings: [],
+  });
+  addCaption({
+    translated_text: "My phone number is 0300 1234567.",
+    source_text: "Mon numéro de téléphone est le 0300 1234567.",
+    audio_seconds: 5.8, timing_ms: { stt: 1120, translate: 95 },
+    warnings: ["numbers not repairable: source has 2 span(s), output has 1"],
+  });
+}
+</script>
+</body>
+</html>
