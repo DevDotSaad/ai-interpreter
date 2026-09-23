@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .audio_in import TARGET_RATE, Microphone, SystemAudio
+from .audio_in import TARGET_RATE, Capture, _to_16k_mono
 from .stt import Segmenter, Transcriber, Utterance
 from .translate import Translator, UnsupportedPair
 from .tts import Speaker
@@ -48,9 +48,10 @@ class Pipeline:
         self.segmenter = Segmenter()
         self.speaker: Speaker | None = None
         self.transcriber: Transcriber | None = None
-        self.sources: list = []
+        self.capture: Capture | None = None
         self.dropped_blocks = 0
         self._mic_level_at = 0.0
+        self._system_level_at = 0.0
         self._running = False
 
     # ------------------------------------------------------------- lifecycle
@@ -72,30 +73,33 @@ class Pipeline:
             self.emit({"type": "status", "state": "model_loaded", "component": "piper",
                        "ms": (time.perf_counter() - t0) * 1000})
 
+        # First translation in a process loads stanza (~4.7s measured); doing it
+        # here keeps it off the user's first sentence, which then runs in ~0.2s.
+        t0 = time.perf_counter()
+        self.translator.translate("Bonjour.", self.cfg.src_lang, self.cfg.tgt_lang)
+        self.emit({"type": "status", "state": "model_loaded", "component": "argos",
+                   "ms": (time.perf_counter() - t0) * 1000})
+
         state, note = Translator.status(self.cfg.src_lang, self.cfg.tgt_lang)
         if note:
             self.emit({"type": "notice", "pair_status": state, "message": note})
 
     def start_audio(self) -> None:
-        system = SystemAudio(self.q)
-        system.start()
-        self.sources.append(system)
-        if self.cfg.capture_mic:
-            mic = Microphone(self.q, self.cfg.mic_device)
-            mic.start()
-            self.sources.append(mic)
-        time.sleep(0.6)                       # let the streams open and report
-        for s in self.sources:
-            if s.error:
-                self.emit({"type": "error", "component": s.name_, "message": s.error})
-            else:
-                self.emit({"type": "status", "state": "capturing", "component": s.name_,
-                           "device": s.device_name})
+        self.capture = Capture(self.q, want_mic=self.cfg.capture_mic,
+                               mic_index=self.cfg.mic_device)
+        self.capture.start()
+        for name, device in self.capture.devices.items():
+            self.emit({"type": "status", "state": "capturing", "component": name,
+                       "device": device})
+        for name, err in self.capture.reader_errors().items():
+            self.emit({"type": "error", "component": name, "message": err})
+        if "system" not in self.capture.devices:
+            raise RuntimeError("system audio (WASAPI loopback) could not be opened")
 
     def stop(self) -> None:
         self._running = False
-        for s in self.sources:
-            s.stop()
+        if self.capture is not None:
+            self.capture.stop()
 
     # -------------------------------------------------------------- main loop
     def run(self, seconds: float | None = None) -> None:
@@ -106,15 +110,32 @@ class Pipeline:
             if seconds and time.perf_counter() - started > seconds:
                 break
             try:
-                name, ts, block = self.q.get(timeout=0.25)
+                name, ts, raw, channels, rate = self.q.get(timeout=0.25)
             except queue.Empty:
+                self._close_pending()
                 continue
+            block = _to_16k_mono(raw, channels, rate)
             if name == "mic":
                 self._on_mic(block, ts)
-                continue
-            self._on_system(block, ts)
+            else:
+                self._on_system(block, ts)
+            # Every iteration, not only when the queue drains: the microphone
+            # keeps delivering blocks even when the system audio has gone
+            # silent, so waiting for an empty queue would never close an
+            # utterance while the mic is open.
+            self._close_pending()
         self.emit({"type": "status", "state": "stopped",
                    "dropped_blocks_while_speaking": self.dropped_blocks})
+
+    def _close_pending(self) -> None:
+        """Cut a pending utterance once the far end has gone quiet."""
+        if self.speaker is not None and self.speaker.gate_open():
+            return
+        pending = self.segmenter.tick(time.perf_counter())
+        if pending is not None:
+            self.emit({"type": "vad", "state": "utterance",
+                       "seconds": round(pending.seconds, 2)})
+            self.handle_utterance(pending)
 
     def _on_mic(self, block: np.ndarray, ts: float) -> None:
         # Phase 1 shows the level only; transcribing the mic is Phase 2.
@@ -131,8 +152,16 @@ class Pipeline:
             self.dropped_blocks += 1
             self.segmenter.reset()
             return
+        rms = float(np.sqrt(np.mean(block * block))) if block.size else 0.0
+        level = 20 * np.log10(rms) if rms > 1e-6 else -120.0
+        if ts - self._system_level_at > 1.0:
+            self._system_level_at = ts
+            self.emit({"type": "system_level", "db": round(level, 1),
+                       "floor_db": round(self.segmenter.floor_db, 1)})
         utterance = self.segmenter.push(block, ts)
         if utterance is not None:
+            self.emit({"type": "vad", "state": "utterance", 
+                       "seconds": round(utterance.seconds, 2)})
             self.handle_utterance(utterance)
 
     # ------------------------------------------------------------- one segment
@@ -140,6 +169,8 @@ class Pipeline:
         heard_at = time.perf_counter()
         text, stt_ms = self.transcriber.transcribe(utt.audio)
         if not text:
+            self.emit({"type": "vad", "state": "no_speech_recognised",
+                       "seconds": round(utt.seconds, 2), "stt_ms": round(stt_ms)})
             return None
 
         try:

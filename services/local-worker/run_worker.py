@@ -92,8 +92,10 @@ def demo(cfg: Config, text: str) -> int:
 
 
 def cfg_seconds(text: str) -> float:
-    # Enough for the far end to speak, be transcribed, translated and spoken back.
-    return 18.0 + len(text) / 12.0
+    # Long enough for the far end to speak, be transcribed, translated, AND for
+    # the English reply to play while we are still listening - otherwise the
+    # echo gate never gets exercised and the demo proves less than it looks.
+    return 35.0 + len(text) / 10.0
 
 
 def main() -> int:
@@ -106,7 +108,8 @@ def main() -> int:
     ap.add_argument("--no-mic", action="store_true")
     ap.add_argument("--output-device", type=int, default=None)
     ap.add_argument("--seconds", type=float, default=None, help="stop after N seconds")
-    ap.add_argument("--selftest", metavar="WAV")
+    ap.add_argument("--selftest", metavar="WAV", nargs="+",
+                    help="one or more files; later ones show warm timings")
     ap.add_argument("--demo", metavar="TEXT", nargs="?", const="Bonjour, je m'appelle Marie.")
     ap.add_argument("--devices", action="store_true")
     args = ap.parse_args()
@@ -122,12 +125,16 @@ def main() -> int:
         if args.selftest:
             pipe = Pipeline(cfg, emit)
             pipe.prepare()
-            result = pipe.process_wav(pathlib.Path(args.selftest))
-            if result is None:
-                emit({"type": "error", "component": "selftest",
-                      "message": "no speech recognised in that file"})
-                return 1
-            return 0
+            ok = 0
+            for i, wav in enumerate(args.selftest):
+                emit({"type": "selftest", "file": pathlib.Path(wav).name,
+                      "run": i + 1, "warm": i > 0})
+                if pipe.process_wav(pathlib.Path(wav)) is not None:
+                    ok += 1
+                else:
+                    emit({"type": "error", "component": "selftest",
+                          "message": f"no speech recognised in {wav}"})
+            return 0 if ok else 1
         if args.demo is not None:
             return demo(cfg, args.demo)
 

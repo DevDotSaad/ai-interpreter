@@ -5,14 +5,23 @@ the part that is genuinely hard on Windows and it already works: PyAudioWPatch
 opens the default render endpoint as a WASAPI *loopback* input, which is what
 the other participant's voice arrives on.
 
-Both sources are converted to the 16 kHz mono float32 that Whisper wants, using
-the same chain SalesCoach used (int16 -> mono downmix -> polyphase resample).
+Both streams share ONE PyAudio instance and run in PortAudio's own callback
+mode. Two earlier designs crashed the process with an access violation
+(0xC0000005):
+  - a PyAudio instance per source, created from that source's own thread -
+    PortAudio's global init is not thread-safe;
+  - blocking read() in reader threads - shutdown then closes a stream while a
+    thread is still parked inside read().
+Callbacks avoid both: nothing is created off-thread, and stopping is a plain
+stop_stream() from the caller with no thread to unblock.
+
+Audio is converted to the 16 kHz mono float32 Whisper wants, using the same
+chain SalesCoach used (int16 -> mono downmix -> polyphase resample).
 """
 
 from __future__ import annotations
 
 import queue
-import threading
 import time
 
 import numpy as np
@@ -32,72 +41,72 @@ def _to_16k_mono(raw: bytes, channels: int, rate: int) -> np.ndarray:
     return (a / 32768.0).astype(np.float32)
 
 
-class _Source(threading.Thread):
-    """Common plumbing: read a WASAPI stream, publish 16 kHz mono blocks."""
+class Capture:
+    """Owns the PyAudio instance and both input streams."""
 
-    def __init__(self, name: str, out: queue.Queue):
-        super().__init__(daemon=True)
-        self.name_ = name
+    def __init__(self, out: queue.Queue, want_mic: bool = True,
+                 mic_index: int | None = None):
         self.out = out
-        self._stop = threading.Event()
-        self.error: str | None = None
-        self.device_name = ""
-        self.level_db = -120.0
+        self.want_mic = want_mic
+        self.mic_index = mic_index
+        self._pa = None
+        self._streams: list = []
+        self.devices: dict[str, str] = {}
+        self.errors: dict[str, str] = {}
+
+    def _open(self, pyaudio, info, name: str) -> None:
+        rate = int(info["defaultSampleRate"])
+        channels = int(info["maxInputChannels"])
+        chunk = max(256, int(rate * 0.1))
+
+        def callback(in_data, frame_count, time_info, status, _n=name,
+                     _c=channels, _r=rate):
+            # Kept deliberately light: timestamp and hand off. Conversion and
+            # resampling happen on the consumer side.
+            self.out.put((_n, time.perf_counter(), in_data, _c, _r))
+            return (None, pyaudio.paContinue)
+
+        stream = self._pa.open(format=pyaudio.paInt16, channels=channels, rate=rate,
+                               input=True, input_device_index=info["index"],
+                               frames_per_buffer=chunk, stream_callback=callback)
+        self._streams.append(stream)
+        self.devices[name] = info["name"]
+
+    def start(self) -> None:
+        import pyaudiowpatch as pyaudio
+        self._pa = pyaudio.PyAudio()
+
+        try:
+            self._open(pyaudio, self._pa.get_default_wasapi_loopback(), "system")
+        except Exception as e:
+            self.errors["system"] = f"{type(e).__name__}: {e}"
+
+        if self.want_mic:
+            try:
+                info = (self._pa.get_device_info_by_index(self.mic_index)
+                        if self.mic_index is not None
+                        else self._pa.get_default_input_device_info())
+                self._open(pyaudio, info, "mic")
+            except Exception as e:
+                self.errors["mic"] = f"{type(e).__name__}: {e}"
+
+        for s in self._streams:
+            s.start_stream()
 
     def stop(self) -> None:
-        self._stop.set()
-
-    def _open(self, pa):
-        raise NotImplementedError
-
-    def run(self) -> None:
-        import pyaudiowpatch as pyaudio
-        pa = pyaudio.PyAudio()
-        stream = None
-        try:
-            info = self._open(pa)
-            rate, channels, index = int(info["defaultSampleRate"]), int(info["maxInputChannels"]), info["index"]
-            self.device_name = info["name"]
-            chunk = max(256, int(rate * 0.1))
-            stream = pa.open(format=pyaudio.paInt16, channels=channels, rate=rate,
-                             input=True, input_device_index=index, frames_per_buffer=chunk)
-            while not self._stop.is_set():
-                raw = stream.read(chunk, exception_on_overflow=False)
-                block = _to_16k_mono(raw, channels, rate)
-                rms = float(np.sqrt(np.mean(block * block))) if block.size else 0.0
-                self.level_db = 20 * np.log10(rms) if rms > 1e-6 else -120.0
-                self.out.put((self.name_, time.perf_counter(), block))
-        except Exception as e:                       # surfaced, never swallowed
-            self.error = f"{type(e).__name__}: {e}"
-        finally:
+        for s in self._streams:
             try:
-                if stream is not None:
-                    stream.stop_stream()
-                    stream.close()
+                s.stop_stream()
+                s.close()
             except Exception:
                 pass
-            pa.terminate()
+        self._streams.clear()
+        if self._pa is not None:
+            try:
+                self._pa.terminate()
+            except Exception:
+                pass
+            self._pa = None
 
-
-class SystemAudio(_Source):
-    """The other participant: a loopback of whatever the speakers are playing."""
-
-    def __init__(self, out: queue.Queue):
-        super().__init__("system", out)
-
-    def _open(self, pa):
-        return pa.get_default_wasapi_loopback()
-
-
-class Microphone(_Source):
-    """The user's own voice. Captured in Phase 1 for level only - transcribing
-    it is the outgoing direction, which is Phase 2."""
-
-    def __init__(self, out: queue.Queue, device_index: int | None = None):
-        super().__init__("mic", out)
-        self.device_index = device_index
-
-    def _open(self, pa):
-        if self.device_index is not None:
-            return pa.get_device_info_by_index(self.device_index)
-        return pa.get_default_input_device_info()
+    def reader_errors(self) -> dict[str, str]:
+        return dict(self.errors)

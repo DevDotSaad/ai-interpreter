@@ -94,3 +94,46 @@ See `interpreter/protect.py`, and `tests/test_protect.py` for the cases.
 
 **Whisper's VAD stays on.** Without it, Phase 0 measured the model inventing
 sentences from room noise and spending 1.2–1.7× real time doing it.
+
+## Measured on the dev machine (2026-09-24)
+
+End-to-end, live, through the speaker loopback (`--demo`):
+
+```
+far end speaks French  ->  "Bonjour, je m'appelle Marie. Comment allez-vous aujourd'hui ?"
+caption                ->  "Hello, my name is Marie. How are you today?"   (spoken)
+timing                 ->  STT 1740 ms · translate 156 ms · TTS 598 ms · 2497 ms total
+echo gate              ->  28 blocks dropped while our own voice was playing
+```
+
+Warm per-utterance latency is **~1.8–2.8 s** from end of speech to spoken
+translation, which sits at the top of the PRD's 1–3 s target (§13). Model
+loading is paid once at startup: Whisper ~2.5 s, Piper ~3.2 s, Argos ~10–15 s
+(stanza). The Argos warm-up is deliberately done during startup so the first
+real sentence costs ~0.2 s instead of ~10 s.
+
+## Known limitations
+
+- **STT is now the weak link, not translation.** `base` mis-hears "AWS" in
+  French as "A double VOS", and turned "0300 1234567" into "L0301,234,577".
+  Digit repair cannot help there: it fixes what translation corrupts, not what
+  Whisper mis-hears. `small` was tested and rejected — it runs at **RTF 1.3–1.6**
+  on this CPU, slower than real time, and was no better on the business sentence.
+- **The test audio is synthetic.** These clips are Piper's French voice, not a
+  human. A synthesised voice spelling out "AWS" as French letters is a harder
+  and slightly unrealistic input; real speech may transcribe better. Needs a
+  real French speaker to confirm.
+- **Loopback capture is post-volume.** With system volume at 18 %, the captured
+  signal sits around −58 dBFS. Utterances are peak-normalised before STT to
+  compensate, but if the user mutes their speakers there is nothing to capture
+  at all.
+- **The microphone is captured but not transcribed.** That is Phase 2.
+
+## If Electron fails to start
+
+`npm install` can exit 0 while the Electron binary download silently fails,
+leaving `node_modules/electron/dist` almost empty and no `path.txt`; the app
+then dies with "Electron failed to install correctly". Either re-run
+`node node_modules/electron/install.js`, or drop a matching Electron
+distribution into `node_modules/electron/dist` and write `electron.exe` into
+`node_modules/electron/path.txt`.
