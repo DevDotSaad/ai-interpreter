@@ -52,6 +52,10 @@ bench/
   masking.py                    protect numbers/names across translation
   argos_masked_bench.py         does that protection actually hold?
   RESULTS-argos-masking.md      number-protection results
+  multilang_bench.py            Argos per language, both directions
+  RESULTS-multilang.md          Hindi/Arabic/Spanish/French translation results
+  tts_bench.py                  Piper vs Coqui, intelligibility + latency
+  RESULTS-tts.md                voice-engine comparison and recommendation
 phase0/
   README.md                     how to run the Phase 0 probes, method notes
   RESULTS.md                    measured results and Phase 2 implications

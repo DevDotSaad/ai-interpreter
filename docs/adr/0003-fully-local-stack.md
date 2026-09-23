@@ -13,7 +13,7 @@ Every stage of the pipeline runs locally, for development **and in production**:
 |---|---|
 | Transcription | local Whisper (`faster-whisper`, `base` multilingual, int8) |
 | Translation | local Argos Translate (the engine LibreTranslate wraps) + digit repair |
-| Voice output | local Piper / Coqui, whichever covers a language better |
+| Voice output | local **Piper** — see the update below; Coqui was tested and rejected |
 
 No OpenAI, Gemini or Azure in the default path. **No API key is needed anywhere
 in the pipeline.** This supersedes the cloud-default position in
@@ -62,6 +62,29 @@ the weak one. Before Phase 2 ships, one of these has to happen:
 
 This is recorded now so it is a scheduled decision rather than a Phase 2
 surprise.
+
+## Update 2026-09-24 — Piper is the TTS engine; Coqui is rejected
+
+Both were benchmarked per language (`bench/RESULTS-tts.md`). Piper wins on
+every axis that matters, so "whichever covers a language better" resolves to
+Piper everywhere rather than a per-language split:
+
+| | Piper | Coqui |
+|---|---|---|
+| Intelligibility (es / fr) | **98% / 95%** | 57% / 59% |
+| Speaks numbers | **yes** | **no — silently dropped from the audio** |
+| Hindi / Arabic | **yes** (3 and 2 voices) | no dedicated model; XTTS only (~1.8 GB + torch) |
+| English | **98%** | fails without `espeak-ng` installed at OS level |
+| Install | pip + a 63 MB voice | torch stack, plus 4 dependency repairs, plus a system binary |
+| RTF | 0.20–0.23 | 0.24–0.35 |
+
+The disqualifier is numbers: Coqui's es/fr models have no digits in their
+vocabulary (`Character '0' not found in the vocabulary. Discarding it.`), so a
+phone number is simply never spoken — the Spanish clip runs 2.1 s against
+Piper's 5.1 s for the same sentence. PRD §29 requires numbers to survive.
+
+Keep TTS behind an interface anyway, so a future language Piper lacks can be
+served by another engine without rework.
 
 ## Consequences
 
