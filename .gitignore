@@ -13,10 +13,12 @@ dist/
 build/
 .vercel/
 
-# Secrets - never commit provider keys
+# Secrets - never commit provider keys.
+# Broad on purpose: Notepad silently saves ".env" as ".env.txt", which a
+# narrow ".env" rule would not catch.
 .env
-.env.local
-.env*.local
+.env.*
+!.env.example
 
 # Phase 0 generated audio
 phase0/test_tone.wav
@@ -29,3 +31,6 @@ models/
 # OS
 Thumbs.db
 desktop.ini
+
+# Benchmark raw output (regenerate with bench/format_matrix.py --json-out)
+bench/results-*.json
