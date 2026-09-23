@@ -1,7 +1,10 @@
 # Phase 1 local worker - everything runs on the machine, no API keys.
 faster-whisper==1.1.0      # STT (CTranslate2; no torch needed for this part)
 requests==2.32.3           # faster-whisper 1.1.0 imports it without declaring it
-argostranslate==1.11.0     # translation (pulls torch, which stanza needs)
+# argostranslate depends on torch (stanza). INSTALL TORCH FIRST from
+# https://download.pytorch.org/whl/cpu - otherwise pip resolves the PyPI
+# Windows wheel, which bundles CUDA and is ~2.5 GB instead of 124 MB.
+argostranslate==1.11.0     # translation
 piper-tts==1.8.0           # voice output
 PyAudioWPatch==0.2.12.7    # WASAPI loopback capture (system audio)
 sounddevice==0.5.1         # playback

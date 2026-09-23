@@ -10,27 +10,40 @@ microphone                      ->  level only (transcribing it is Phase 2)
 
 ## Install
 
+From a fresh clone, in this order.
+
+**1. Create the environment and install torch first.** Order matters:
+`argostranslate` depends on **torch** (stanza uses it to split sentences), and
+if pip resolves torch from PyPI it fetches the Windows wheel that bundles CUDA
+— about 2.5 GB. The CPU build is 124 MB and is all this stack needs, so install
+it explicitly before anything can pull the other one in:
+
 ```bash
-phase0/.venv/Scripts/python.exe -m pip install -r services/local-worker/requirements.txt
+py -m venv .venv
+.venv/Scripts/python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
 ```
 
-One wrinkle worth knowing: `argostranslate` pulls in **torch** (stanza uses it
-to split sentences). The default PyPI wheel for Windows bundles CUDA and is
-~2.5 GB; the CPU-only build is a fraction of that and is all this stack needs:
+**2. Install the rest:**
 
 ```bash
-phase0/.venv/Scripts/python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+.venv/Scripts/python.exe -m pip install -r services/local-worker/requirements.txt
 ```
 
-Then fetch the models, voices and sample clips - free, local, and once only:
+**3. Fetch the models, voices and sample clips** — free, local, once only:
 
 ```bash
-phase0/.venv/Scripts/python.exe services/local-worker/setup_assets.py --langs fr
+.venv/Scripts/python.exe services/local-worker/setup_assets.py --langs fr
 ```
 
 That downloads the Piper voices into `bench/voices/piper/`, installs the Argos
 language packages, and generates the French sample clips used by `--selftest`.
 Whisper downloads itself on first use. The script is idempotent.
+
+**Keep the clone path short on Windows.** Installing into a deeply nested
+directory fails with `[WinError 206] The filename or extension is too long`
+partway through, leaving a half-installed environment — some of these packages
+(onnxruntime especially) have very long internal paths. Either clone somewhere
+short like `C:\devi-interpreter`, or enable Windows long-path support.
 
 ## Run it
 

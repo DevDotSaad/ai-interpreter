@@ -6,8 +6,21 @@ const readline = require('readline');
 
 // Repo layout: apps/desktop -> repo root
 const REPO = path.resolve(__dirname, '..', '..');
-const PYTHON = path.join(REPO, 'phase0', '.venv', 'Scripts', 'python.exe');
 const WORKER = path.join(REPO, 'services', 'local-worker', 'run_worker.py');
+
+// Where the worker's Python might live. A fresh clone creates .venv at the
+// repo root; this machine's original environment lives under phase0/. Checked
+// in order, and INTERPRETER_PYTHON overrides everything.
+const PYTHON_CANDIDATES = [
+  process.env.INTERPRETER_PYTHON,
+  path.join(REPO, '.venv', 'Scripts', 'python.exe'),
+  path.join(REPO, 'phase0', '.venv', 'Scripts', 'python.exe'),
+  path.join(REPO, '.venv', 'bin', 'python'),
+].filter(Boolean);
+
+function findPython() {
+  return PYTHON_CANDIDATES.find((p) => fs.existsSync(p)) || null;
+}
 
 let win = null;
 let worker = null;
@@ -38,7 +51,12 @@ function send(channel, payload) {
 
 function startWorker(options = {}) {
   if (worker) return { ok: true, already: true };
-  if (!fs.existsSync(PYTHON)) return { ok: false, error: `Python not found at ${PYTHON}` };
+  const PYTHON = findPython();
+  if (!PYTHON) {
+    return { ok: false, error:
+      `No Python environment found. Looked in:\n  ${PYTHON_CANDIDATES.join('\n  ')}\n` +
+      'Create one (see services/local-worker/README.md) or set INTERPRETER_PYTHON.' };
+  }
   if (!fs.existsSync(WORKER)) return { ok: false, error: `Worker not found at ${WORKER}` };
 
   const args = [WORKER, '--from', options.from || 'fr', '--to', options.to || 'en'];
