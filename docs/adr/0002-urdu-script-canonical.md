@@ -23,8 +23,19 @@ model capability, not output format. Full results in
 
 | Direction | Difficulty |
 |---|---|
-| Urdu script → Roman | Largely mechanical: rules plus a small exceptions list |
+| Urdu script → Roman | Mechanical, instant, and digit-safe — but see the correction below |
 | Roman → Urdu script | Hard: no standard orthography ("theek/thik/theak"), inconsistent vowels, collisions with embedded English. Needs a model, adds its own errors |
+
+**Correction, 2026-09-23 (measured):** "largely mechanical" is true for
+*correctness* and overstated for *quality*. `uroman` romanises Urdu instantly,
+offline, preserving digits and Latin tokens exactly — but because Urdu script
+omits short vowels the output is phonetic and consonant-heavy:
+میں بھوکا ہوں → `min bhwka hwn` (natural Roman Urdu: "main bhooka hoon"),
+کلائنٹ → `klayentt`, شیڈول → `shiddwl`. Readable at a push, not what people
+write. Natural Roman Urdu needs a model — Gemini produced it cleanly on request
+(3/3). So a Roman display mode has two implementations to choose between: free
+and stilted (transliterator), or fluent and paid (a second model call). Neither
+changes the decision below.
 
 Azure's `ur-PK-UzmaNeural` / `ur-PK-AsadNeural` are trained on Urdu script and
 there is no Roman Urdu locale, so TTS needs Urdu script. This is not only the

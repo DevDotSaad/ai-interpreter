@@ -78,6 +78,25 @@ So: local translation stays a Phase 3/4 feature, `gemma2:2b` stays a
 *candidate* rather than a default, and the provider interface keeps its local
 slot. Re-benchmark against the same golden set when revisited.
 
+## Update 2 — LibreTranslate / Argos tested, 2026-09-23
+
+An NMT engine rather than an LLM, and it overturns the *feasibility* half of
+this ADR: Argos runs in **0.08–0.28 s** per sentence on this laptop (10–30×
+faster than the cloud round trip), fully offline, free, in little RAM, and is
+structurally immune to prompt injection. Local translation is therefore not
+blocked by this machine after all.
+
+It still does not become the default, for a different reason: **it corrupts
+numbers** — "0300 1234567" came back as "078 … 12366" going one way and
+"0200 123667" the other — and its Urdu→English output degrades into sentences
+like "Coline said to have to do on the SSSA until the FA." PRD §29 makes phone
+numbers, prices and dates a benchmark requirement.
+
+That is a more tractable problem than gemma2:2b's, though: placeholder-masking
+digits and product names before translation is standard NMT practice and
+targets exactly this failure. Worth testing when local mode is built. Full
+results: [`bench/RESULTS-libretranslate.md`](../../bench/RESULTS-libretranslate.md).
+
 ## Alternatives considered
 
 | Option | Why not now |

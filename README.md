@@ -43,7 +43,11 @@ bench/
   phrases_ur_en.json            golden Urdu-English phrases (PRD s29)
   translate_bench.py            benchmark a translation provider on them
   en_to_urdu_variants.py        English -> Urdu script vs Roman Urdu
-  RESULTS-gemma2-2b.md          local gemma2:2b benchmark, 2026-09-23
+  providers.py                  one interface over local + cloud providers
+  format_matrix.py              script/format compliance matrix
+  RESULTS-gemma2-2b.md          local gemma2:2b benchmark
+  RESULTS-gemini.md             Gemini benchmark
+  RESULTS-libretranslate.md     LibreTranslate/Argos benchmark
 phase0/
   README.md                     how to run the Phase 0 probes, method notes
   RESULTS.md                    measured results and Phase 2 implications

@@ -183,6 +183,26 @@ def gemini_translate(model: str, system: str, user: str, api_key: str,
             raise
 
 
+# ------------------------------------------------------- argos / libretranslate
+
+def argos_translate(text: str, src_code: str, tgt_code: str) -> dict:
+    """Argos Translate - the engine LibreTranslate wraps, same models.
+
+    Run directly rather than through a LibreTranslate server: identical output,
+    and libretranslate.com now requires an API key while the public mirrors are
+    down. This is what a self-hosted instance would produce.
+
+    Note what an NMT engine cannot do, by construction: there is no system
+    prompt, so no instruction to preserve names or keep output clean - and
+    equally, no instruction for conversation text to hijack.
+    """
+    import argostranslate.translate as at
+    t0 = time.perf_counter()
+    out = at.translate(text, src_code, tgt_code)
+    return {"text": out, "ttft_s": None, "total_s": time.perf_counter() - t0,
+            "blocked": None}
+
+
 def translate(provider: str, model: str, system: str, user: str, api_key: str = "") -> dict:
     if provider == "ollama":
         return ollama_translate(model, system, user)
