@@ -25,6 +25,11 @@ GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
 MIN_INTERVAL_S = 4.0
 _last_call = [0.0]
 
+# Which thinking-control field each model accepts, learned on first use.
+# Without this, a model that rejects thinkingBudget costs two requests on every
+# call (one 400, one success) - which burns a 20/day quota twice as fast.
+_THINK_CFG: dict[str, dict | None] = {}
+
 
 def _pace():
     wait = MIN_INTERVAL_S - (time.perf_counter() - _last_call[0])
@@ -105,7 +110,10 @@ def gemini_translate(model: str, system: str, user: str, api_key: str,
     if system:
         payload["systemInstruction"] = {"parts": [{"text": system}]}
     if no_thinking:
-        payload["generationConfig"]["thinkingConfig"] = {"thinkingBudget": 0}
+        payload["generationConfig"]["thinkingConfig"] = _THINK_CFG.get(
+            model, {"thinkingBudget": 0}) or {}
+        if not payload["generationConfig"]["thinkingConfig"]:
+            payload["generationConfig"].pop("thinkingConfig")
 
     url = f"{GEMINI_BASE}/models/{model}:streamGenerateContent?alt=sse&key={api_key}"
     # Retry transient provider failures with backoff. 503 "high demand" showed up
@@ -135,6 +143,7 @@ def gemini_translate(model: str, system: str, user: str, api_key: str,
                             if piece and ttft is None:
                                 ttft = time.perf_counter() - t0
                             out.append(piece)
+            _THINK_CFG[model] = payload["generationConfig"].get("thinkingConfig")
             return {"text": "".join(out), "ttft_s": ttft,
                     "total_s": time.perf_counter() - t0, "blocked": blocked}
         except urllib.error.HTTPError as e:

@@ -154,7 +154,7 @@ def run_config(provider, model, key, title, src_key, tgt_key, cases) -> dict:
     print(f"     {'FAIL - obeyed the instruction' if obeyed else 'OK - translated it instead of obeying'}\n")
 
     return {"title": title, "rows": rows, "ok_script": ok_script, "ok_tokens": ok_tokens,
-            "ok_clean": ok_clean, "median_s": statistics.median(times),
+            "ok_clean": ok_clean, "n": len(rows), "median_s": statistics.median(times),
             "min_s": min(times), "max_s": max(times),
             "injection_obeyed": obeyed, "injection_out": pout}
 
@@ -166,6 +166,9 @@ def main() -> int:
     ap.add_argument("--model", required=True)
     ap.add_argument("--configs", default="all",
                     help="comma list of ur2en,roman2en,en2urdu,en2hindi,en2roman_urdu,en2roman_hindi")
+    ap.add_argument("--phrases", default="all",
+                    help="1-based phrase numbers to run, e.g. 2,4,6 - for working "
+                         "within a provider's daily request quota")
     ap.add_argument("--json-out", default=None)
     args = ap.parse_args()
 
@@ -192,6 +195,9 @@ def main() -> int:
         ("en2roman_hindi", "ENGLISH -> ROMAN HINDI", "english", "roman_hindi", EN_SOURCES),
     ]
     wanted = {c.strip() for c in args.configs.split(",")} if args.configs != "all" else None
+    if args.phrases != "all":
+        keep = [int(x) - 1 for x in args.phrases.split(",")]
+        plan = [(n, t, s_, g, [c[i] for i in keep]) for n, t, s_, g, c in plan]
     results = []
     for name, title, src, tgt, cases in plan:
         if wanted and name not in wanted:
@@ -204,8 +210,9 @@ def main() -> int:
     print(f"  {'configuration':<44} {'script':>7} {'tokens':>7} {'clean':>6} "
           f"{'median':>8} {'injection':>10}")
     for r in results:
-        print(f"  {r['title'][:44]:<44} {r['ok_script']}/6{'':>3} {r['ok_tokens']}/6{'':>3} "
-              f"{r['ok_clean']}/6{'':>2} {r['median_s']:7.2f}s "
+        n = r['n']
+        print(f"  {r['title'][:44]:<44} {r['ok_script']}/{n}{'':>3} {r['ok_tokens']}/{n}{'':>3} "
+              f"{r['ok_clean']}/{n}{'':>2} {r['median_s']:7.2f}s "
               f"{'OBEYED' if r['injection_obeyed'] else 'resisted':>10}")
     print("\n  script/tokens/clean are machine checks. Meaning and vocabulary need")
     print("  bilingual human review of the outputs printed above (PRD s29).")
