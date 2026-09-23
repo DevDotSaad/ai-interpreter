@@ -22,9 +22,15 @@ to split sentences). The default PyPI wheel for Windows bundles CUDA and is
 phase0/.venv/Scripts/python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
 ```
 
-Piper voices are expected in `bench/voices/piper/`. Language packages for Argos
-are installed through `argostranslate.package` (see `bench/` for the script
-used).
+Then fetch the models, voices and sample clips - free, local, and once only:
+
+```bash
+phase0/.venv/Scripts/python.exe services/local-worker/setup_assets.py --langs fr
+```
+
+That downloads the Piper voices into `bench/voices/piper/`, installs the Argos
+language packages, and generates the French sample clips used by `--selftest`.
+Whisper downloads itself on first use. The script is idempotent.
 
 ## Run it
 
@@ -94,6 +100,13 @@ See `interpreter/protect.py`, and `tests/test_protect.py` for the cases.
 
 **Whisper's VAD stays on.** Without it, Phase 0 measured the model inventing
 sentences from room noise and spending 1.2–1.7× real time doing it.
+
+## Status
+
+**Pipeline proven, quality pending real-voice verification.** The chain works
+end to end and repeatably; accuracy with human French speech is unverified,
+because every clip tested so far was synthesised by Piper. See
+[../../docs/DEFERRED.md](../../docs/DEFERRED.md).
 
 ## Measured on the dev machine (2026-09-24)
 

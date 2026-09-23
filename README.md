@@ -25,7 +25,7 @@ codebase; the Thelaywala SalesCoach project is a read-only reference only.
 | Phase | Scope | State |
 |---|---|---|
 | **0** | Virtual-cable outgoing audio path + echo behaviour | **Complete** — see [`phase0/RESULTS.md`](phase0/RESULTS.md) |
-| 1 | Incoming direction: system audio → local STT → translation → captions + voice | **In progress** — French |
+| 1 | Incoming direction: system audio → local STT → translation → captions + voice | **Pipeline proven on French** — quality pending real-voice verification ([DEFERRED](docs/DEFERRED.md)) |
 | 2 | Outgoing direction: mic → STT → translation → TTS → virtual cable | Not started |
 | 3 | Auth, usage/cost metering, processing modes, fallback, dashboard | Not started |
 | 4 | Remaining PRD s6.1 MVP scope | Not started |
@@ -40,6 +40,7 @@ docs/
   machine-profile.md            hardware profile + local model sizing
   salescoach-reuse-report.md    what carries over from SalesCoach, what does not
   adr/                          architecture decision records (PRD s37)
+  DEFERRED.md                   what is postponed, why, and what would unpark it
 bench/
   phrases_ur_en.json            golden Urdu-English phrases (PRD s29)
   translate_bench.py            benchmark a translation provider on them
@@ -59,6 +60,7 @@ bench/
 services/local-worker/          Phase 1 Python worker (STT, translation, TTS)
   README.md                     how to run it, and the design notes
   run_worker.py                 entry point; emits JSON-lines events
+  setup_assets.py               fetches voices and language packages (run once)
   interpreter/protect.py        number repair + name masking
   interpreter/translate.py      Argos with per-pair measured status
   interpreter/pipeline.py       capture -> caption -> voice, with the echo gate
