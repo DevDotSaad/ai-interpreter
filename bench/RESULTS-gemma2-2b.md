@@ -85,6 +85,51 @@ The automated checks scored this 3/6 (Urdu script present, must-keep tokens
 intact) against 0/6 on human review — the same gap as §3, and the reason PRD §29
 puts bilingual human review first.
 
+## 3c. Would Roman Urdu output fix the script failures? No
+
+Tested because Roman Urdu ("yeh theek hai") avoids Nastaliq generation
+entirely, and the script failures above looked like they might be a
+script-generation problem rather than a translation problem.
+
+First attempt scored 0/6 — but the instruction itself contained an Urdu-script
+counter-example, which may have primed the model toward that script. Re-run
+with Roman-only examples and no Urdu characters anywhere in the prompt:
+
+| # | Output | Verdict |
+|---|---|---|
+| 1 | مجھے بھوک ہے | Urdu script, not Roman — though the meaning is finally **correct** |
+| 2 | मेरा फ़ोन नंबर 0300 1234567 है। | Hindi/Devanagari again |
+| 3 | کیا آپ کالمیں آزاد hain؟ | mixes Urdu script and Latin; "کالمیں" is not a word |
+| 4 | Client ka kehna hai ki deploy ment AWS par Friday tak push karna hoga. | **Roman, and usable** — AWS and Friday intact |
+| 5 | ہم نے $27,450 کی تجزیہی قیمت کا ایک نوٹ تیار کیا ہے۔ | Urdu script; meaning drifts to "prepared a note", and past tense |
+| 6 | ## Meri baat karne ke liye aaj kal tak 5:30 PM Pakistan time par shaam hai. | Roman but meaningless; leaked a markdown `##` |
+
+**Script compliance 2/6; roughly 1/6 usable by human review.** Latency was
+worse than either other mode (7.6–15.7 s).
+
+Conclusion: the problem is model capability, not output format. The model does
+not reliably follow the script instruction, and the vocabulary and content
+errors persist in whichever script it picks.
+
+## 3d. Why Urdu script stays the canonical format
+
+Even if a model produced good Roman Urdu, adopting it as the pipeline's format
+would cost more than it saves, because the two conversions are not equally
+hard:
+
+- **Urdu script → Roman**: largely mechanical (rules plus a small exceptions
+  list). Safe to do at the display layer.
+- **Roman → Urdu script**: hard. Roman Urdu has no standard orthography
+  ("theek/thik/theak"), drops vowels inconsistently, and collides with embedded
+  English. Needs a model, and adds its own error rate.
+
+Azure's `ur-PK-UzmaNeural` / `ur-PK-AsadNeural` expect Urdu script; there is no
+Roman Urdu locale. So Roman captions in Phase 1 would hit a wall in Phase 2,
+and not only for outgoing speech — PRD §22.1 also sends translated voice to the
+user's own headphones for *incoming* speech, which is this same direction.
+
+Decision recorded in [ADR 0002](../docs/adr/0002-urdu-script-canonical.md).
+
 ## 4. Latency
 
 Measured per sentence, model already resident (load is ~300 ms, paid once).
