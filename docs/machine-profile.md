@@ -77,14 +77,15 @@ Ollama running Qwen3 (~2.5–3.5 GB for a 4B at q4), Electron (~0.4 GB), a
 browser, and Zoom (~0.5 GB). That totals roughly 7–8 GB against 7.6 GB
 installed, with ~305 MB currently free.
 
-This does not block Phase 0 or Phase 1 (neither needs Ollama). It becomes real
-when local translation is wired in. Options at that point, cheapest first:
-
-1. Run Qwen3 at a smaller quant (q4_K_M on a 4B, not 8B).
-2. Keep Whisper at `base` and do not scale it up on this machine.
-3. Use cloud NMT during development and reserve local Qwen3 for spot-checking
-   quality, rather than keeping it resident.
+**Resolved 2026-09-23:** tested and abandoned for this machine. `qwen3:4b`
+spent 30+ seconds reasoning about a five-word phrase (it is the hybrid
+thinking build), and even the non-thinking
+`qwen3:4b-instruct-2507-q4_K_M` needs ~2.5 GB resident against ~355 MB free.
+Local translation is deferred to Phase 3/4 and will be benchmarked on other
+hardware — see [ADR 0001](adr/0001-defer-local-translation.md). Phase 1 uses
+cloud translation.
 
 This is a development-machine constraint, not a product constraint — the PRD's
-routing rules (s19) already send weak devices to cloud, and this machine would
-legitimately classify as one.
+routing rules (s19) already send weak devices to cloud, and this machine
+legitimately classifies as one. Keep Whisper at `base` here and do not scale
+it up.

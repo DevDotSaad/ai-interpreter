@@ -38,6 +38,7 @@ official platform API integrations, CRM/summary features, fine-tuning, mobile.
 docs/
   machine-profile.md            hardware profile + local model sizing
   salescoach-reuse-report.md    what carries over from SalesCoach, what does not
+  adr/                          architecture decision records (PRD s37)
 phase0/
   README.md                     how to run the Phase 0 probes, method notes
   RESULTS.md                    measured results and Phase 2 implications

@@ -1,0 +1,61 @@
+# ADR 0001 — Defer local translation to Phase 3/4
+
+- **Status:** Accepted
+- **Date:** 2026-09-23
+- **PRD refs:** §17 (model plan), §18–19 (processing modes, routing), §13 (latency), §29 (benchmarks)
+
+## Context
+
+The PRD offers local translation via Ollama + Qwen3 as the privacy/cost option,
+with cloud NMT/LLM as fallback. The plan was to use the local route as the
+development default so testing would not burn API credit.
+
+Two findings make that impractical on the development machine:
+
+1. **Behaviour.** `qwen3:4b` is the hybrid reasoning build with thinking on by
+   default. Asked to translate a five-word Urdu phrase, it produced 30+ seconds
+   of reasoning and had to be interrupted before answering. This is fixable —
+   `/no_think` in the prompt, Ollama's `think: false`, or the dedicated
+   non-thinking build `qwen3:4b-instruct-2507-q4_K_M` — so it is not the real
+   blocker.
+2. **Memory.** Any 4B model at q4 needs ~2.5 GB resident. The machine has
+   7.6 GB total with 175–585 MB free in practice (see
+   `docs/machine-profile.md`), alongside Whisper, Electron, a browser and the
+   call app. It would page during a call, against a 1–3 s voice target (§13).
+
+A local model that cannot run properly also cannot be benchmarked meaningfully
+for Urdu quality (§29), so persisting would produce no usable evidence either.
+
+## Decision
+
+Phase 1 uses **cloud translation** behind a provider interface. **Local
+translation is deferred to Phase 3/4** and will be benchmarked on hardware that
+can host the model, not on this laptop.
+
+The provider interface keeps a local adapter slot from the start, so enabling
+local later is an adapter plus routing config, not a rework.
+
+Development default: **OpenAI `gpt-4o-mini`** — strongest of the cheap options
+on Urdu-English code-switching, which is the hardest launch case. **Azure
+Translator (F0, 2M characters/month free)** is added in Phase 2, when an Azure
+account is created anyway for Urdu-PK TTS; the two are then compared on the
+golden phrases (§29) to choose the product default.
+
+## Consequences
+
+- The dev machine exercises the cloud path, which is what the router (§19) will
+  send weak devices to anyway — useful dogfooding rather than a detour.
+- API cost during development is real but negligible (fractions of a cent per
+  test conversation). A spend limit should be set on the provider account.
+- The local-vs-cloud Urdu quality comparison is postponed with the feature.
+- "Local/Privacy mode" (§18) cannot be demonstrated on this machine; it needs a
+  second test machine before it can be claimed in marketing (§11 rule: do not
+  advertise untested capability).
+
+## Alternatives considered
+
+| Option | Why not now |
+|---|---|
+| `qwen3:4b-instruct-2507-q4_K_M` (non-thinking) | Fixes the reasoning delay but not the ~2.5 GB memory requirement |
+| `qwen3:1.7b` | Fits in memory, but Urdu quality is unproven and likely weak; PRD §17 requires benchmarking before enabling local by default |
+| Small dedicated NMT (MarianMT / Opus-MT, NLLB-200 distilled) | Fast and tiny on CPU, but NLLB-200 is released under a non-commercial licence (confirm before any product use), and Urdu quality still needs benchmarking. Worth revisiting in Phase 3/4 as the local route. |
