@@ -53,6 +53,7 @@ class Capture:
         self._streams: list = []
         self.devices: dict[str, str] = {}
         self.errors: dict[str, str] = {}
+        self.overflow_blocks = 0
 
     def _open(self, pyaudio, info, name: str) -> None:
         rate = int(info["defaultSampleRate"])
@@ -63,7 +64,24 @@ class Capture:
                      _c=channels, _r=rate):
             # Kept deliberately light: timestamp and hand off. Conversion and
             # resampling happen on the consumer side.
-            self.out.put((_n, time.perf_counter(), in_data, _c, _r))
+            item = (_n, time.perf_counter(), in_data, _c, _r)
+            try:
+                self.out.put_nowait(item)
+            except queue.Full:
+                # Never block: this is PortAudio's own thread, and stalling it
+                # makes the driver drop audio instead - silently, and worse.
+                # Shed the OLDEST block; the newest is the one still worth
+                # captioning. An unbounded queue is what let a slow consumer
+                # exhaust memory and kill the process.
+                try:
+                    self.out.get_nowait()
+                except queue.Empty:
+                    pass
+                self.overflow_blocks += 1
+                try:
+                    self.out.put_nowait(item)
+                except queue.Full:
+                    pass
             return (None, pyaudio.paContinue)
 
         stream = self._pa.open(format=pyaudio.paInt16, channels=channels, rate=rate,

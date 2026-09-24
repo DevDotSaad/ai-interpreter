@@ -26,6 +26,15 @@ from .translate import Translator, UnsupportedPair
 from .tts import Speaker
 
 
+# Blocks are ~100ms, so this is ~5s of audio in flight. The queue is bounded
+# and drops its oldest block when full, because the alternative is what a live
+# run actually did: transcription fell behind, the queue grew without limit,
+# and the process died on `mkl_malloc: failed to allocate memory`. Shedding
+# 100ms of audio is a far better failure than losing the session - and anything
+# more than 5s behind is too late to caption usefully anyway.
+QUEUE_MAX_BLOCKS = 50
+
+
 @dataclass
 class Config:
     src_lang: str = "fr"
@@ -43,7 +52,7 @@ class Pipeline:
     def __init__(self, cfg: Config, emit):
         self.cfg = cfg
         self.emit = emit
-        self.q: queue.Queue = queue.Queue()
+        self.q: queue.Queue = queue.Queue(maxsize=QUEUE_MAX_BLOCKS)
         self.translator = Translator(glossary=cfg.glossary or None)
         self.segmenter = Segmenter()
         self.speaker: Speaker | None = None
@@ -53,6 +62,9 @@ class Pipeline:
         self._mic_level_at = 0.0
         self._system_level_at = 0.0
         self._running = False
+        # Newest capture timestamp consumed. This, not the wall clock, is
+        # "now" for the segmenter while there is still a backlog to work off.
+        self._audio_clock = time.perf_counter()
 
     # ------------------------------------------------------------- lifecycle
     def prepare(self) -> None:
@@ -114,6 +126,7 @@ class Pipeline:
             except queue.Empty:
                 self._close_pending()
                 continue
+            self._audio_clock = ts
             block = _to_16k_mono(raw, channels, rate)
             if name == "mic":
                 self._on_mic(block, ts)
@@ -125,13 +138,26 @@ class Pipeline:
             # utterance while the mic is open.
             self._close_pending()
         self.emit({"type": "status", "state": "stopped",
-                   "dropped_blocks_while_speaking": self.dropped_blocks})
+                   "dropped_blocks_while_speaking": self.dropped_blocks,
+                   "overflow_blocks": (self.capture.overflow_blocks
+                                       if self.capture is not None else 0),
+                   "discarded_fragments": self.segmenter.discarded_fragments})
 
     def _close_pending(self) -> None:
-        """Cut a pending utterance once the far end has gone quiet."""
+        """Cut a pending utterance once the far end has gone quiet.
+
+        The time base is the whole subtlety here. While blocks are still
+        queued we are working through the past, so silence has to be judged on
+        the newest *capture* timestamp; the wall clock would count our own
+        processing backlog as silence and cut mid-sentence. Only when the queue
+        is empty has all captured audio been consumed, and the wall clock
+        becomes the truth - which is the case this method exists for, since
+        WASAPI loopback stops delivering packets entirely during silence.
+        """
         if self.speaker is not None and self.speaker.gate_open():
             return
-        pending = self.segmenter.tick(time.perf_counter())
+        now = time.perf_counter() if self.q.empty() else self._audio_clock
+        pending = self.segmenter.tick(now)
         if pending is not None:
             self.emit({"type": "vad", "state": "utterance",
                        "seconds": round(pending.seconds, 2)})

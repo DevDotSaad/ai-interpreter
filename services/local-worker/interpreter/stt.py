@@ -20,12 +20,22 @@ import numpy as np
 
 from .audio_in import TARGET_RATE
 
-# An utterance must be at least this long to be worth transcribing, and is cut
-# after this much trailing silence. 0.6s of silence is a natural sentence gap
-# without feeling laggy.
-MIN_SPEECH_S = 0.4
+# An utterance is cut after this much trailing silence; 0.6s is a natural
+# sentence gap without feeling laggy.
 SILENCE_TO_CUT_S = 0.6
 MAX_UTTERANCE_S = 12.0
+
+# How much speech makes an utterance worth a Whisper call and a translation.
+# Raised from 0.4s after a live run on continuous French: sub-second fragments
+# ("et", "mais") carry no context, so the NMT model degenerates into a
+# repetition loop on them, which is also the slowest decode path there is.
+MIN_SPEECH_S = 1.0
+# ...except once the far end has genuinely stopped. A 0.6s pause mid-speech
+# should not cut a fragment, but 2s of quiet means the speaker really finished,
+# so a short-but-complete utterance ("Oui, bien sur.") is emitted rather than
+# stranded in the buffer. Anything shorter than this is discarded unheard.
+FRAGMENT_TIMEOUT_S = 2.0
+ABSOLUTE_MIN_S = 0.5
 
 # Speech is this far above the learned noise floor...
 SPEECH_OVER_FLOOR_DB = 10.0
@@ -65,6 +75,7 @@ class Segmenter:
         self._last_speech_at = 0.0
         self._floor_db = -60.0
         self._seen: list[float] = []
+        self.discarded_fragments = 0
 
     @property
     def floor_db(self) -> float:
@@ -108,6 +119,15 @@ class Segmenter:
         case this exists for: WASAPI loopback stops delivering packets when
         nothing is playing, so the end of an utterance can only be noticed on
         the wall clock, never by counting silent blocks that never arrive.
+
+        `now` MUST be on the same time base as the `now` passed to push(),
+        which is the *capture* timestamp. Passing the wall clock while audio
+        is still queued measures silence plus the processing backlog, so as
+        soon as the consumer falls 0.6s behind, every call cuts a new
+        minimum-length utterance mid-sentence - which then costs more
+        transcription, which deepens the backlog. A live run on continuous
+        French collapsed into a stream of 0.4s fragments exactly this way.
+        The caller owns this: see Pipeline._close_pending.
         """
         if self._started is None:
             return None
@@ -115,6 +135,11 @@ class Segmenter:
         spoken_s = sum(len(b) for b in self._buf) / TARGET_RATE
         if quiet_s >= SILENCE_TO_CUT_S and spoken_s >= MIN_SPEECH_S:
             return self._cut(now)
+        if quiet_s >= FRAGMENT_TIMEOUT_S:
+            if spoken_s >= ABSOLUTE_MIN_S:
+                return self._cut(now)            # short, but they did finish
+            self.discarded_fragments += 1        # too little to mean anything
+            self.reset()
         return None
 
     def _cut(self, now: float) -> Utterance:
