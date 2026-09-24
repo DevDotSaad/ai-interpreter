@@ -5,6 +5,10 @@ stream of 0.4s fragments. Every test that existed at the time passed, because
 they all fed one isolated clip and then stopped - which is precisely the case
 the bug could not occur in.
 
+The VAD is injected rather than real: these check the segmenting logic, not
+Silero's judgement, and a scripted detector keeps them deterministic and fast.
+Silero's actual behaviour on real audio is measured in bench/RESULTS-vad.md.
+
     python services/local-worker/tests/test_segmenter.py
 """
 
@@ -25,6 +29,12 @@ SPEECH = np.full(int(TARGET_RATE * BLOCK_S), 0.1, dtype=np.float32)
 SILENCE = np.zeros(int(TARGET_RATE * BLOCK_S), dtype=np.float32)
 
 
+def scripted(audio: np.ndarray) -> np.ndarray:
+    """Stand-in for Silero: loud frames are speech, silent ones are not."""
+    frames = audio.reshape(-1, stt.FRAME)
+    return (np.abs(frames).max(axis=1) > 0.01).astype(np.float32)
+
+
 def check(name: str, got, want) -> None:
     ok = got == want
     print(f"  [{'OK  ' if ok else 'FAIL'}] {name}")
@@ -35,7 +45,6 @@ def check(name: str, got, want) -> None:
 
 
 def feed(seg, blocks, clock, block=SPEECH):
-    """Push n blocks on a consistent capture clock; return (cuts, clock)."""
     cuts = []
     for _ in range(blocks):
         out = seg.push(block, clock)
@@ -45,67 +54,73 @@ def feed(seg, blocks, clock, block=SPEECH):
     return cuts, clock
 
 
-def fresh(clock=100.0):
-    """A segmenter that has heard some background, as it always has in life.
-
-    The noise floor is learned from the quietest recent block, so a segmenter
-    fed nothing but constant-level tone puts its threshold 10 dB ABOVE that
-    tone and detects no speech at all. Real capture always carries something
-    quieter between phrases; priming here keeps the tests honest rather than
-    letting them pass because nothing was ever detected.
-    """
-    seg = stt.Segmenter()
-    _, clock = feed(seg, 3, clock, block=SILENCE)
-    return seg, clock
+def fresh():
+    return stt.Segmenter(detector=scripted), 100.0
 
 
 print("continuous speech is not cut mid-sentence")
 seg, clock = fresh()
-cuts, clock = feed(seg, 60, clock)          # 6 seconds of unbroken speech
+cuts, clock = feed(seg, 60, clock)                     # 6s of unbroken speech
 check("no utterance emitted", len(cuts), 0)
 
 print("\na real pause closes the utterance")
 seg, clock = fresh()
-cuts, clock = feed(seg, 30, clock)          # 3s of speech
+cuts, clock = feed(seg, 30, clock)                     # 3s of speech
 check("nothing yet", len(cuts), 0)
-cuts2, clock = feed(seg, 10, clock, block=SILENCE)   # then 1s of silence
+cuts2, clock = feed(seg, 10, clock, block=SILENCE)     # then 1s of silence
 check("one utterance", len(cuts2), 1)
-check("it is the speech, plus the tail", round(cuts2[0].seconds, 1), 3.7)
+check("covers the speech, not the silence",
+      2.9 <= cuts2[0].seconds <= 3.5, True)
 
 print("\nthe wall clock must NOT be used while audio is backed up")
 # The regression. The consumer is 5s behind, so blocks arrive stamped in the
-# past while perf_counter() has run ahead. Judged on the wall clock, this looks
+# past while perf_counter() has run ahead. Judged on the wall clock that looks
 # like 5s of silence and cuts a fragment out of continuous speech; judged on
-# the capture clock, it is what it is - someone still talking.
+# the capture clock it is what it is - someone still talking.
 seg, capture_t = fresh()
-cuts, capture_t = feed(seg, 5, capture_t)   # 0.5s of speech so far
-wall_t = capture_t + 5.0                    # consumer 5 seconds behind
+cuts, capture_t = feed(seg, 20, capture_t)             # 2s of speech so far
+wall_t = capture_t + 5.0                               # consumer 5s behind
 check("capture clock keeps the utterance open", seg.tick(capture_t), None)
 check("wall clock would cut it", seg.tick(wall_t) is not None, True)
 
 print("\nsub-second fragments are discarded, not translated")
 seg, clock = fresh()
-cuts, clock = feed(seg, 3, clock)           # 0.3s - too short to mean anything
-check("nothing emitted yet", len(cuts), 0)
-check("still nothing after a short gap", seg.tick(clock + 1.0), None)
+cuts, clock = feed(seg, 3, clock)                      # 0.3s - too short
+cuts2, clock = feed(seg, 4, clock, block=SILENCE)      # scored, then quiet
+check("nothing emitted", len(cuts) + len(cuts2), 0)
 check("dropped once the speaker has clearly stopped",
       seg.tick(clock + stt.FRAGMENT_TIMEOUT_S), None)
 check("and counted", seg.discarded_fragments, 1)
 
 print("\nshort but complete utterances still get through")
 seg, clock = fresh()
-cuts, clock = feed(seg, 7, clock)           # 0.7s: under MIN_SPEECH_S...
-check("not cut by an ordinary pause", seg.tick(clock + stt.SILENCE_TO_CUT_S), None)
-out = seg.tick(clock + stt.FRAGMENT_TIMEOUT_S)   # ...but they did stop talking
+cuts, clock = feed(seg, 7, clock)                      # 0.7s: under MIN_SPEECH_S
+cuts2, clock = feed(seg, 4, clock, block=SILENCE)
+check("not cut by an ordinary pause", len(cuts) + len(cuts2), 0)
+out = seg.tick(clock + stt.FRAGMENT_TIMEOUT_S)         # ...but they did stop
 check("emitted once they clearly stopped", out is not None, True)
 check("nothing discarded", seg.discarded_fragments, 0)
 
-print("\na long monologue is cut at the ceiling rather than growing forever")
+print("\npause-free speech is cut at the ceiling, and nothing is lost")
 seg, clock = fresh()
-cuts, clock = feed(seg, 200, clock)         # 20s without a single pause
+cuts, clock = feed(seg, 200, clock)                    # 20s without a pause
 check("cut at least once", len(cuts) >= 1, True)
 check("no utterance exceeds the ceiling",
-      all(c.seconds <= stt.MAX_UTTERANCE_S + BLOCK_S for c in cuts), True)
+      all(c.seconds <= stt.MAX_UTTERANCE_S + 0.1 for c in cuts), True)
+check("the remainder seeds the next utterance, not discarded",
+      seg._start is not None, True)
+
+print("\nthe ceiling cut lands on the quietest moment available")
+# 11s of speech, a 0.3s breath, then more speech. A blind cut would slice at
+# exactly 12.0s, mid-word; the VAD lets it land in the gap instead.
+seg, clock = fresh()
+cuts_a, clock = feed(seg, 110, clock)                  # 0 - 11.0s speech
+cuts_b, clock = feed(seg, 3, clock, block=SILENCE)     # 11.0 - 11.3s breath
+cuts_c, clock = feed(seg, 20, clock)                   # 11.3s+ speech again
+cuts = cuts_a + cuts_b + cuts_c
+check("exactly one ceiling cut", len(cuts), 1)
+check("cut at the breath, not at 12.0s",
+      11.0 <= cuts[0].seconds <= 11.4, True)
 
 print()
 if FAILURES:

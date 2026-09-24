@@ -183,7 +183,7 @@ class Pipeline:
         if ts - self._system_level_at > 1.0:
             self._system_level_at = ts
             self.emit({"type": "system_level", "db": round(level, 1),
-                       "floor_db": round(self.segmenter.floor_db, 1)})
+                       "speech_prob": round(self.segmenter.speech_prob, 2)})
         utterance = self.segmenter.push(block, ts)
         if utterance is not None:
             self.emit({"type": "vad", "state": "utterance", 
