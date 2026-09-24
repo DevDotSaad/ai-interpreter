@@ -25,7 +25,33 @@
   #settings { padding: 8px 10px; border-bottom: 1px solid var(--line); display: grid;
               grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center;
               font-size: 12px; color: var(--muted); }
-  #settings select, #settings input { width: 100%; font-size: 12px; }
+  #settings input { width: 100%; font-size: 12px; }
+
+  /* A real dropdown rather than a native <select>. A native one renders as an
+     OS popup: it cannot be styled, it is drawn outside the window so it can
+     spill past the edges of a 460px overlay, and it does not exist in the DOM
+     so it cannot be screenshotted. This one is ordinary markup. */
+  .combo { position: relative; }
+  #pairbtn { width: 100%; display: flex; align-items: center; gap: 8px;
+             font-size: 12px; text-align: left; }
+  #pairbtnlabel { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #pairbtn .chev { color: var(--muted); font-size: 10px; flex: none; }
+  #pairmenu { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 50;
+              /* opaque: the window itself is transparent */
+              background: #1c1c1f; border: 1px solid rgba(255,255,255,0.16);
+              border-radius: 8px; box-shadow: 0 10px 28px rgba(0,0,0,0.55);
+              max-height: 244px; overflow-y: auto; padding: 4px; }
+  #pairmenu[hidden] { display: none; }
+  .opt { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px;
+         border-radius: 5px; cursor: pointer; font-size: 12px; }
+  .opt:hover, .opt.active { background: rgba(255,255,255,0.10); }
+  .opt .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+               color: var(--fg); }
+  .opt .tag { flex: none; font-size: 10px; color: var(--muted); }
+  .opt.broken .name { color: var(--muted); }
+  .opt.broken .tag { color: var(--bad); }
+  .opt.review .tag { color: var(--warn); }
+  .opt[aria-selected="true"] .name { font-weight: 600; }
   #settings .toggles { display: flex; gap: 12px; align-items: center; }
   #settings label.t { display: flex; gap: 5px; align-items: center; color: var(--fg);
                       white-space: nowrap; }
@@ -40,15 +66,21 @@
   #captions { flex: 1; overflow-y: auto; padding: 10px; display: flex;
               flex-direction: column; gap: 10px; }
   .caption { border-left: 2px solid var(--line); padding-left: 9px; }
-  .translated { font-size: 16px; }
-  .source { color: var(--muted); font-size: 12px; margin-top: 2px; }
-  .meta { color: var(--muted); font-size: 11px; margin-top: 3px; }
+  /* The translation is the thing being read, mid-call, at a glance. The source
+     is there to check against, so it stays quiet underneath. */
+  .translated { font-size: 19px; font-weight: 600; line-height: 1.35;
+                letter-spacing: -0.01em; }
+  .source { color: var(--muted); font-size: 11.5px; line-height: 1.4; margin-top: 3px; }
+  .meta { color: var(--muted); font-size: 10.5px; margin-top: 4px; opacity: .8; }
   .warn { color: var(--warn); font-size: 11px; margin-top: 3px; }
   .bad { color: var(--bad); }
   .empty { color: var(--muted); font-size: 13px; margin: auto; text-align: center; padding: 0 20px; }
   footer { border-top: 1px solid var(--line); padding: 5px 10px; color: var(--muted);
            font-size: 11px; display: flex; gap: 10px; }
-  #devices { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The device string is long and the window is narrow: let it be the thing
+     that gets clipped, rather than wrapping "no segments yet" onto two lines. */
+  #stats { flex: none; white-space: nowrap; }
+  #devices { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -64,7 +96,12 @@
 
 <div id="settings">
   <span>Language</span>
-  <select id="pairsel"><option value="fr|en">French → English</option></select>
+  <div class="combo">
+    <button id="pairbtn" aria-haspopup="listbox" aria-expanded="false">
+      <span id="pairbtnlabel">French → English</span><span class="chev">▼</span>
+    </button>
+    <div id="pairmenu" role="listbox" hidden></div>
+  </div>
   <span>Names</span>
   <input id="glossary" placeholder="AWS, Azure, Kubernetes — acronyms that will come up">
   <span></span>
@@ -87,7 +124,7 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const api = window.interpreter;          // absent when opened in a plain browser
-let running = false, segments = 0, pairs = {};
+let running = false, segments = 0, pairs = {}, selected = "fr|en";
 
 function setState(text, cls) {
   $("state").textContent = text;
@@ -137,8 +174,72 @@ function setRunning(on) {
   running = on;
   $("go").textContent = on ? "Stop" : "Start";
   $("go").disabled = false;
-  for (const id of ["pairsel", "glossary", "speak", "mic"]) $(id).disabled = on;
+  for (const id of ["pairbtn", "glossary", "speak", "mic"]) $(id).disabled = on;
+  if (on) closeMenu();
 }
+
+// ------------------------------------------------------------------ dropdown
+function openMenu() {
+  if ($("pairbtn").disabled) return;
+  $("pairmenu").hidden = false;
+  $("pairbtn").setAttribute("aria-expanded", "true");
+  $("pairmenu").querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+}
+
+function closeMenu() {
+  $("pairmenu").hidden = true;
+  $("pairbtn").setAttribute("aria-expanded", "false");
+}
+
+function menuOpen() { return !$("pairmenu").hidden; }
+
+function setPair(key) {
+  selected = key;
+  const p = pairs[key];
+  $("pairbtnlabel").textContent = p ? `${p.from_name} → ${p.to_name}` : key;
+  for (const o of $("pairmenu").children) {
+    o.setAttribute("aria-selected", String(o.dataset.key === key));
+  }
+  showPairNote();
+}
+
+function buildMenu(list) {
+  const menu = $("pairmenu");
+  menu.innerHTML = "";
+  for (const ev of list) {
+    const key = `${ev.from}|${ev.to}`;
+    const o = document.createElement("div");
+    o.className = "opt" + (ev.status === "broken" ? " broken"
+                        : ev.status === "review" ? " review" : "");
+    o.dataset.key = key;
+    o.setAttribute("role", "option");
+    o.innerHTML = '<span class="name"></span><span class="tag"></span>';
+    o.querySelector(".name").textContent = `${ev.from_name} → ${ev.to_name}`;
+    o.querySelector(".tag").textContent =
+      ev.status === "broken" ? "unavailable" : ev.status === "review" ? "unreviewed" : "";
+    o.onclick = () => { setPair(key); closeMenu(); };
+    menu.appendChild(o);
+  }
+}
+
+$("pairbtn").onclick = (e) => {
+  e.stopPropagation();                 // or the document handler closes it again
+  menuOpen() ? closeMenu() : openMenu();
+};
+document.addEventListener("click", (e) => {
+  if (menuOpen() && !e.target.closest("#pairmenu")) closeMenu();
+});
+document.addEventListener("keydown", (e) => {
+  if (!menuOpen()) return;
+  const opts = [...$("pairmenu").children];
+  const i = opts.findIndex((o) => o.dataset.key === selected);
+  if (e.key === "Escape") { closeMenu(); $("pairbtn").focus(); }
+  else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const next = opts[Math.max(0, Math.min(opts.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
+    if (next) { setPair(next.dataset.key); next.scrollIntoView({ block: "nearest" }); }
+  } else if (e.key === "Enter") closeMenu();
+});
 
 function handle(ev) {
   switch (ev.type) {
@@ -168,7 +269,7 @@ function handle(ev) {
 }
 
 function showPairNote() {
-  const p = pairs[$("pairsel").value];
+  const p = pairs[selected];
   const note = $("pairnote");
   note.className = "";
   if (!p) return (note.textContent = "");
@@ -187,30 +288,21 @@ function showPairNote() {
 async function loadDevices() {
   const r = await api.devices();
   if (!r.ok) return addNotice(r.error, true);
-  const sel = $("pairsel");
-  sel.innerHTML = "";
-  const seen = [];
+  const seen = [], list = [];
   for (const ev of r.events) {
     if (ev.type === "device") {
       seen.push(`${ev.role === "system_audio" ? "system" : "mic"}: ${ev.name}`);
     } else if (ev.type === "language_pair") {
-      const key = `${ev.from}|${ev.to}`;
-      pairs[key] = ev;
-      const o = document.createElement("option");
-      o.value = key;
-      o.textContent = `${ev.from_name} → ${ev.to_name}` +
-        (ev.status === "broken" ? "  (unavailable)" : ev.status === "review" ? "  (unreviewed)" : "");
-      sel.appendChild(o);
+      pairs[`${ev.from}|${ev.to}`] = ev;
+      list.push(ev);
     } else if (ev.type === "error") {
       addNotice(`${ev.component}: ${ev.message}`, true);
     }
   }
   $("devices").textContent = seen.join(" · ");
-  if (pairs["fr|en"]) sel.value = "fr|en";
-  showPairNote();
+  buildMenu(list);
+  setPair(pairs["fr|en"] ? "fr|en" : (list[0] ? `${list[0].from}|${list[0].to}` : "fr|en"));
 }
-
-$("pairsel").onchange = showPairNote;
 
 $("go").onclick = async () => {
   if (!api) return addNotice("Not running inside the desktop app.", true);
@@ -218,7 +310,7 @@ $("go").onclick = async () => {
   if (running) { await api.stop(); return; }
   setState("starting…");
   $("devices").textContent = "";
-  const [from, to] = $("pairsel").value.split("|");
+  const [from, to] = selected.split("|");
   const r = await api.start({
     from, to,
     noSpeak: !$("speak").checked,
@@ -239,6 +331,28 @@ if (api) {
   // Opened outside Electron (e.g. to check the layout): show what a caption
   // looks like rather than an empty shell.
   setState("preview — not connected to the worker");
+  // The real list comes from the machine; this stands in so the layout and the
+  // dropdown can be checked without starting the worker.
+  const demoPairs = [
+    { from: "ar", to: "en", from_name: "Arabic", to_name: "English", status: "ok", note: "" },
+    { from: "en", to: "ar", from_name: "English", to_name: "Arabic", status: "review",
+      note: "English->Arabic needs the glossary; product names were mistranslated without it." },
+    { from: "en", to: "es", from_name: "English", to_name: "Spanish", status: "ok", note: "" },
+    { from: "en", to: "hi", from_name: "English", to_name: "Hindi", status: "review",
+      note: "Hindi is usable but unreviewed; expect occasional errors." },
+    { from: "en", to: "ur", from_name: "English", to_name: "Urdu", status: "ok", note: "" },
+    { from: "hi", to: "en", from_name: "Hindi", to_name: "English", status: "review",
+      note: "Hindi is usable but unreviewed; expect occasional errors." },
+    { from: "en", to: "fr", from_name: "English", to_name: "French", status: "ok", note: "" },
+    { from: "es", to: "en", from_name: "Spanish", to_name: "English", status: "broken",
+      note: "The Spanish->English model is defective: it returns a repeating loop for every input. Spanish is supported outgoing only." },
+    { from: "fr", to: "en", from_name: "French", to_name: "English", status: "ok", note: "" },
+    { from: "ur", to: "en", from_name: "Urdu", to_name: "English", status: "ok", note: "" },
+  ];
+  for (const p of demoPairs) pairs[`${p.from}|${p.to}`] = p;
+  buildMenu(demoPairs);
+  setPair("fr|en");
+  $("devices").textContent = "system: Speakers (Realtek(R) Audio) [Loopback]";
   addCaption({
     translated_text: "The client said the deployment must be pushed to AWS by Friday.",
     source_text: "Le client a dit que le déploiement doit être poussé sur AWS d'ici vendredi.",

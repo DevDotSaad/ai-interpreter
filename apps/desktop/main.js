@@ -65,7 +65,11 @@ function startWorker(options = {}) {
   if (options.glossary) args.push('--glossary', options.glossary);
   if (options.demo) args.push('--demo', options.demo);
 
-  const proc = spawn(PYTHON, args, { cwd: REPO, windowsHide: true });
+  // PYTHONIOENCODING belts-and-braces the worker's own reconfigure(): both
+  // sides of this pipe must agree on UTF-8, or accented characters arrive as
+  // U+FFFD in the captions.
+  const env = { ...process.env, PYTHONIOENCODING: 'utf-8' };
+  const proc = spawn(PYTHON, args, { cwd: REPO, windowsHide: true, env });
   worker = proc;
 
   // One JSON event per line on stdout - no polling, and partial lines are
@@ -132,7 +136,9 @@ function probeDevices() {
   return new Promise((resolve) => {
     const PYTHON = findPython();
     if (!PYTHON) return resolve({ ok: false, error: 'No Python environment found.' });
-    const p = spawn(PYTHON, [WORKER, '--devices'], { cwd: REPO, windowsHide: true });
+    const p = spawn(PYTHON, [WORKER, '--devices'],
+                    { cwd: REPO, windowsHide: true,
+                      env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
     const events = [];
     readline.createInterface({ input: p.stdout }).on('line', (line) => {
       const text = line.trim();

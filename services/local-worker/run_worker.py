@@ -99,6 +99,14 @@ def cfg_seconds(text: str) -> float:
 
 
 def main() -> int:
+    # Force UTF-8 on both streams. Without this, Python picks the Windows
+    # locale encoding (cp1252) when it has no console - which is exactly the
+    # case under Electron - and writes "ça" as a single 0xE7 byte. Node decodes
+    # the stream as UTF-8, that byte is not valid on its own, and every accented
+    # French character reached the captions as U+FFFD: "c'est tout �a".
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
     ap = argparse.ArgumentParser()
     ap.add_argument("--from", dest="src", default="fr")
     ap.add_argument("--to", dest="tgt", default="en")
