@@ -38,6 +38,52 @@ model this machine can run in real time.
 
 ---
 
+## Memory ceiling under sustained load
+
+- **Logged:** 2026-09-25 · **Status:** cause not fully isolated, may resurface under different load
+
+A live 2-minute run died with `RuntimeError: mkl_malloc: failed to allocate
+memory`. It has **not reproduced since** — six replays of the same 120 s
+recording, across three code generations, all exited 0.
+
+What was established: the capture queue is now bounded and sheds its oldest
+block, so unbounded growth is structurally impossible. What was *not*
+established is that the queue caused the crash. Peak RSS measured 665–931 MB
+across runs of identical code, which is a wider spread than any difference
+between configurations, so the queue bound bought a safety property rather than
+a measured saving. Memory curves are sawtooth, not monotonic, which rules out a
+leak and points at allocation churn in CTranslate2/MKL against the 175–585 MB
+this machine has free.
+
+**What would unpark it:** a reproduction. If it returns, the things to capture
+are RSS at the moment of failure and which allocation failed — and note that
+this venv's `python.exe` is a launcher, so the real interpreter is a *child*
+process and must be sampled as a tree.
+
+---
+
+## Segmentation on pause-free audio
+
+- **Logged:** 2026-09-25 · **Status:** understood and measured, not solved
+
+Continuous speech with no pauses is cut at `MAX_UTTERANCE_S`, so a caption can
+arrive ~7 s (median) after the words were spoken. This is not a VAD-accuracy
+problem: on the same recording Silero finds three gaps of 0.6 s or more where
+the energy floor found four, and at a 0.95 threshold the audio is still 82%
+speech. The speaker genuinely does not pause. See
+[../bench/RESULTS-vad.md](../bench/RESULTS-vad.md).
+
+Note the test material is a hard case — a simultaneous interpreter on a live
+news stream — and not the product's actual case, which is turn-taking call
+audio with real gaps.
+
+**What would unpark it:** measuring on real call audio first, to see whether
+this matters at all there. If it does, segmenting on *text* rather than silence
+(transcribe a longer window, split into sentences, translate per sentence) is
+the approach that does not depend on the speaker pausing.
+
+---
+
 ## Real-voice quality verification for French
 
 - **Logged:** 2026-09-24 · **Status:** blocked on a French speaker

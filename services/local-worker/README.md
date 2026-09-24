@@ -114,6 +114,16 @@ See `interpreter/protect.py`, and `tests/test_protect.py` for the cases.
 **Whisper's VAD stays on.** Without it, Phase 0 measured the model inventing
 sentences from room noise and spending 1.2–1.7× real time doing it.
 
+**Segmentation runs on Silero VAD, and judges silence on the capture clock.**
+The clock matters more than the detector: `tick()` must be given the newest
+*capture* timestamp while audio is still queued, because the wall clock counts
+the processing backlog as silence and cuts mid-sentence — which costs more
+transcription and deepens the backlog. That bug turned continuous French into a
+stream of 0.4 s fragments. Silero replaced an energy floor for robustness, not
+for boundaries: on pause-free audio it finds *fewer* long gaps than the floor
+did, and utterances are cut at `MAX_UTTERANCE_S` on the quietest frame
+available. See [../../bench/RESULTS-vad.md](../../bench/RESULTS-vad.md).
+
 ## Status
 
 **Pipeline proven, quality pending real-voice verification.** The chain works
