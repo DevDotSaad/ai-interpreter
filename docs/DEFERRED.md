@@ -8,7 +8,49 @@ what would unpark it.
 
 ## Speech recognition mis-hears product names and digits
 
-- **Logged:** 2026-09-24 · **Status:** accepted limitation, not being chased
+- **Logged:** 2026-09-24 · **Acronyms: resolved 2026-09-25.** Digits: still open.
+
+### Settled: this is not a synthetic-voice artifact, and the glossary fixes it
+
+Tested on 120 s of **real human French** — a BFM Business economics segment,
+recorded off the loopback exactly like the France 24 clip — against the Piper
+clips as a known-truth control.
+
+The acronym failure reproduces on human speech: Whisper `base` rendered **BCE**
+(a very common French acronym, in context-rich audio) as "**BSU**" in 2 of 5
+occurrences. So "A double VOS" was never mainly about Piper's voice.
+
+Seeding Whisper's `initial_prompt` with the glossary fixes it:
+
+| | without prompt | with glossary prompt |
+|---|---|---|
+| real French (BCE ×5) | `BSU, BSU, BCE, BCE, BCE` | **`BCE ×5`** |
+| synthetic (AWS) | "A double VSDI" | **"AWS"** |
+
+This shipped as `--glossary` on the worker and the "Names" field in the
+overlay, which feeds both Whisper's prompt *and* the existing name masking
+through translation. In a live overlay run, all four spoken BCEs came through
+correctly.
+
+Caveat measured, not assumed: the prompt is weaker on short streaming chunks
+than on a whole file. An earlier live run still produced "BSU" twice, because
+each utterance is transcribed separately with less surrounding context.
+
+### Still open: long digit strings
+
+An 11-digit phone number was wrong in `base` *and* in `small`, and is unstable
+across runs of the same clip — the same audio produced `0301,234,577`,
+`03001,234,567` (correct) and `03012134567` on three runs. The glossary prompt
+does not help and in one run made it worse. Short numbers are fine: `2`, `3,3`
+and `2022` agreed between `base` and `small` on the real clip, and "2%" and
+"3-3" came through the live pipeline intact.
+
+Treat spoken phone numbers and account numbers as unreliable. Digit repair
+cannot help, because it corrects what *translation* damages and this is wrong
+before translation sees it.
+
+- **Status of the original entry below:** superseded in part, kept for the
+  measurements.
 
 Whisper `base` — the model this hardware can run in real time — mis-hears
 exactly the things PRD §29 makes a benchmark requirement:

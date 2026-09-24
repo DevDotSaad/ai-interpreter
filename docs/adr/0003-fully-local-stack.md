@@ -43,7 +43,27 @@ It also removes three problems the cloud path had: free-tier quotas of 20
 requests/model/day, repeated 503s, and conversation audio leaving the machine
 (§25 privacy).
 
-## Status of the evidence, 2026-09-24
+## Status of the evidence, 2026-09-25 — real voices, both ways
+
+**Phase 1 is verified on real human French**, on two recordings taken off the
+loopback and replayed identically: a France 24 news stream and a BFM Business
+economics segment. The chain captures, transcribes, translates, captions and
+speaks, live and through the overlay UI.
+
+What the real audio changed:
+
+- Translation quality on complete sentences is good — the earlier fear that
+  synthetic French was flattering the pipeline did not hold.
+- Segmentation was badly broken and is now fixed; see
+  [bench/RESULTS-vad.md](../../bench/RESULTS-vad.md).
+- The acronym failure turned out to be real, not a synthetic-voice artifact,
+  and is fixed by seeding Whisper's prompt from the glossary.
+- Long digit strings remain unreliable, in `base` and `small` alike. See
+  [DEFERRED.md](../DEFERRED.md).
+
+The section below is the position this superseded, kept for the record.
+
+## Status of the evidence, 2026-09-24 (superseded)
 
 **Phase 1 is pipeline proven, quality pending real-voice verification.**
 

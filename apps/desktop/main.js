@@ -61,13 +61,16 @@ function startWorker(options = {}) {
 
   const args = [WORKER, '--from', options.from || 'fr', '--to', options.to || 'en'];
   if (options.noSpeak) args.push('--no-speak');
+  if (options.noMic) args.push('--no-mic');
+  if (options.glossary) args.push('--glossary', options.glossary);
   if (options.demo) args.push('--demo', options.demo);
 
-  worker = spawn(PYTHON, args, { cwd: REPO, windowsHide: true });
+  const proc = spawn(PYTHON, args, { cwd: REPO, windowsHide: true });
+  worker = proc;
 
   // One JSON event per line on stdout - no polling, and partial lines are
   // handled by readline rather than by guessing at chunk boundaries.
-  readline.createInterface({ input: worker.stdout }).on('line', (line) => {
+  readline.createInterface({ input: proc.stdout }).on('line', (line) => {
     const text = line.trim();
     if (!text.startsWith('{')) return;
     try {
@@ -78,13 +81,18 @@ function startWorker(options = {}) {
   });
 
   // stderr is logs, not events: surface it without trying to parse it.
-  readline.createInterface({ input: worker.stderr }).on('line', (line) => {
+  readline.createInterface({ input: proc.stderr }).on('line', (line) => {
     if (line.trim()) send('worker-log', line);
   });
 
-  worker.on('exit', (code) => {
-    send('worker-event', { type: 'status', state: 'exited', code });
+  // Only the CURRENT worker may report that it exited. A late exit from one we
+  // have already replaced would otherwise tell the UI it had stopped while a
+  // new worker was starting - which desynchronises the Start/Stop button and
+  // makes the next click spawn a second worker instead of stopping the first.
+  proc.on('exit', (code) => {
+    if (worker !== proc) return;
     worker = null;
+    send('worker-event', { type: 'status', state: 'exited', code });
   });
 
   return { ok: true };
@@ -92,8 +100,23 @@ function startWorker(options = {}) {
 
 function stopWorker() {
   if (!worker) return { ok: true };
-  try { worker.kill(); } catch (e) {}
-  worker = null;
+  // Kill the TREE, not the process we spawned. A venv's python.exe on Windows
+  // is a launcher that runs the real interpreter as a child: killing only the
+  // launcher fires our exit handler, tells the UI it stopped, and leaves the
+  // actual worker alive still holding the WASAPI loopback. Every Start/Stop
+  // then orphaned one, and the next run captured nothing.
+  if (process.platform === 'win32') {
+    try {
+      spawn('taskkill', ['/pid', String(worker.pid), '/T', '/F'], { windowsHide: true });
+    } catch (e) {
+      try { worker.kill(); } catch (e2) {}
+    }
+  } else {
+    try { worker.kill(); } catch (e) {}
+  }
+  // `worker` is cleared by the exit handler above, which is also what tells
+  // the UI we have stopped: the Python side gets no chance to emit its own
+  // "stopped" event when it is killed.
   return { ok: true };
 }
 
@@ -102,6 +125,26 @@ app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(
 app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 app.on('before-quit', stopWorker);
 
+/** Ask the worker what this machine offers, so the UI can show the real
+ *  loopback device and the real per-pair status instead of a hard-coded list.
+ *  Runs to completion and exits; this is not the long-lived worker. */
+function probeDevices() {
+  return new Promise((resolve) => {
+    const PYTHON = findPython();
+    if (!PYTHON) return resolve({ ok: false, error: 'No Python environment found.' });
+    const p = spawn(PYTHON, [WORKER, '--devices'], { cwd: REPO, windowsHide: true });
+    const events = [];
+    readline.createInterface({ input: p.stdout }).on('line', (line) => {
+      const text = line.trim();
+      if (!text.startsWith('{')) return;
+      try { events.push(JSON.parse(text)); } catch (e) {}
+    });
+    p.on('error', (e) => resolve({ ok: false, error: e.message }));
+    p.on('exit', () => resolve({ ok: true, events }));
+  });
+}
+
+ipcMain.handle('devices', () => probeDevices());
 ipcMain.handle('start', (_e, options) => startWorker(options || {}));
 ipcMain.handle('stop', () => stopWorker());
 ipcMain.on('win-close', () => { stopWorker(); if (win) win.close(); });

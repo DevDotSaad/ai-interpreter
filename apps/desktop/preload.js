@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('interpreter', {
+  devices: () => ipcRenderer.invoke('devices'),
   start: (options) => ipcRenderer.invoke('start', options),
   stop: () => ipcRenderer.invoke('stop'),
   onEvent: (cb) => ipcRenderer.on('worker-event', (_e, data) => cb(data)),

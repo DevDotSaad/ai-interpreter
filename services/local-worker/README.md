@@ -69,13 +69,33 @@ the same loopback it is listening to:
 python services/local-worker/run_worker.py --demo "Bonjour, je m'appelle Marie."
 ```
 
-Live, for a real call:
+Live, for a real call — runs until Ctrl+C:
 
 ```bash
-python services/local-worker/run_worker.py --seconds 120
+python services/local-worker/run_worker.py --from fr --to en --glossary "AWS,Azure,BCE"
 ```
 
-Or through the overlay: `cd apps/desktop && npm install && npm start`.
+`--glossary` is worth setting whenever acronyms or product names will come up.
+It does two separate jobs: it biases Whisper towards those words (measured to
+turn "A double VOS" back into "AWS", and "BSU" back into "BCE" on a human
+speaker), and it masks them so translation cannot mangle them.
+
+Add `--no-speak` for captions only. Worth doing when the far end never pauses —
+a video rather than a call — because the echo gate drops incoming audio for as
+long as our own voice is playing, and a video does not stop talking while it
+plays. `--no-mic` skips microphone capture, which Phase 1 only uses for a level
+meter.
+
+Or through the overlay, which exposes all of this as UI:
+
+```bash
+cd apps/desktop && npm install && npm start
+```
+
+It probes the machine on load, so the language menu shows the pairs actually
+installed with their measured status — `Spanish → English` appears as
+*(unavailable)* and refuses to start, with the reason. The header shows the
+loopback device it will listen to.
 
 ## Output
 
@@ -126,9 +146,11 @@ available. See [../../bench/RESULTS-vad.md](../../bench/RESULTS-vad.md).
 
 ## Status
 
-**Pipeline proven, quality pending real-voice verification.** The chain works
-end to end and repeatably; accuracy with human French speech is unverified,
-because every clip tested so far was synthesised by Piper. See
+**Phase 1 is complete and verified on real human French**, live through the
+overlay: two recordings off the loopback (France 24 news, BFM Business
+economics), captured, transcribed, translated and captioned. Known limits:
+long spoken digit strings are unreliable, and audio where the speaker never
+pauses is cut at a 12 s ceiling rather than on sentence boundaries. Both are in
 [../../docs/DEFERRED.md](../../docs/DEFERRED.md).
 
 ## Measured on the dev machine (2026-09-24)

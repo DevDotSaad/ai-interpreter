@@ -104,6 +104,10 @@ def main() -> int:
     ap.add_argument("--to", dest="tgt", default="en")
     ap.add_argument("--whisper", default="base")
     ap.add_argument("--voices", default=str(DEFAULT_VOICES))
+    ap.add_argument("--glossary", default="",
+                    help="comma list of names and acronyms that will come up "
+                         "(e.g. 'AWS,Azure,Kubernetes'). Biases Whisper towards "
+                         "them AND protects them through translation.")
     ap.add_argument("--no-speak", action="store_true", help="captions only")
     ap.add_argument("--no-mic", action="store_true")
     ap.add_argument("--output-device", type=int, default=None)
@@ -119,7 +123,8 @@ def main() -> int:
 
     cfg = Config(src_lang=args.src, tgt_lang=args.tgt, whisper_size=args.whisper,
                  speak=not args.no_speak, capture_mic=not args.no_mic,
-                 voices_dir=pathlib.Path(args.voices), output_device=args.output_device)
+                 voices_dir=pathlib.Path(args.voices), output_device=args.output_device,
+                 glossary=[t.strip() for t in args.glossary.split(",") if t.strip()])
 
     try:
         if args.selftest:

@@ -256,9 +256,25 @@ class Segmenter:
 
 
 class Transcriber:
-    def __init__(self, model_size: str = "base", language: str | None = None):
+    """Whisper, optionally biased towards words we already know will come up.
+
+    `glossary` becomes Whisper's initial_prompt, which is the one lever that
+    reaches the acronym problem: digit repair and name masking correct what
+    *translation* damages, but an acronym misheard as "A double VOS" is already
+    wrong before translation sees it. Measured on both real and synthetic
+    French, seeding the prompt fixed every case tried - "BSU" back to "BCE" on
+    a human speaker, "A double VSDI" back to "AWS" on a Piper clip.
+
+    It does NOT help long digit strings, and the prompt is a real risk on
+    silence: Whisper will happily emit prompt text when it hears nothing, which
+    is why it stays empty unless the caller supplies terms.
+    """
+
+    def __init__(self, model_size: str = "base", language: str | None = None,
+                 glossary: list[str] | None = None):
         from faster_whisper import WhisperModel
         self.language = language
+        self.prompt = ", ".join(glossary) + "." if glossary else None
         self.model = WhisperModel(model_size, device="cpu", compute_type="int8")
 
     def transcribe(self, audio: np.ndarray) -> tuple[str, float]:
@@ -272,6 +288,7 @@ class Transcriber:
         segments, _ = self.model.transcribe(
             audio, language=self.language, beam_size=1,
             vad_filter=True,                       # see module docstring
-            condition_on_previous_text=False)
+            condition_on_previous_text=False,
+            initial_prompt=self.prompt)
         text = " ".join(s.text.strip() for s in segments).strip()
         return text, (time.perf_counter() - t0) * 1000

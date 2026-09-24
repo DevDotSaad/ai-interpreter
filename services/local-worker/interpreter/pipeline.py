@@ -74,7 +74,8 @@ class Pipeline:
         self.translator.ensure_available(self.cfg.src_lang, self.cfg.tgt_lang)
 
         t0 = time.perf_counter()
-        self.transcriber = Transcriber(self.cfg.whisper_size, language=self.cfg.src_lang)
+        self.transcriber = Transcriber(self.cfg.whisper_size, language=self.cfg.src_lang,
+                                       glossary=self.cfg.glossary or None)
         self.emit({"type": "status", "state": "model_loaded", "component": "whisper",
                    "ms": (time.perf_counter() - t0) * 1000})
 
