@@ -145,6 +145,27 @@ devices - which is exactly the case that routing exists for.
 
 ---
 
+## One spurious outgoing caption in duplex, seen once
+
+- **Logged:** 2026-09-25 - **Status:** observed once, not reproduced
+
+A duplex run driven through the overlay, with the real microphone live and
+French playing on the speakers, produced one outgoing caption for a sentence
+nobody said ("So, most of the time..."). Either room noise that passed the
+confidence gates, or the far end's voice leaking into the microphone and being
+translated back to them.
+
+A dedicated 100 s run of exactly that configuration produced **zero** outgoing
+captions, with 517 microphone blocks dropped by the echo gate, so the path is
+mostly handled - by Windows' echo cancellation and by the gate together. But it
+happened once, and in a real call it would mean the far end hearing their own
+words returned to them in their own language.
+
+**What would unpark it:** a reproduction. Headphones remove the acoustic path
+entirely and are the recommendation for duplex until then.
+
+---
+
 ## The acoustic leg of duplex is unverified
 
 - **Logged:** 2026-09-25 · **Status:** blocked on hardware that cannot test it

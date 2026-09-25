@@ -5,19 +5,20 @@
 <title>AI Interpreter — captions</title>
 <style>
   :root { color-scheme: dark; --bg: rgba(18,18,20,0.92); --fg: #f2f2f4; --muted: #9a9aa2;
-          --line: rgba(255,255,255,0.10); --ok: #3fb950; --warn: #d29922; --bad: #f85149; }
+          --line: rgba(255,255,255,0.10); --ok: #3fb950; --warn: #d29922; --bad: #f85149;
+          --them: #58a6ff; --you: #3fb950; }
   * { box-sizing: border-box; }
   body { margin: 0; font: 14px/1.5 system-ui, sans-serif; color: var(--fg);
          background: var(--bg); height: 100vh; display: flex; flex-direction: column; }
   header { display: flex; align-items: center; gap: 8px; padding: 8px 10px;
            border-bottom: 1px solid var(--line); -webkit-app-region: drag; }
   header .spacer, footer .spacer { flex: 1; }
-  button, select, input { -webkit-app-region: no-drag; font: inherit; color: var(--fg);
+  button, input { -webkit-app-region: no-drag; font: inherit; color: var(--fg);
            background: rgba(255,255,255,0.08); border: 1px solid var(--line);
            border-radius: 6px; padding: 4px 8px; }
   button { cursor: pointer; }
   button:hover { background: rgba(255,255,255,0.14); }
-  button[disabled], select[disabled], input[disabled] { opacity: .45; cursor: default; }
+  button[disabled], input[disabled] { opacity: .45; cursor: default; }
   #dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
   #dot.live { background: var(--ok); }
   #dot.error { background: var(--bad); }
@@ -27,37 +28,42 @@
               font-size: 12px; color: var(--muted); }
   #settings input { width: 100%; font-size: 12px; }
 
+  /* Segmented control for the direction - three states that must all be visible
+     at once, because which way the interpreter is pointing is the single most
+     important thing on this window. */
+  .seg { display: flex; gap: 0; }
+  .seg button { border-radius: 0; flex: 1; font-size: 11px; padding: 4px 6px;
+                border-right-width: 0; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; }
+  .seg button:last-child { border-radius: 0 6px 6px 0; border-right-width: 1px; }
+  .seg button.on { background: rgba(88,166,255,0.22); border-color: rgba(88,166,255,0.5); }
+
   /* A real dropdown rather than a native <select>. A native one renders as an
      OS popup: it cannot be styled, it is drawn outside the window so it can
      spill past the edges of a 460px overlay, and it does not exist in the DOM
      so it cannot be screenshotted. This one is ordinary markup. */
   .combo { position: relative; }
-  #pairbtn { width: 100%; display: flex; align-items: center; gap: 8px;
-             font-size: 12px; text-align: left; }
-  #pairbtnlabel { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #pairbtn .chev { color: var(--muted); font-size: 10px; flex: none; }
-  #pairmenu { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 50;
-              /* opaque: the window itself is transparent */
-              background: #1c1c1f; border: 1px solid rgba(255,255,255,0.16);
-              border-radius: 8px; box-shadow: 0 10px 28px rgba(0,0,0,0.55);
-              max-height: 244px; overflow-y: auto; padding: 4px; }
-  #pairmenu[hidden] { display: none; }
+  .combo > button { width: 100%; display: flex; align-items: center; gap: 8px;
+                    font-size: 12px; text-align: left; }
+  .combo .label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .combo .chev { color: var(--muted); font-size: 10px; flex: none; }
+  .menu { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 50;
+          background: #1c1c1f;              /* opaque: the window is transparent */
+          border: 1px solid rgba(255,255,255,0.16);
+          border-radius: 8px; box-shadow: 0 10px 28px rgba(0,0,0,0.55);
+          max-height: 244px; overflow-y: auto; padding: 4px; }
+  .menu[hidden] { display: none; }
   .opt { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px;
          border-radius: 5px; cursor: pointer; font-size: 12px; }
-  .opt:hover, .opt.active { background: rgba(255,255,255,0.10); }
-  .opt .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-               color: var(--fg); }
-  .opt .tag { flex: none; font-size: 10px; color: var(--muted); }
-  .opt.broken .name { color: var(--muted); }
-  .opt.broken .tag { color: var(--bad); }
-  .opt.review .tag { color: var(--warn); }
+  .opt:hover { background: rgba(255,255,255,0.10); }
+  .opt .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .opt[aria-selected="true"] .name { font-weight: 600; }
-  #settings .toggles { display: flex; gap: 12px; align-items: center; }
-  #settings label.t { display: flex; gap: 5px; align-items: center; color: var(--fg);
-                      white-space: nowrap; }
   #pairnote { grid-column: 1 / -1; font-size: 11px; }
   #pairnote.bad { color: var(--bad); }
   #pairnote.warn { color: var(--warn); }
+  #settings .toggles { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  #settings label.t { display: flex; gap: 5px; align-items: center; color: var(--fg);
+                      white-space: nowrap; }
   .meters { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px;
             padding: 6px 10px; font-size: 10px; color: var(--muted); align-items: center; }
   .bar { height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; }
@@ -65,7 +71,11 @@
                transition: width .15s linear; }
   #captions { flex: 1; overflow-y: auto; padding: 10px; display: flex;
               flex-direction: column; gap: 10px; }
-  .caption { border-left: 2px solid var(--line); padding-left: 9px; }
+  .caption { border-left: 2px solid var(--them); padding-left: 9px; }
+  .caption.outgoing { border-left-color: var(--you); }
+  .who { font-size: 10px; letter-spacing: .04em; text-transform: uppercase;
+         color: var(--them); margin-bottom: 1px; }
+  .caption.outgoing .who { color: var(--you); }
   /* The translation is the thing being read, mid-call, at a glance. The source
      is there to check against, so it stays quiet underneath. */
   .translated { font-size: 19px; font-weight: 600; line-height: 1.35;
@@ -77,8 +87,6 @@
   .empty { color: var(--muted); font-size: 13px; margin: auto; text-align: center; padding: 0 20px; }
   footer { border-top: 1px solid var(--line); padding: 5px 10px; color: var(--muted);
            font-size: 11px; display: flex; gap: 10px; }
-  /* The device string is long and the window is narrow: let it be the thing
-     that gets clipped, rather than wrapping "no segments yet" onto two lines. */
   #stats { flex: none; white-space: nowrap; }
   #devices { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
@@ -95,19 +103,21 @@
 </header>
 
 <div id="settings">
-  <span>Language</span>
-  <div class="combo">
-    <button id="pairbtn" aria-haspopup="listbox" aria-expanded="false">
-      <span id="pairbtnlabel">French → English</span><span class="chev">▼</span>
-    </button>
-    <div id="pairmenu" role="listbox" hidden></div>
+  <span>Direction</span>
+  <div class="seg" id="dirseg">
+    <button data-dir="incoming" class="on">They → you</button>
+    <button data-dir="outgoing">You → them</button>
+    <button data-dir="both">Both</button>
   </div>
+  <span>They speak</span><div class="combo" id="theirs"></div>
+  <span>You speak</span><div class="combo" id="yours"></div>
   <span>Names</span>
   <input id="glossary" placeholder="AWS, Azure, Kubernetes — acronyms that will come up">
   <span></span>
   <div class="toggles">
     <label class="t"><input type="checkbox" id="speak" checked> Speak aloud</label>
     <label class="t"><input type="checkbox" id="mic" checked> Capture mic</label>
+    <label class="t"><input type="checkbox" id="monitor"> Monitor outgoing</label>
   </div>
   <div id="pairnote"></div>
 </div>
@@ -118,13 +128,15 @@
 </div>
 
 <div id="captions"><div class="empty" id="empty">Press Start, then play or join a call.
-  The other side’s French is transcribed, translated to English, shown here and spoken.</div></div>
+  Their speech is captioned and spoken to you; yours is translated into the
+  virtual cable they hear as a microphone.</div></div>
 <footer><span id="stats">no segments yet</span><span class="spacer"></span><span id="devices"></span></footer>
 
 <script>
 const $ = (id) => document.getElementById(id);
 const api = window.interpreter;          // absent when opened in a plain browser
-let running = false, segments = 0, pairs = {}, selected = "fr|en";
+let running = false, segments = 0;
+let pairs = {}, langs = {}, direction = "incoming", theirLang = "fr", yourLang = "en";
 
 function setState(text, cls) {
   $("state").textContent = text;
@@ -135,17 +147,59 @@ function level(id, db) {                 // -60 dBFS .. 0 dBFS across the bar
   $(id).style.width = Math.max(0, Math.min(100, (db + 60) * 1.6)) + "%";
 }
 
+/* ------------------------------------------------------------------ combos */
+function makeCombo(host, getSelected, onPick) {
+  host.innerHTML = '<button><span class="label"></span><span class="chev">▼</span></button>'
+                 + '<div class="menu" role="listbox" hidden></div>';
+  const btn = host.querySelector("button"), menu = host.querySelector(".menu");
+  btn.onclick = (e) => {
+    e.stopPropagation();                 // or the document handler shuts it again
+    if (btn.disabled) return;
+    menu.hidden = !menu.hidden;
+  };
+  document.addEventListener("click", (e) => {
+    if (!menu.hidden && !e.target.closest(".menu")) menu.hidden = true;
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") menu.hidden = true;
+  });
+  return {
+    button: btn,
+    render(items) {
+      menu.innerHTML = "";
+      for (const it of items) {
+        const o = document.createElement("div");
+        o.className = "opt";
+        o.setAttribute("role", "option");
+        o.setAttribute("aria-selected", String(it.code === getSelected()));
+        o.innerHTML = '<span class="name"></span>';
+        o.querySelector(".name").textContent = it.name;
+        o.onclick = () => { menu.hidden = true; onPick(it.code); };
+        menu.appendChild(o);
+      }
+      host.querySelector(".label").textContent = langs[getSelected()] || getSelected();
+    },
+  };
+}
+
+const theirCombo = makeCombo($("theirs"), () => theirLang, (c) => { theirLang = c; refresh(); });
+const yourCombo = makeCombo($("yours"), () => yourLang, (c) => { yourLang = c; refresh(); });
+
+/* ----------------------------------------------------------------- captions */
 function addCaption(ev) {
   $("empty")?.remove();
+  const out = ev.direction === "outgoing";
   const el = document.createElement("div");
-  el.className = "caption";
+  el.className = "caption" + (out ? " outgoing" : "");
   const t = ev.timing_ms || {};
-  const total = [t.stt && `STT ${t.stt}ms`, t.translate && `MT ${t.translate}ms`,
-                 t.tts && `TTS ${t.tts}ms`].filter(Boolean).join(" · ");
+  const timing = [t.stt && `STT ${t.stt}ms`, t.translate && `MT ${t.translate}ms`,
+                  t.tts && `TTS ${t.tts}ms`].filter(Boolean).join(" · ");
   el.innerHTML = `
+    <div class="who"></div>
     <div class="translated"></div>
     <div class="source"></div>
-    <div class="meta">${ev.audio_seconds ?? "?"}s audio · ${total}${ev.spoken ? " · spoken" : ""}</div>`;
+    <div class="meta">${ev.audio_seconds ?? "?"}s audio · ${timing}${ev.spoken ? " · spoken" : ""}</div>`;
+  el.querySelector(".who").textContent = out ? "you → them" : "them → you";
   el.querySelector(".translated").textContent = ev.translated_text || "(no translation)";
   el.querySelector(".source").textContent = ev.source_text || "";
   for (const w of ev.warnings || []) {
@@ -174,72 +228,12 @@ function setRunning(on) {
   running = on;
   $("go").textContent = on ? "Stop" : "Start";
   $("go").disabled = false;
-  for (const id of ["pairbtn", "glossary", "speak", "mic"]) $(id).disabled = on;
-  if (on) closeMenu();
-}
-
-// ------------------------------------------------------------------ dropdown
-function openMenu() {
-  if ($("pairbtn").disabled) return;
-  $("pairmenu").hidden = false;
-  $("pairbtn").setAttribute("aria-expanded", "true");
-  $("pairmenu").querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
-}
-
-function closeMenu() {
-  $("pairmenu").hidden = true;
-  $("pairbtn").setAttribute("aria-expanded", "false");
-}
-
-function menuOpen() { return !$("pairmenu").hidden; }
-
-function setPair(key) {
-  selected = key;
-  const p = pairs[key];
-  $("pairbtnlabel").textContent = p ? `${p.from_name} → ${p.to_name}` : key;
-  for (const o of $("pairmenu").children) {
-    o.setAttribute("aria-selected", String(o.dataset.key === key));
-  }
-  showPairNote();
-}
-
-function buildMenu(list) {
-  const menu = $("pairmenu");
-  menu.innerHTML = "";
-  for (const ev of list) {
-    const key = `${ev.from}|${ev.to}`;
-    const o = document.createElement("div");
-    o.className = "opt" + (ev.status === "broken" ? " broken"
-                        : ev.status === "review" ? " review" : "");
-    o.dataset.key = key;
-    o.setAttribute("role", "option");
-    o.innerHTML = '<span class="name"></span><span class="tag"></span>';
-    o.querySelector(".name").textContent = `${ev.from_name} → ${ev.to_name}`;
-    o.querySelector(".tag").textContent =
-      ev.status === "broken" ? "unavailable" : ev.status === "review" ? "unreviewed" : "";
-    o.onclick = () => { setPair(key); closeMenu(); };
-    menu.appendChild(o);
+  for (const el of [theirCombo.button, yourCombo.button, $("glossary"),
+                    $("speak"), $("mic"), $("monitor"),
+                    ...$("dirseg").querySelectorAll("button")]) {
+    el.disabled = on;
   }
 }
-
-$("pairbtn").onclick = (e) => {
-  e.stopPropagation();                 // or the document handler closes it again
-  menuOpen() ? closeMenu() : openMenu();
-};
-document.addEventListener("click", (e) => {
-  if (menuOpen() && !e.target.closest("#pairmenu")) closeMenu();
-});
-document.addEventListener("keydown", (e) => {
-  if (!menuOpen()) return;
-  const opts = [...$("pairmenu").children];
-  const i = opts.findIndex((o) => o.dataset.key === selected);
-  if (e.key === "Escape") { closeMenu(); $("pairbtn").focus(); }
-  else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-    e.preventDefault();
-    const next = opts[Math.max(0, Math.min(opts.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
-    if (next) { setPair(next.dataset.key); next.scrollIntoView({ block: "nearest" }); }
-  } else if (e.key === "Enter") closeMenu();
-});
 
 function handle(ev) {
   switch (ev.type) {
@@ -248,12 +242,13 @@ function handle(ev) {
     case "system_level": level("sysfill", ev.db); break;
     case "status":
       if (ev.state === "listening") { setState("listening", "live"); setRunning(true); }
-      else if (ev.state === "capturing") {
+      else if (ev.state === "capturing" || ev.state === "cable") {
         // Which devices we actually got. Worth surfacing: the worker follows
         // the Windows default output, so this changes under you if the user
         // switches to a headset.
+        const what = ev.state === "cable" ? "cable" : ev.component;
         $("devices").textContent += ($("devices").textContent ? " · " : "") +
-          `${ev.component}: ${ev.device}`;
+          `${what}: ${ev.device}`;
       }
       else if (ev.state === "model_loaded") setState(`${ev.component} ready (${Math.round(ev.ms)}ms)`);
       else if (ev.state === "starting") setState("starting…");
@@ -264,44 +259,73 @@ function handle(ev) {
       break;
     case "notice": addNotice(ev.message); break;
     case "error": setState("error", "error"); addNotice(`${ev.component}: ${ev.message}`, true); break;
-    case "demo": break;
   }
 }
 
-function showPairNote() {
-  const p = pairs[selected];
+/* --------------------------------------------------------- direction & pairs */
+function activePairs() {
+  const out = [];
+  if (direction !== "outgoing") out.push([`${theirLang}|${yourLang}`, "they → you"]);
+  if (direction !== "incoming") out.push([`${yourLang}|${theirLang}`, "you → them"]);
+  return out;
+}
+
+function refresh() {
+  const items = Object.keys(langs).sort((a, b) => langs[a].localeCompare(langs[b]))
+                      .map((code) => ({ code, name: langs[code] }));
+  theirCombo.render(items);
+  yourCombo.render(items);
+
+  const arrow = direction === "outgoing" ? "→" : direction === "both" ? "⇄" : "→";
+  $("pair").textContent = direction === "outgoing"
+    ? `${langs[yourLang]} ${arrow} ${langs[theirLang]}`
+    : `${langs[theirLang]} ${arrow} ${langs[yourLang]}`;
+
   const note = $("pairnote");
-  note.className = "";
-  if (!p) return (note.textContent = "");
-  $("pair").textContent = `${p.from_name} → ${p.to_name}`;
-  if (p.status === "broken") {
-    note.className = "bad";
-    note.textContent = "✕ " + p.note;
-    $("go").disabled = true;
-  } else {
-    note.className = p.status === "review" ? "warn" : "";
-    note.textContent = p.note ? "⚠ " + p.note : "";
-    $("go").disabled = false;
+  const problems = [], warnings = [];
+  for (const [key, which] of activePairs()) {
+    const p = pairs[key];
+    if (!p) problems.push(`${which}: ${key.replace("|", "→")} is not installed`);
+    else if (p.status === "broken") problems.push(`${which}: ${p.note}`);
+    else if (p.note) warnings.push(`${which}: ${p.note}`);
   }
+  note.className = problems.length ? "bad" : warnings.length ? "warn" : "";
+  note.textContent = problems.length ? "✕ " + problems.join("  ")
+                   : warnings.length ? "⚠ " + warnings.join("  ") : "";
+  $("go").disabled = problems.length > 0 || theirLang === yourLang;
+  if (theirLang === yourLang) {
+    note.className = "bad";
+    note.textContent = "✕ pick two different languages";
+  }
+}
+
+for (const b of $("dirseg").querySelectorAll("button")) {
+  b.onclick = () => {
+    direction = b.dataset.dir;
+    for (const o of $("dirseg").querySelectorAll("button")) o.classList.toggle("on", o === b);
+    refresh();
+  };
 }
 
 async function loadDevices() {
   const r = await api.devices();
   if (!r.ok) return addNotice(r.error, true);
-  const seen = [], list = [];
+  const seen = [];
   for (const ev of r.events) {
     if (ev.type === "device") {
-      seen.push(`${ev.role === "system_audio" ? "system" : "mic"}: ${ev.name}`);
+      const role = ev.role === "system_audio" ? "system"
+                 : ev.role === "cable_out" ? "cable" : "mic";
+      seen.push(`${role}: ${ev.name}`);
     } else if (ev.type === "language_pair") {
       pairs[`${ev.from}|${ev.to}`] = ev;
-      list.push(ev);
+      langs[ev.from] = ev.from_name;
+      langs[ev.to] = ev.to_name;
     } else if (ev.type === "error") {
       addNotice(`${ev.component}: ${ev.message}`, true);
     }
   }
   $("devices").textContent = seen.join(" · ");
-  buildMenu(list);
-  setPair(pairs["fr|en"] ? "fr|en" : (list[0] ? `${list[0].from}|${list[0].to}` : "fr|en"));
+  refresh();
 }
 
 $("go").onclick = async () => {
@@ -310,9 +334,11 @@ $("go").onclick = async () => {
   if (running) { await api.stop(); return; }
   setState("starting…");
   $("devices").textContent = "";
-  const [from, to] = selected.split("|");
   const r = await api.start({
-    from, to,
+    direction,
+    from: theirLang, to: yourLang,          // incoming: them -> you
+    outFrom: yourLang, outTo: theirLang,    // outgoing: you -> them
+    monitor: $("monitor").checked,
     noSpeak: !$("speak").checked,
     noMic: !$("mic").checked,
     glossary: $("glossary").value.trim(),
@@ -328,44 +354,42 @@ if (api) {
   api.onLog((line) => console.log("[worker]", line));
   loadDevices();
 } else {
-  // Opened outside Electron (e.g. to check the layout): show what a caption
-  // looks like rather than an empty shell.
+  // Opened outside Electron (e.g. to check the layout): show what the window
+  // looks like in use rather than an empty shell.
   setState("preview — not connected to the worker");
-  // The real list comes from the machine; this stands in so the layout and the
-  // dropdown can be checked without starting the worker.
-  const demoPairs = [
-    { from: "ar", to: "en", from_name: "Arabic", to_name: "English", status: "ok", note: "" },
-    { from: "en", to: "ar", from_name: "English", to_name: "Arabic", status: "review",
-      note: "English->Arabic needs the glossary; product names were mistranslated without it." },
-    { from: "en", to: "es", from_name: "English", to_name: "Spanish", status: "ok", note: "" },
-    { from: "en", to: "hi", from_name: "English", to_name: "Hindi", status: "review",
-      note: "Hindi is usable but unreviewed; expect occasional errors." },
-    { from: "en", to: "ur", from_name: "English", to_name: "Urdu", status: "ok", note: "" },
-    { from: "hi", to: "en", from_name: "Hindi", to_name: "English", status: "review",
-      note: "Hindi is usable but unreviewed; expect occasional errors." },
-    { from: "en", to: "fr", from_name: "English", to_name: "French", status: "ok", note: "" },
-    { from: "es", to: "en", from_name: "Spanish", to_name: "English", status: "broken",
-      note: "The Spanish->English model is defective: it returns a repeating loop for every input. Spanish is supported outgoing only." },
-    { from: "fr", to: "en", from_name: "French", to_name: "English", status: "ok", note: "" },
-    { from: "ur", to: "en", from_name: "Urdu", to_name: "English", status: "ok", note: "" },
-  ];
-  for (const p of demoPairs) pairs[`${p.from}|${p.to}`] = p;
-  buildMenu(demoPairs);
-  setPair("fr|en");
-  $("devices").textContent = "system: Speakers (Realtek(R) Audio) [Loopback]";
+  for (const [a, b, st, note] of [
+    ["fr", "en", "ok", ""], ["en", "fr", "ok", ""], ["ar", "en", "ok", ""],
+    ["en", "ar", "review", "English->Arabic needs the glossary."],
+    ["en", "es", "ok", ""],
+    ["es", "en", "broken", "The Spanish->English model is defective."],
+    ["hi", "en", "review", "Hindi is usable but unreviewed."],
+    ["en", "hi", "review", "Hindi is usable but unreviewed."],
+    ["ur", "en", "ok", ""], ["en", "ur", "ok", ""],
+  ]) {
+    const names = { fr: "French", en: "English", es: "Spanish", hi: "Hindi",
+                    ar: "Arabic", ur: "Urdu" };
+    pairs[`${a}|${b}`] = { from: a, to: b, from_name: names[a], to_name: names[b],
+                           status: st, note };
+    langs[a] = names[a]; langs[b] = names[b];
+  }
+  $("devices").textContent = "system: Speakers (Realtek(R) Audio) [Loopback] · "
+                           + "cable: CABLE Input (VB-Audio Virtual Cable)";
+  refresh();
   addCaption({
+    direction: "incoming",
     translated_text: "The client said the deployment must be pushed to AWS by Friday.",
     source_text: "Le client a dit que le déploiement doit être poussé sur AWS d'ici vendredi.",
     audio_seconds: 4.7, timing_ms: { stt: 980, translate: 120, tts: 640 }, spoken: true,
     warnings: [],
   });
   addCaption({
-    translated_text: "My phone number is 0300 1234567.",
-    source_text: "Mon numéro de téléphone est le 0300 1234567.",
-    audio_seconds: 5.8, timing_ms: { stt: 1120, translate: 95 },
-    warnings: ["numbers not repairable: source has 2 span(s), output has 1"],
+    direction: "outgoing",
+    translated_text: "Pouvons-nous passer la réunion à 3 heures demain après-midi ?",
+    source_text: "Can we move the meeting to three o'clock tomorrow afternoon?",
+    audio_seconds: 3.2, timing_ms: { stt: 1842, translate: 261, tts: 317 }, spoken: true,
+    warnings: [],
   });
-  level("sysfill", -28); level("micfill", -45);
+  level("sysfill", -28); level("micfill", -41);
 }
 </script>
 </body>

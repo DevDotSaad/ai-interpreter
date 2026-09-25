@@ -59,7 +59,11 @@ function startWorker(options = {}) {
   }
   if (!fs.existsSync(WORKER)) return { ok: false, error: `Worker not found at ${WORKER}` };
 
-  const args = [WORKER, '--from', options.from || 'fr', '--to', options.to || 'en'];
+  const args = [WORKER, '--from', options.from || 'fr', '--to', options.to || 'en',
+                '--direction', options.direction || 'incoming'];
+  if (options.outFrom) args.push('--out-from', options.outFrom);
+  if (options.outTo) args.push('--out-to', options.outTo);
+  if (options.monitor) args.push('--monitor');
   if (options.noSpeak) args.push('--no-speak');
   if (options.noMic) args.push('--no-mic');
   if (options.glossary) args.push('--glossary', options.glossary);
