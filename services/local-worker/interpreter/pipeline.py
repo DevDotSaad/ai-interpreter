@@ -23,6 +23,7 @@ import numpy as np
 from .audio_in import TARGET_RATE, Capture, _to_16k_mono
 from .stt import LOGPROB_MIN, MIN_SPEECH_PROB, Segmenter, Transcriber, Utterance
 from .translate import Translator, UnsupportedPair
+from .usage import UsageRecorder
 from .tts import Speaker
 
 
@@ -94,6 +95,9 @@ class Pipeline:
         self.speaker: Speaker | None = None
         self.cable: Speaker | None = None
         self.mic_dropped = 0
+        # Metering lives here, next to the numbers, so a CLI session is billed
+        # exactly like one started from the overlay. It holds no credentials.
+        self.usage = UsageRecorder(direction=cfg.direction)
         self.transcriber: Transcriber | None = None
         self.capture: Capture | None = None
         self.dropped_blocks = 0
@@ -179,6 +183,10 @@ class Pipeline:
 
     def stop(self) -> None:
         self._running = False
+        written = self.usage.flush()
+        if written is not None:
+            self.emit({"type": "usage", "state": "recorded",
+                       "path": str(written), **self.usage.record()})
         if self.capture is not None:
             self.capture.stop()
         if self.cable is not None:
@@ -349,6 +357,7 @@ class Pipeline:
                            "avg_logprob": heard.avg_logprob},
             "timing_ms": {"stt": round(stt_ms), "translate": round(tr.ms)},
         }
+        self.usage.add("outgoing", utt.seconds, src, tgt)
         if self.cable is not None and tr.text:
             spoken = self.cable.say(tr.text)
             event["timing_ms"]["tts"] = round(spoken.get("synth_ms", 0))
@@ -395,6 +404,7 @@ class Pipeline:
             "timing_ms": {"stt": round(stt_ms), "translate": round(tr.ms)},
         }
 
+        self.usage.add("incoming", utt.seconds, self.cfg.src_lang, self.cfg.tgt_lang)
         if self.speaker is not None and tr.text:
             spoken = self.speaker.say(tr.text)
             event["timing_ms"]["tts"] = round(spoken.get("synth_ms", 0))
