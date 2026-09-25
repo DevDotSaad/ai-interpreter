@@ -187,6 +187,13 @@ def main() -> int:
     ap.add_argument("--monitor", action="store_true",
                     help="also play the outgoing voice on your speakers, so you "
                          "can hear what the far end is getting")
+    ap.add_argument("--mic-min-db", type=float, default=-45.0,
+                    help="reject microphone audio quieter than this (dBFS) instead "
+                         "of asking Whisper, which invents sentences from room tone")
+    ap.add_argument("--min-speech-prob", type=float, default=None,
+                    help="VAD confidence an utterance needs before Whisper is asked")
+    ap.add_argument("--min-logprob", type=float, default=None,
+                    help="discard Whisper output below this average log probability; raise it to be stricter about invented sentences, lower it if real speech is rejected")
     ap.add_argument("--mic-device", type=int, default=None,
                     help="PyAudio input index to use instead of the default mic")
     ap.add_argument("--cable-device", type=int, default=None,
@@ -226,7 +233,11 @@ def main() -> int:
                  voices_dir=pathlib.Path(args.voices), output_device=args.output_device,
                  glossary=[t.strip() for t in args.glossary.split(",") if t.strip()],
                  direction=args.direction, mic_device=args.mic_device,
-                 monitor=args.monitor,
+                 monitor=args.monitor, mic_min_db=args.mic_min_db,
+                 **({} if args.min_speech_prob is None else
+                    {'min_speech_prob': args.min_speech_prob}),
+                 **({} if args.min_logprob is None else
+                    {'min_logprob': args.min_logprob}),
                  out_src_lang=args.out_src, out_tgt_lang=args.out_tgt)
 
     if cfg.do_outgoing:

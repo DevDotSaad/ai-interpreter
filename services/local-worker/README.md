@@ -159,6 +159,30 @@ correctly — it is also what stops the far end hearing themselves — but it me
 the outgoing direction can only be verified with a real voice, or by pointing
 `--mic-device` at a digital source.
 
+**Whisper invents sentences from near-silence, so nothing quiet reaches it.**
+Left alone it produces fluent, plausible English out of room tone — "Oh my
+god!", "I'm not going to tell you what I'm going to do." — which the outgoing
+direction would then speak to the far end as French. Three defences, each
+measured rather than guessed:
+
+1. an utterance below `--mic-min-db` (default −45 dBFS) or below the VAD
+   confidence floor never reaches Whisper at all;
+2. Whisper's own `no_speech_prob` and `avg_logprob` discard what still comes
+   back looking invented, the way the translator discards a repetition loop;
+3. every caption carries the numbers that let it through, so a leak can be
+   diagnosed from the log instead of guessed at.
+
+|  | real speech | invented from room noise |
+|---|---|---|
+| `speech_prob` | 0.95–0.98 synthetic, **0.83** on real broadcast French | 0.53–0.59 |
+| `avg_logprob` | −0.24…−0.34 synthetic, **−0.79** on real broadcast French | −1.06…−1.35 |
+
+Defaults are 0.75 and −0.85, inside that gap. **Real speech sits closer to the
+line than synthetic speech does**, so if genuine sentences get rejected, relax
+`--min-logprob` / `--min-speech-prob`; the rejection event names the number
+that was short. This is deliberately biased toward silence: a missed sentence
+is recoverable, a sentence nobody said is not.
+
 **Language pairs carry their measured status** (`interpreter/translate.py`).
 `es→en` is refused outright with an explanation, because that package returns a
 repeating loop for every input, including "Hola." Spanish is outgoing-only.

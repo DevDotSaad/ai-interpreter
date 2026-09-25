@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .audio_in import TARGET_RATE, Capture, _to_16k_mono
-from .stt import Segmenter, Transcriber, Utterance
+from .stt import LOGPROB_MIN, MIN_SPEECH_PROB, Segmenter, Transcriber, Utterance
 from .translate import Translator, UnsupportedPair
 from .tts import Speaker
 
@@ -54,6 +54,20 @@ class Config:
     cable_device: int | None = None
     cable_rate: int = 48000
     monitor: bool = False
+    # How loud an utterance must be before it is worth asking Whisper about.
+    # Separate per source, because they live at different levels: a microphone
+    # that hears you speak sits far above its room floor, while loopback
+    # capture is post-volume and legitimately runs at -58 dBFS with the user's
+    # speakers at 18%. Whisper invents fluent sentences from room tone, so this
+    # is what stops fake speech reaching the far end.
+    mic_min_db: float = -45.0
+    system_min_db: float = -70.0
+    # Tunable, because real speech sits closer to these than clean synthetic
+    # speech does: a France 24 clip measured avg_logprob -0.79 and VAD
+    # confidence 0.83 against defaults of -0.85 and 0.75. If real sentences
+    # get rejected, the event says which number was short.
+    min_speech_prob: float = MIN_SPEECH_PROB
+    min_logprob: float = LOGPROB_MIN
 
     @property
     def do_incoming(self) -> bool:
@@ -102,7 +116,7 @@ class Pipeline:
         self.transcriber = Transcriber(
             self.cfg.whisper_size,
             language=self.cfg.src_lang if self.cfg.do_incoming else self.cfg.out_src_lang,
-            glossary=self.cfg.glossary or None)
+            glossary=self.cfg.glossary or None, min_logprob=self.cfg.min_logprob)
         self.emit({"type": "status", "state": "model_loaded", "component": "whisper",
                    "ms": (time.perf_counter() - t0) * 1000})
 
@@ -273,6 +287,24 @@ class Pipeline:
             self.handle_utterance(utterance)
 
     # ------------------------------------------------------------- one segment
+    def _believable(self, utt: Utterance, floor_db: float, direction: str) -> bool:
+        """Reject before Whisper ever sees it.
+
+        Two independent reasons to disbelieve an utterance: it is quieter than
+        anything that source produces when someone is really talking, or the
+        VAD was never confident it was speech. Either one on its own is enough,
+        because the cost of being wrong is the far end hearing a sentence
+        nobody said.
+        """
+        if utt.level_db >= floor_db and utt.speech_prob >= self.cfg.min_speech_prob:
+            return True
+        self.emit({"type": "vad", "state": "rejected_too_quiet",
+                   "direction": direction, "seconds": round(utt.seconds, 2),
+                   "level_db": round(utt.level_db, 1), "floor_db": floor_db,
+                   "speech_prob": round(utt.speech_prob, 2),
+                   "min_speech_prob": self.cfg.min_speech_prob})
+        return False
+
     def handle_outgoing(self, utt: Utterance) -> dict | None:
         """Our microphone -> the far end's language -> the virtual cable.
 
@@ -282,11 +314,15 @@ class Pipeline:
         """
         heard_at = time.perf_counter()
         src, tgt = self.cfg.out_src_lang, self.cfg.out_tgt_lang
-        text, stt_ms = self.transcriber.transcribe(utt.audio, language=src)
+        if not self._believable(utt, self.cfg.mic_min_db, "outgoing"):
+            return None
+        heard = self.transcriber.transcribe(utt.audio, language=src)
+        text, stt_ms = heard.text, heard.ms
         if not text:
             self.emit({"type": "vad", "state": "no_speech_recognised",
                        "direction": "outgoing", "seconds": round(utt.seconds, 2),
-                       "stt_ms": round(stt_ms)})
+                       "stt_ms": round(stt_ms), "no_speech_prob": heard.no_speech_prob,
+                       "avg_logprob": heard.avg_logprob, "discarded": heard.dropped})
             return None
 
         try:
@@ -302,6 +338,10 @@ class Pipeline:
             "source_text": text, "translated_text": tr.text,
             "warnings": tr.warnings,
             "audio_seconds": round(utt.seconds, 2),
+            "confidence": {"level_db": round(float(utt.level_db), 1),
+                           "speech_prob": round(float(utt.speech_prob), 2),
+                           "no_speech_prob": heard.no_speech_prob,
+                           "avg_logprob": heard.avg_logprob},
             "timing_ms": {"stt": round(stt_ms), "translate": round(tr.ms)},
         }
         if self.cable is not None and tr.text:
@@ -317,10 +357,15 @@ class Pipeline:
 
     def handle_utterance(self, utt: Utterance) -> dict | None:
         heard_at = time.perf_counter()
-        text, stt_ms = self.transcriber.transcribe(utt.audio)
+        if not self._believable(utt, self.cfg.system_min_db, "incoming"):
+            return None
+        heard = self.transcriber.transcribe(utt.audio)
+        text, stt_ms = heard.text, heard.ms
         if not text:
             self.emit({"type": "vad", "state": "no_speech_recognised",
-                       "seconds": round(utt.seconds, 2), "stt_ms": round(stt_ms)})
+                       "seconds": round(utt.seconds, 2), "stt_ms": round(stt_ms),
+                       "no_speech_prob": heard.no_speech_prob,
+                       "avg_logprob": heard.avg_logprob, "discarded": heard.dropped})
             return None
 
         try:
@@ -338,6 +383,10 @@ class Pipeline:
             "translated_text": tr.text,
             "warnings": tr.warnings,
             "audio_seconds": round(utt.seconds, 2),
+            "confidence": {"level_db": round(float(utt.level_db), 1),
+                           "speech_prob": round(float(utt.speech_prob), 2),
+                           "no_speech_prob": heard.no_speech_prob,
+                           "avg_logprob": heard.avg_logprob},
             "timing_ms": {"stt": round(stt_ms), "translate": round(tr.ms)},
         }
 
@@ -365,5 +414,11 @@ class Pipeline:
             g = gcd(int(rate), TARGET_RATE)
             mono = resample_poly(mono, TARGET_RATE // g, int(rate) // g).astype(np.float32)
         now = time.perf_counter()
-        utt = Utterance(audio=mono, started_at=now, ended_at=now)
+        # Measure the level so a self-test exercises the same gate live audio
+        # meets. The VAD confidence is taken on trust: the caller named this
+        # file, so something is meant to be in it.
+        rms = float(np.sqrt(np.mean(mono * mono))) if mono.size else 0.0
+        utt = Utterance(audio=mono, started_at=now, ended_at=now,
+                        level_db=20 * np.log10(rms) if rms > 1e-9 else -120.0,
+                        speech_prob=1.0)
         return self.handle_outgoing(utt) if outgoing else self.handle_utterance(utt)

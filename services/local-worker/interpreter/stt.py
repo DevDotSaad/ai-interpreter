@@ -22,7 +22,7 @@ big one. It's not a big one...") and spends 1.2-1.7x real time doing it.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -68,15 +68,51 @@ TAIL_S = 0.2
 CEILING_SEARCH_S = 2.0
 
 
+# Whisper invents sentences from audio that holds no speech, confidently and
+# fluently - "and then we can meet in the field for some more afternoon" out of
+# room tone. Measured on real speech attenuated toward the noise floor, two
+# numbers separate the real from the invented: avg_logprob runs -0.24 to -0.55
+# on speech that transcribes correctly and -1.36 on the hallucination, and
+# Silero's own frame probabilities collapse to zero. Both are checked.
+#
+# Thresholds sit in the gap between the two populations, measured live:
+#
+#                        real speech      invented from room noise
+#   speech_prob          0.95 - 0.98      0.53 - 0.59
+#   avg_logprob         -0.24 - -0.55    -1.06 - -1.35
+#
+# -1.00 was tried first and let "Okay. I'll be... I just want to party with
+# you." through to the far end, so both are set inside the gap with margin.
+NO_SPEECH_MAX = 0.60
+LOGPROB_MIN = -0.85
+# An utterance must also be loud enough to be worth believing at all. This is
+# per-direction: a microphone that hears you speak sits far above its room
+# floor, while loopback capture is post-volume and legitimately runs at -58 dBFS
+# when the user's speakers are at 18%.
+MIN_SPEECH_PROB = 0.75
+
+
 @dataclass
 class Utterance:
     audio: np.ndarray
     started_at: float
     ended_at: float
+    level_db: float = 0.0          # RMS of the frames the VAD called speech
+    speech_prob: float = 1.0       # mean Silero probability over those frames
 
     @property
     def seconds(self) -> float:
         return len(self.audio) / TARGET_RATE
+
+
+@dataclass
+class Heard:
+    """What Whisper returned, with the confidence needed to decide to trust it."""
+    text: str
+    ms: float
+    no_speech_prob: float = 0.0
+    avg_logprob: float = 0.0
+    dropped: list = field(default_factory=list)
 
 
 def _silero_detector():
@@ -191,12 +227,33 @@ class Segmenter:
             self.reset()
         return None
 
+    def _measure(self, lo: int, hi: int) -> tuple[float, float]:
+        """Level and mean VAD confidence over the frames called speech.
+
+        Measured on the frames the VAD believed, not the whole span: leading
+        and trailing quiet would otherwise drag the level down and make a real
+        sentence look like room tone.
+        """
+        f0, f1 = lo // FRAME, min(hi // FRAME, len(self._probs))
+        speech = [i for i in range(f0, f1) if self._probs[i] > OFFSET]
+        if not speech:
+            audio = self._stream[lo:hi]
+            rms = float(np.sqrt(np.mean(audio * audio))) if audio.size else 0.0
+            return float(20 * np.log10(rms)) if rms > 1e-9 else -120.0, 0.0
+        parts = [self._stream[i * FRAME:(i + 1) * FRAME] for i in speech]
+        audio = np.concatenate(parts)
+        rms = float(np.sqrt(np.mean(audio * audio))) if audio.size else 0.0
+        return (float(20 * np.log10(rms)) if rms > 1e-9 else -120.0,
+                float(np.mean([self._probs[i] for i in speech])))
+
     def _cut(self, now: float) -> Utterance:
         """Close at the end of speech, keeping a short tail for the transcriber."""
         end = min(len(self._stream),
                   self._last_speech_end + int(TAIL_S * TARGET_RATE))
+        level_db, prob = self._measure(self._start, end)
         utt = Utterance(audio=self._stream[self._start:end].copy(),
-                        started_at=self._time_of(self._start), ended_at=now)
+                        started_at=self._time_of(self._start), ended_at=now,
+                        level_db=level_db, speech_prob=prob)
         self.reset()
         return utt
 
@@ -219,9 +276,11 @@ class Segmenter:
         cut = min(max(cut, self._start + int(MIN_SPEECH_S * TARGET_RATE)),
                   len(self._stream))
 
+        level_db, prob = self._measure(self._start, cut)
         utt = Utterance(audio=self._stream[self._start:cut].copy(),
                         started_at=self._time_of(self._start),
-                        ended_at=self._time_of(cut))
+                        ended_at=self._time_of(cut),
+                        level_db=level_db, speech_prob=prob)
         # The speaker has not stopped, so the remainder seeds the next
         # utterance instead of being thrown away.
         self._start = cut
@@ -271,9 +330,11 @@ class Transcriber:
     """
 
     def __init__(self, model_size: str = "base", language: str | None = None,
-                 glossary: list[str] | None = None):
+                 glossary: list[str] | None = None,
+                 min_logprob: float = LOGPROB_MIN):
         from faster_whisper import WhisperModel
         self.language = language
+        self.min_logprob = min_logprob
         self.prompt = ", ".join(glossary) + "." if glossary else None
         self.model = WhisperModel(model_size, device="cpu", compute_type="int8")
 
@@ -295,6 +356,27 @@ class Transcriber:
             audio, language=language or self.language, beam_size=1,
             vad_filter=True,                       # see module docstring
             condition_on_previous_text=False,
+            no_speech_threshold=NO_SPEECH_MAX,
+            log_prob_threshold=self.min_logprob,
             initial_prompt=self.prompt)
-        text = " ".join(s.text.strip() for s in segments).strip()
-        return text, (time.perf_counter() - t0) * 1000
+
+        kept, dropped = [], []
+        worst_ns, worst_lp = 0.0, 0.0
+        for s in segments:
+            worst_ns = max(worst_ns, s.no_speech_prob)
+            worst_lp = min(worst_lp, s.avg_logprob) if kept or dropped else s.avg_logprob
+            # Whisper's own thresholds above govern its internal fallback; this
+            # discards what still comes back looking invented, the same way the
+            # translator discards a repetition loop rather than emitting it.
+            if s.no_speech_prob > NO_SPEECH_MAX or s.avg_logprob < self.min_logprob:
+                dropped.append({"text": s.text.strip()[:60],
+                                "no_speech_prob": round(s.no_speech_prob, 2),
+                                "avg_logprob": round(s.avg_logprob, 2)})
+            else:
+                kept.append(s.text.strip())
+
+        return Heard(text=" ".join(kept).strip(),
+                     ms=(time.perf_counter() - t0) * 1000,
+                     no_speech_prob=round(worst_ns, 3),
+                     avg_logprob=round(worst_lp, 3),
+                     dropped=dropped)

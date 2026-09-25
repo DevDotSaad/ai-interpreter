@@ -122,6 +122,30 @@ check("exactly one ceiling cut", len(cuts), 1)
 check("cut at the breath, not at 12.0s",
       11.0 <= cuts[0].seconds <= 11.4, True)
 
+print("\nutterances carry the level and VAD confidence the gate needs")
+# Whisper invents fluent sentences from room tone, so the pipeline refuses to
+# ask it about audio that is too quiet or that the VAD never believed. Those
+# two numbers have to survive the cut, measured over the speech frames only.
+seg, clock = fresh()
+cuts, clock = feed(seg, 30, clock)                     # 3s at amplitude 0.1
+cuts2, clock = feed(seg, 10, clock, block=SILENCE)
+u = cuts2[0]
+check("level measured on the speech, not the trailing silence",
+      -21.0 <= u.level_db <= -19.0, True)
+check("VAD confidence carried", u.speech_prob, 1.0)
+
+# The case that matters: a VAD that says "speech" on audio far too quiet to be
+# any. That is what reaches Whisper and comes back as an invented sentence, so
+# the level has to be reported honestly even when the detector is confident.
+QUIET = np.full(int(TARGET_RATE * BLOCK_S), 0.0005, dtype=np.float32)   # about -66 dBFS
+def credulous(audio):                      # believes anything that is not digital zero
+    return (np.abs(audio.reshape(-1, stt.FRAME)).max(axis=1) > 0).astype(np.float32)
+seg = stt.Segmenter(detector=credulous)
+cuts, clock = feed(seg, 30, 100.0, block=QUIET)
+cuts2, clock = feed(seg, 10, clock, block=SILENCE)
+check("a confident VAD does not hide a quiet level",
+      bool(cuts2) and cuts2[0].level_db < -60.0, True)
+
 print()
 if FAILURES:
     print(f"{len(FAILURES)} check(s) failed: {FAILURES}")
