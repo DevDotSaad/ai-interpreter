@@ -46,6 +46,22 @@ class Config:
     output_device: int | None = None
     mic_device: int | None = None
     glossary: list[str] = field(default_factory=list)
+    # Phase 2, the outgoing direction: our microphone, translated into the far
+    # end's language, spoken into the virtual cable they hear as a microphone.
+    direction: str = "incoming"              # incoming | outgoing | both
+    out_src_lang: str = "en"
+    out_tgt_lang: str = "fr"
+    cable_device: int | None = None
+    cable_rate: int = 48000
+    monitor: bool = False
+
+    @property
+    def do_incoming(self) -> bool:
+        return self.direction in ("incoming", "both")
+
+    @property
+    def do_outgoing(self) -> bool:
+        return self.direction in ("outgoing", "both")
 
 
 class Pipeline:
@@ -55,7 +71,10 @@ class Pipeline:
         self.q: queue.Queue = queue.Queue(maxsize=QUEUE_MAX_BLOCKS)
         self.translator = Translator(glossary=cfg.glossary or None)
         self.segmenter = Segmenter()
+        self.out_segmenter = Segmenter() if cfg.do_outgoing else None
         self.speaker: Speaker | None = None
+        self.cable: Speaker | None = None
+        self.mic_dropped = 0
         self.transcriber: Transcriber | None = None
         self.capture: Capture | None = None
         self.dropped_blocks = 0
@@ -68,51 +87,83 @@ class Pipeline:
 
     # ------------------------------------------------------------- lifecycle
     def prepare(self) -> None:
-        """Load models and validate the language pair before opening any audio."""
-        self.emit({"type": "status", "state": "starting",
-                   "detail": f"{self.cfg.src_lang} -> {self.cfg.tgt_lang}"})
-        self.translator.ensure_available(self.cfg.src_lang, self.cfg.tgt_lang)
+        """Load models and validate the language pairs before opening any audio."""
+        pairs = []
+        if self.cfg.do_incoming:
+            pairs.append((self.cfg.src_lang, self.cfg.tgt_lang))
+        if self.cfg.do_outgoing:
+            pairs.append((self.cfg.out_src_lang, self.cfg.out_tgt_lang))
+        self.emit({"type": "status", "state": "starting", "direction": self.cfg.direction,
+                   "detail": " · ".join(f"{a} -> {b}" for a, b in pairs)})
+        for a, b in pairs:
+            self.translator.ensure_available(a, b)
 
         t0 = time.perf_counter()
-        self.transcriber = Transcriber(self.cfg.whisper_size, language=self.cfg.src_lang,
-                                       glossary=self.cfg.glossary or None)
+        self.transcriber = Transcriber(
+            self.cfg.whisper_size,
+            language=self.cfg.src_lang if self.cfg.do_incoming else self.cfg.out_src_lang,
+            glossary=self.cfg.glossary or None)
         self.emit({"type": "status", "state": "model_loaded", "component": "whisper",
                    "ms": (time.perf_counter() - t0) * 1000})
 
-        if self.cfg.speak:
+        if self.cfg.do_incoming and self.cfg.speak:
             t0 = time.perf_counter()
             self.speaker = Speaker(self.cfg.voices_dir, self.cfg.tgt_lang,
                                    device=self.cfg.output_device)
             self.emit({"type": "status", "state": "model_loaded", "component": "piper",
                        "ms": (time.perf_counter() - t0) * 1000})
 
+        if self.cfg.do_outgoing:
+            # The far end's voice, on a persistent callback stream into the
+            # cable - see PersistentOut for why it cannot be sd.play().
+            t0 = time.perf_counter()
+            self.cable = Speaker(self.cfg.voices_dir, self.cfg.out_tgt_lang,
+                                 device=self.cfg.cable_device, persistent=True,
+                                 device_rate=self.cfg.cable_rate,
+                                 monitor_device=None if self.cfg.monitor else -1)
+            self.emit({"type": "status", "state": "model_loaded", "component": "piper_cable",
+                       "ms": (time.perf_counter() - t0) * 1000,
+                       "voice": self.cfg.out_tgt_lang, "device": self.cfg.cable_device})
+
         # First translation in a process loads stanza (~4.7s measured); doing it
         # here keeps it off the user's first sentence, which then runs in ~0.2s.
         t0 = time.perf_counter()
-        self.translator.translate("Bonjour.", self.cfg.src_lang, self.cfg.tgt_lang)
+        for a, b in pairs:
+            self.translator.translate("Bonjour." if a == "fr" else "Hello.", a, b)
         self.emit({"type": "status", "state": "model_loaded", "component": "argos",
                    "ms": (time.perf_counter() - t0) * 1000})
 
-        state, note = Translator.status(self.cfg.src_lang, self.cfg.tgt_lang)
-        if note:
-            self.emit({"type": "notice", "pair_status": state, "message": note})
+        for a, b in pairs:
+            state, note = Translator.status(a, b)
+            if note:
+                self.emit({"type": "notice", "pair_status": state, "message": note,
+                           "pair": f"{a}->{b}"})
 
     def start_audio(self) -> None:
-        self.capture = Capture(self.q, want_mic=self.cfg.capture_mic,
-                               mic_index=self.cfg.mic_device)
+        # Outgoing needs the microphone whether or not the level meter was asked
+        # for; incoming-only does not need to hold the loopback open.
+        self.capture = Capture(self.q,
+                               want_mic=self.cfg.capture_mic or self.cfg.do_outgoing,
+                               mic_index=self.cfg.mic_device,
+                               want_system=self.cfg.do_incoming)
         self.capture.start()
         for name, device in self.capture.devices.items():
             self.emit({"type": "status", "state": "capturing", "component": name,
                        "device": device})
         for name, err in self.capture.reader_errors().items():
             self.emit({"type": "error", "component": name, "message": err})
-        if "system" not in self.capture.devices:
+        if self.cfg.do_incoming and "system" not in self.capture.devices:
             raise RuntimeError("system audio (WASAPI loopback) could not be opened")
+        if self.cfg.do_outgoing and "mic" not in self.capture.devices:
+            raise RuntimeError("microphone could not be opened, so there is "
+                               "nothing to translate outbound")
 
     def stop(self) -> None:
         self._running = False
         if self.capture is not None:
             self.capture.stop()
+        if self.cable is not None:
+            self.cable.close()          # the persistent stream outlives utterances
 
     # -------------------------------------------------------------- main loop
     def run(self, seconds: float | None = None) -> None:
@@ -142,7 +193,8 @@ class Pipeline:
                    "dropped_blocks_while_speaking": self.dropped_blocks,
                    "overflow_blocks": (self.capture.overflow_blocks
                                        if self.capture is not None else 0),
-                   "discarded_fragments": self.segmenter.discarded_fragments})
+                   "discarded_fragments": self.segmenter.discarded_fragments,
+                   "mic_blocks_dropped_while_speaking": self.mic_dropped})
 
     def _close_pending(self) -> None:
         """Cut a pending utterance once the far end has gone quiet.
@@ -155,9 +207,18 @@ class Pipeline:
         becomes the truth - which is the case this method exists for, since
         WASAPI loopback stops delivering packets entirely during silence.
         """
+        now = time.perf_counter() if self.q.empty() else self._audio_clock
+
+        if self.out_segmenter is not None and not any(
+                s is not None and s.gate_open() for s in (self.cable, self.speaker)):
+            pending = self.out_segmenter.tick(now)
+            if pending is not None:
+                self.emit({"type": "vad", "state": "utterance", "direction": "outgoing",
+                           "seconds": round(pending.seconds, 2)})
+                self.handle_outgoing(pending)
+
         if self.speaker is not None and self.speaker.gate_open():
             return
-        now = time.perf_counter() if self.q.empty() else self._audio_clock
         pending = self.segmenter.tick(now)
         if pending is not None:
             self.emit({"type": "vad", "state": "utterance",
@@ -165,13 +226,33 @@ class Pipeline:
             self.handle_utterance(pending)
 
     def _on_mic(self, block: np.ndarray, ts: float) -> None:
-        # Phase 1 shows the level only; transcribing the mic is Phase 2.
-        if ts - self._mic_level_at < 0.5:
+        if ts - self._mic_level_at >= 0.5:
+            self._mic_level_at = ts
+            rms = float(np.sqrt(np.mean(block * block))) if block.size else 0.0
+            self.emit({"type": "mic_level",
+                       "db": round(20 * np.log10(rms) if rms > 1e-6 else -120.0, 1)})
+
+        if self.out_segmenter is None:
             return
-        self._mic_level_at = ts
-        rms = float(np.sqrt(np.mean(block * block))) if block.size else 0.0
-        self.emit({"type": "mic_level",
-                   "db": round(20 * np.log10(rms) if rms > 1e-6 else -120.0, 1)})
+
+        # The outgoing gate, and it has to consider BOTH voices. Our French
+        # going into the cable is the obvious one. The other is the incoming
+        # direction's English coming out of the speakers, which this same
+        # microphone hears acoustically - without that, running both directions
+        # at once makes the app translate its own output back to the far end.
+        # Judged on capture time, like the incoming gate, because transcription
+        # runs behind capture (PRD 22.3, Phase 0 measured 114-450 ms leak).
+        for spk in (self.cable, self.speaker):
+            if spk is not None and ts < spk.busy_until:
+                self.mic_dropped += 1
+                self.out_segmenter.reset()
+                return
+
+        utterance = self.out_segmenter.push(block, ts)
+        if utterance is not None:
+            self.emit({"type": "vad", "state": "utterance", "direction": "outgoing",
+                       "seconds": round(utterance.seconds, 2)})
+            self.handle_outgoing(utterance)
 
     def _on_system(self, block: np.ndarray, ts: float) -> None:
         # Echo gate, judged by when the audio was captured.
@@ -192,6 +273,48 @@ class Pipeline:
             self.handle_utterance(utterance)
 
     # ------------------------------------------------------------- one segment
+    def handle_outgoing(self, utt: Utterance) -> dict | None:
+        """Our microphone -> the far end's language -> the virtual cable.
+
+        Same chain as incoming, with the ends swapped and the voice written to
+        the cable instead of the speakers, so a call app reading CABLE Output
+        as its microphone hears the translation rather than us.
+        """
+        heard_at = time.perf_counter()
+        src, tgt = self.cfg.out_src_lang, self.cfg.out_tgt_lang
+        text, stt_ms = self.transcriber.transcribe(utt.audio, language=src)
+        if not text:
+            self.emit({"type": "vad", "state": "no_speech_recognised",
+                       "direction": "outgoing", "seconds": round(utt.seconds, 2),
+                       "stt_ms": round(stt_ms)})
+            return None
+
+        try:
+            tr = self.translator.translate(text, src, tgt)
+        except UnsupportedPair as e:
+            self.emit({"type": "error", "component": "translate", "message": str(e)})
+            return None
+
+        event = {
+            "type": "caption",
+            "direction": "outgoing",
+            "source_lang": src, "target_lang": tgt,
+            "source_text": text, "translated_text": tr.text,
+            "warnings": tr.warnings,
+            "audio_seconds": round(utt.seconds, 2),
+            "timing_ms": {"stt": round(stt_ms), "translate": round(tr.ms)},
+        }
+        if self.cable is not None and tr.text:
+            spoken = self.cable.say(tr.text)
+            event["timing_ms"]["tts"] = round(spoken.get("synth_ms", 0))
+            event["spoken"] = spoken.get("spoken", False)
+            event["queued_s"] = spoken.get("queued_s")
+            if spoken.get("error"):
+                self.emit({"type": "error", "component": "cable", "message": spoken["error"]})
+        event["timing_ms"]["total_after_speech"] = round((time.perf_counter() - heard_at) * 1000)
+        self.emit(event)
+        return event
+
     def handle_utterance(self, utt: Utterance) -> dict | None:
         heard_at = time.perf_counter()
         text, stt_ms = self.transcriber.transcribe(utt.audio)
@@ -230,7 +353,7 @@ class Pipeline:
         return event
 
     # --------------------------------------------------------------- offline
-    def process_wav(self, path) -> dict | None:
+    def process_wav(self, path, outgoing: bool = False) -> dict | None:
         """Run one file through the pipeline. Used by the self-test, so the
         chain can be proven without depending on live audio."""
         import soundfile as sf
@@ -242,4 +365,5 @@ class Pipeline:
             g = gcd(int(rate), TARGET_RATE)
             mono = resample_poly(mono, TARGET_RATE // g, int(rate) // g).astype(np.float32)
         now = time.perf_counter()
-        return self.handle_utterance(Utterance(audio=mono, started_at=now, ended_at=now))
+        utt = Utterance(audio=mono, started_at=now, ended_at=now)
+        return self.handle_outgoing(utt) if outgoing else self.handle_utterance(utt)

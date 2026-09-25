@@ -46,6 +46,25 @@ def log(msg: str) -> None:
     sys.stderr.flush()
 
 
+def find_cable() -> tuple[int | None, int, str]:
+    """Locate 'CABLE Input' on WASAPI - the endpoint we write the outgoing voice to.
+
+    WASAPI specifically: Phase 0 measured ~2-3 ms device latency there against
+    ~90 ms for the MME instance of the same endpoint. Returns (index, rate, name).
+    The 16-channel variant is skipped; it is a different VB-Audio device.
+    """
+    import sounddevice as sd
+    wasapi = next((i for i, a in enumerate(sd.query_hostapis())
+                   if "WASAPI" in a["name"]), None)
+    for i, d in enumerate(sd.query_devices()):
+        if (d["max_output_channels"] > 0 and d["hostapi"] == wasapi
+                and "CABLE INPUT" in d["name"].upper()):
+            # sounddevice spells this default_samplerate; defaultSampleRate is
+            # PyAudio's key, and this file talks to both libraries.
+            return i, int(d["default_samplerate"]), d["name"]
+    return None, 48000, ""
+
+
 def list_devices() -> int:
     import pyaudiowpatch as pyaudio
     pa = pyaudio.PyAudio()
@@ -62,6 +81,15 @@ def list_devices() -> int:
     except Exception as e:
         emit({"type": "error", "component": "microphone", "message": str(e)})
     pa.terminate()
+
+    idx, rate, name = find_cable()
+    if idx is None:
+        emit({"type": "error", "component": "cable",
+              "message": "CABLE Input (VB-Audio Virtual Cable) not found on WASAPI. "
+                         "The outgoing direction needs it; install VB-Audio Virtual Cable."})
+    else:
+        emit({"type": "device", "role": "cable_out", "name": name,
+              "index": idx, "rate": rate})
     for pair in available_pairs():
         emit({"type": "language_pair", **pair})
     return 0
@@ -91,6 +119,41 @@ def demo(cfg: Config, text: str) -> int:
     return 0
 
 
+def demo_out(cfg: Config, text: str) -> int:
+    """The outgoing chain on one machine: speak English through the SPEAKERS so
+    the microphone hears it acoustically, exactly as it hears the user, and let
+    the pipeline translate it into the cable.
+
+    This is the closest a single machine gets to the real thing without a
+    person talking: the audio genuinely travels through the room and the
+    microphone, so mic gain, the segmenter and the gate are all exercised.
+    """
+    from interpreter.tts import Speaker
+    me = Speaker(cfg.voices_dir, cfg.out_src_lang)      # our own voice, on the speakers
+
+    pipe = Pipeline(cfg, emit)
+    pipe.prepare()
+    pipe.start_audio()
+
+    import threading
+
+    def speak_soon():
+        time.sleep(2.0)
+        emit({"type": "demo", "state": "user_speaking", "text": text})
+        me.say(text, blocking=True)
+        emit({"type": "demo", "state": "user_done"})
+
+    threading.Thread(target=speak_soon, daemon=True).start()
+    pipe.run(seconds=30.0 + len(text) / 10.0)
+    if pipe.cable is not None:
+        deadline = time.time() + 30
+        while pipe.cable.out.pending_s() > 0.01 and time.time() < deadline:
+            time.sleep(0.1)
+        time.sleep(0.3)
+    pipe.stop()
+    return 0
+
+
 def cfg_seconds(text: str) -> float:
     # Long enough for the far end to speak, be transcribed, translated, AND for
     # the English reply to play while we are still listening - otherwise the
@@ -112,6 +175,23 @@ def main() -> int:
     ap.add_argument("--to", dest="tgt", default="en")
     ap.add_argument("--whisper", default="base")
     ap.add_argument("--voices", default=str(DEFAULT_VOICES))
+    ap.add_argument("--direction", default="incoming",
+                    choices=["incoming", "outgoing", "both"],
+                    help="incoming: their voice -> your captions (Phase 1). "
+                         "outgoing: your mic -> their language -> the virtual cable "
+                         "(Phase 2). both: full duplex.")
+    ap.add_argument("--out-from", dest="out_src", default="en",
+                    help="language you speak (outgoing)")
+    ap.add_argument("--out-to", dest="out_tgt", default="fr",
+                    help="language the far end hears (outgoing)")
+    ap.add_argument("--monitor", action="store_true",
+                    help="also play the outgoing voice on your speakers, so you "
+                         "can hear what the far end is getting")
+    ap.add_argument("--mic-device", type=int, default=None,
+                    help="PyAudio input index to use instead of the default mic")
+    ap.add_argument("--cable-device", type=int, default=None,
+                    help="output device index for the outgoing voice; "
+                         "defaults to CABLE Input on WASAPI")
     ap.add_argument("--glossary", default="",
                     help="comma list of names and acronyms that will come up "
                          "(e.g. 'AWS,Azure,Kubernetes'). Biases Whisper towards "
@@ -122,6 +202,13 @@ def main() -> int:
     ap.add_argument("--seconds", type=float, default=None, help="stop after N seconds")
     ap.add_argument("--selftest", metavar="WAV", nargs="+",
                     help="one or more files; later ones show warm timings")
+    ap.add_argument("--selftest-out", metavar="WAV", nargs="+",
+                    help="run files through the OUTGOING chain and into the cable")
+    ap.add_argument("--demo-out", metavar="TEXT", nargs="?",
+                    const="Hello, can we move the meeting to three o'clock tomorrow?",
+                    help="speak English through the speakers so the microphone hears "
+                         "it, and translate it into the cable - the outgoing chain "
+                         "end to end on one machine")
     ap.add_argument("--demo", metavar="TEXT", nargs="?", const="Bonjour, je m'appelle Marie.")
     ap.add_argument("--devices", action="store_true")
     args = ap.parse_args()
@@ -129,10 +216,30 @@ def main() -> int:
     if args.devices:
         return list_devices()
 
+    # The outgoing modes imply the outgoing direction; asking for both would be
+    # redundant, and defaulting them to "incoming" would silently do nothing.
+    if (args.selftest_out or args.demo_out is not None) and args.direction == "incoming":
+        args.direction = "outgoing"
+
     cfg = Config(src_lang=args.src, tgt_lang=args.tgt, whisper_size=args.whisper,
                  speak=not args.no_speak, capture_mic=not args.no_mic,
                  voices_dir=pathlib.Path(args.voices), output_device=args.output_device,
-                 glossary=[t.strip() for t in args.glossary.split(",") if t.strip()])
+                 glossary=[t.strip() for t in args.glossary.split(",") if t.strip()],
+                 direction=args.direction, mic_device=args.mic_device,
+                 monitor=args.monitor,
+                 out_src_lang=args.out_src, out_tgt_lang=args.out_tgt)
+
+    if cfg.do_outgoing:
+        idx, rate, name = find_cable()
+        cfg.cable_device = args.cable_device if args.cable_device is not None else idx
+        cfg.cable_rate = rate
+        if cfg.cable_device is None:
+            emit({"type": "error", "component": "cable",
+                  "message": "CABLE Input (VB-Audio Virtual Cable) not found on WASAPI. "
+                             "Install it, or pass --cable-device with an output index."})
+            return 2
+        emit({"type": "status", "state": "cable", "device": name or cfg.cable_device,
+              "index": cfg.cable_device, "rate": rate})
 
     try:
         if args.selftest:
@@ -148,6 +255,29 @@ def main() -> int:
                     emit({"type": "error", "component": "selftest",
                           "message": f"no speech recognised in {wav}"})
             return 0 if ok else 1
+        if args.selftest_out:
+            pipe = Pipeline(cfg, emit)
+            pipe.prepare()
+            ok = 0
+            for i, wav in enumerate(args.selftest_out):
+                emit({"type": "selftest", "direction": "outgoing",
+                      "file": pathlib.Path(wav).name, "run": i + 1, "warm": i > 0})
+                if pipe.process_wav(pathlib.Path(wav), outgoing=True) is not None:
+                    ok += 1
+                else:
+                    emit({"type": "error", "component": "selftest",
+                          "message": f"no speech recognised in {wav}"})
+            # Let the cable stream drain before the process exits, or the last
+            # clip is cut off mid-word.
+            if pipe.cable is not None:
+                deadline = time.time() + 30
+                while pipe.cable.out.pending_s() > 0.01 and time.time() < deadline:
+                    time.sleep(0.1)
+                time.sleep(0.3)
+                pipe.cable.close()
+            return 0 if ok else 1
+        if args.demo_out is not None:
+            return demo_out(cfg, args.demo_out)
         if args.demo is not None:
             return demo(cfg, args.demo)
 

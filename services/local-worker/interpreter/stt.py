@@ -277,7 +277,13 @@ class Transcriber:
         self.prompt = ", ".join(glossary) + "." if glossary else None
         self.model = WhisperModel(model_size, device="cpu", compute_type="int8")
 
-    def transcribe(self, audio: np.ndarray) -> tuple[str, float]:
+    def transcribe(self, audio: np.ndarray, language: str | None = None) -> tuple[str, float]:
+        """`language` overrides the default, so one model serves both directions.
+
+        Whisper base multilingual is ~150 MB resident; loading a second copy to
+        transcribe the other side of the conversation would be pure waste on a
+        machine with 175-585 MB free.
+        """
         t0 = time.perf_counter()
         # Normalise before inference. Loopback level follows the user's speaker
         # volume, and Whisper transcribes a -60 dBFS signal far worse than the
@@ -286,7 +292,7 @@ class Transcriber:
         if 0 < peak < 0.7:
             audio = (audio * (0.7 / peak)).astype(np.float32)
         segments, _ = self.model.transcribe(
-            audio, language=self.language, beam_size=1,
+            audio, language=language or self.language, beam_size=1,
             vad_filter=True,                       # see module docstring
             condition_on_previous_text=False,
             initial_prompt=self.prompt)

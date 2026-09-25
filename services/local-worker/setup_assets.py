@@ -46,6 +46,13 @@ SAMPLE_TEXT = {
         "fr_business": "Le client a dit que le déploiement doit être poussé sur AWS d'ici vendredi.",
         "fr_number": "Mon numéro de téléphone est le 0300 1234567.",
     },
+    # English clips drive the OUTGOING self-test: what we say, which the far
+    # end should hear translated.
+    "en": {
+        "en_greeting": "Hello, my name is Marie. How are you today?",
+        "en_business": "The client said the deployment must be pushed to production by Friday.",
+        "en_meeting": "Can we move the meeting to three o'clock tomorrow afternoon?",
+    },
 }
 
 

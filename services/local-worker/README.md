@@ -1,12 +1,18 @@
-# Local worker — Phase 1
+# Local worker — Phases 1 and 2
 
 Everything runs on this machine. No API keys, no accounts, no network calls.
 
 ```
-system audio (WASAPI loopback)  ->  Whisper  ->  Argos  ->  captions
-                                                      \->  Piper -> your speakers
-microphone                      ->  level only (transcribing it is Phase 2)
+incoming   system audio (WASAPI loopback) -> Whisper -> Argos -> captions
+                                                            \-> Piper -> your speakers
+outgoing   your microphone                -> Whisper -> Argos -> Piper -> CABLE Input
+                                                                         (the far end's mic)
 ```
+
+Pick one with `--direction incoming|outgoing|both`. One Whisper model serves
+both directions — the language is passed per utterance, so the second direction
+costs no extra resident memory, which matters on a machine with 175–585 MB
+free.
 
 ## Install
 
@@ -86,6 +92,20 @@ long as our own voice is playing, and a video does not stop talking while it
 plays. `--no-mic` skips microphone capture, which Phase 1 only uses for a level
 meter.
 
+### Outgoing (Phase 2) — you speak, the far end hears French
+
+```bash
+python services/local-worker/run_worker.py --direction outgoing --out-from en --out-to fr --monitor
+```
+
+Set the call app's microphone to **CABLE Output**; that is where the translated
+voice arrives. `--monitor` also plays it on your speakers so you can hear what
+they are getting. Run one file through the same chain without talking:
+
+```bash
+python services/local-worker/run_worker.py --selftest-out services/local-worker/samples/en_meeting.wav
+```
+
 Or through the overlay, which exposes all of this as UI:
 
 ```bash
@@ -121,6 +141,23 @@ Blocks are dropped by *capture timestamp* rather than processing time, because
 transcription runs behind capture, and the gate holds 0.6 s past the end of
 playback (Phase 0 measured leak arrival at 114–450 ms depending on the machine's
 audio state).
+
+**The cable is fed from a callback on one persistent stream**, opened at start
+and fed silence between utterances (`tts.PersistentOut`). This is not
+interchangeable with `sd.play()`: Phase 0 measured blocking writes slipping in
+5 of 6 twenty-second runs at a 60 ms buffer, inserting silence so everything
+after arrived late. PortAudio reported zero underflows throughout, so its own
+flag cannot detect it. The cable also refuses Piper's 22.05 kHz in WASAPI
+shared mode, so audio is resampled to 48 kHz on the way in.
+
+**The microphone array cancels echo, which defeats a single-machine acoustic
+test.** Playing our own English through the speakers and expecting the mic to
+hear it does not work here: measured, Silero scored **0 of 312 frames** as
+speech and Whisper transcribed nothing, because Windows' capture-side echo
+cancellation is removing exactly that signal. This is the feature working
+correctly — it is also what stops the far end hearing themselves — but it means
+the outgoing direction can only be verified with a real voice, or by pointing
+`--mic-device` at a digital source.
 
 **Language pairs carry their measured status** (`interpreter/translate.py`).
 `es→en` is refused outright with an explanation, because that package returns a

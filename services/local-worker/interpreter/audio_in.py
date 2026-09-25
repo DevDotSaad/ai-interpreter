@@ -45,9 +45,10 @@ class Capture:
     """Owns the PyAudio instance and both input streams."""
 
     def __init__(self, out: queue.Queue, want_mic: bool = True,
-                 mic_index: int | None = None):
+                 mic_index: int | None = None, want_system: bool = True):
         self.out = out
         self.want_mic = want_mic
+        self.want_system = want_system
         self.mic_index = mic_index
         self._pa = None
         self._streams: list = []
@@ -94,10 +95,11 @@ class Capture:
         import pyaudiowpatch as pyaudio
         self._pa = pyaudio.PyAudio()
 
-        try:
-            self._open(pyaudio, self._pa.get_default_wasapi_loopback(), "system")
-        except Exception as e:
-            self.errors["system"] = f"{type(e).__name__}: {e}"
+        if self.want_system:
+            try:
+                self._open(pyaudio, self._pa.get_default_wasapi_loopback(), "system")
+            except Exception as e:
+                self.errors["system"] = f"{type(e).__name__}: {e}"
 
         if self.want_mic:
             try:
