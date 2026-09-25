@@ -41,3 +41,7 @@ bench/tts_samples/
 
 # Generated test audio for the worker self-test
 services/local-worker/samples/
+
+# Next.js build output and deps for the web app
+apps/web/.next/
+apps/web/node_modules/
