@@ -236,6 +236,31 @@ ipcMain.handle('usage-sync', async () => {
 
 /** Remember where the setup panel sat, so Stop puts it back. */
 let idleBounds = null;
+let liveMoveHandler = null;
+
+function livePosFile() { return path.join(app.getPath('userData'), 'live-position.json'); }
+
+/** Where the user last dragged the live band, if it is still on a screen. */
+function readLivePos(width, height) {
+  try {
+    const p = JSON.parse(fs.readFileSync(livePosFile(), 'utf8'));
+    if (typeof p.x !== 'number' || typeof p.y !== 'number') return null;
+    // A monitor that has since been unplugged would otherwise strand the
+    // overlay off-screen with no way to get it back.
+    const onScreen = screen.getAllDisplays().some((d) => {
+      const b = d.workArea;
+      return p.x + width > b.x && p.x < b.x + b.width
+          && p.y + height > b.y && p.y < b.y + b.height;
+    });
+    return onScreen ? p : null;
+  } catch (e) { return null; }
+}
+
+function saveLivePos(bounds) {
+  try {
+    fs.writeFileSync(livePosFile(), JSON.stringify({ x: bounds.x, y: bounds.y }));
+  } catch (e) { /* a lost position costs one drag, nothing more */ }
+}
 
 /**
  * LIVE MODE window geometry.
@@ -250,11 +275,24 @@ ipcMain.handle('live-mode', (_e, { live, both }) => {
   const area = screen.getPrimaryDisplay().workAreaSize;
   if (live) {
     if (!idleBounds) idleBounds = win.getBounds();
-    const width = Math.min(both ? 1040 : 820, area.width - 80);
+    // The band is a caption band, not a backdrop: subtitles that run the full
+    // width of a call are harder to read than ones the eye can take in whole.
+    // The window is exactly the band, so everything outside it belongs to the
+    // call - nothing to click through because nothing is there.
+    const width = Math.min(both ? 760 : 560, area.width - 40);
     const height = 380;
-    win.setBounds({ x: Math.round((area.width - width) / 2),
-                    y: area.height - height - 40, width, height });
+    const saved = readLivePos(width, height);
+    win.setBounds({
+      x: saved ? saved.x : Math.round((area.width - width) / 2),
+      y: saved ? saved.y : area.height - height - 40,
+      width, height,
+    });
+    // The strip is the drag handle; remember wherever it is left.
+    if (liveMoveHandler) win.off('moved', liveMoveHandler);
+    liveMoveHandler = () => saveLivePos(win.getBounds());
+    win.on('moved', liveMoveHandler);
   } else {
+    if (liveMoveHandler) { win.off('moved', liveMoveHandler); liveMoveHandler = null; }
     if (idleBounds) win.setBounds(idleBounds);
     idleBounds = null;
     win.setIgnoreMouseEvents(false);

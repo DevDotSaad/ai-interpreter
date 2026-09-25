@@ -132,7 +132,9 @@
   body.live #idle { display: none; }
   body:not(.live) #strip, body:not(.live) #stage { display: none; }
 
-  #strip { display: flex; align-items: center; gap: 10px; padding: 7px 12px;
+  /* Drag handle for the whole band: the user puts it where their call is not.
+     cursor:move is the only affordance a frameless strip can offer. */
+  #strip { cursor: move; display: flex; align-items: center; gap: 10px; padding: 7px 12px;
            background: color-mix(in srgb, var(--panel) 92%, transparent);
            border: 1px solid var(--line); border-radius: 11px; margin: 6px;
            -webkit-app-region: drag; backdrop-filter: blur(9px); }
@@ -151,10 +153,15 @@
 
   /* The stage fills the rest and pins its cards to the bottom, so the newest
      line is always where the eye already is - nearest the call. */
-  #stage { flex: 1; display: flex; gap: 10px; padding: 0 6px 6px; min-height: 0; }
+  #stage { flex: 1; display: flex; gap: 10px; padding: 0 6px 6px; min-height: 0;
+           justify-content: center; }
+  /* A caption band, not a backdrop. Subtitles that run the full width of a
+     call are harder to read than a line the eye takes in whole. */
+  body:not(.both) .col { max-width: 560px; }
+  body.both .col { max-width: 360px; }
   .col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end;
          gap: 7px; min-height: 0; min-width: 0; }
-  .colhead { font-family: Poppins, system-ui, sans-serif; font-size: 10px;
+  .colhead { flex: none; font-family: Poppins, system-ui, sans-serif; font-size: 10px;
              font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
              color: var(--muted); padding-left: 3px; }
   body:not(.both) .colhead, body:not(.both) #colYou { display: none; }
@@ -175,7 +182,7 @@
   /* Three visible; older ones fade rather than vanish, so the eye is not
      yanked to a reflow. */
   .cards { display: flex; flex-direction: column; gap: 7px; justify-content: flex-end;
-           min-height: 0; }
+           min-height: 0; overflow: hidden; }
   .cards .card:nth-last-child(2) { opacity: .55; }
   .cards .card:nth-last-child(3) { opacity: .28; }
   .cards .card:nth-last-child(n+4) { opacity: 0; transform: translateY(-6px); }
@@ -234,6 +241,12 @@
                   white-space: nowrap; }
   #account .spacer { flex: 1; }
   #pendingbadge { color: var(--warn); white-space: nowrap; }
+  /* A setting, not an action: small, quiet, and beside the account it
+     belongs with rather than among the call controls. */
+  #themeBtn { flex: none; width: 24px; height: 22px; padding: 0; font-size: 12px;
+              line-height: 1; background: transparent; border-color: transparent;
+              color: var(--muted); }
+  #themeBtn:hover { color: var(--fg); border-color: var(--line); }
   #devices { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 </head>
@@ -265,10 +278,10 @@
 <div id="strip">
   <span id="stripDot"></span>
   <span id="stripState">Listening</span>
-  <span id="stripPair">FR &rarr; EN</span>
+  <span id="stripPair" title="Drag this strip to move the captions">FR &rarr; EN</span>
   <span id="stripTime">00:00</span>
   <span class="spacer"></span>
-  <button id="stripPause">Pause</button>
+  <button id="stripPause" title="Hides new captions; audio keeps running">Pause</button>
   <button id="stripStop">Stop</button>
   <button id="stripMore" title="Settings">&#8943;</button>
 </div>
@@ -311,7 +324,6 @@
     <label class="t"><input type="checkbox" id="speak" checked> Speak aloud</label>
     <label class="t"><input type="checkbox" id="mic" checked> Capture mic</label>
     <label class="t"><input type="checkbox" id="monitor"> Monitor outgoing</label>
-    <button id="themeBtn" title="Switch between dark and light">Light</button>
   </div>
   <div id="pairnote"></div>
 </div>
@@ -557,6 +569,17 @@ $("x").onclick = () => (api ? api.close() : window.close());
 /* ------------------------------------------------------------------ account */
 function esc(t) { const d = document.createElement("span"); d.textContent = t; return d; }
 
+/** The theme switch lives with the account, not with the call controls. */
+function themeSwitch() {
+  const b = document.createElement("button");
+  b.id = "themeBtn";
+  const dark = document.documentElement.getAttribute("data-theme") !== "light";
+  b.textContent = dark ? "◑" : "◐";          // half-filled circle either way
+  b.title = dark ? "Switch to the light theme" : "Switch to the dark theme";
+  b.onclick = () => { applyTheme(dark ? "light" : "dark"); renderAccount(); };
+  return b;
+}
+
 async function renderAccount() {
   const box = $("account");
   box.innerHTML = "";
@@ -564,6 +587,7 @@ async function renderAccount() {
   if (!st.configured) {
     box.appendChild(esc("⚠ " + st.error));
     box.firstChild.className = "who";
+    box.append(themeSwitch());
     return;
   }
   if (st.signedIn) {
@@ -598,7 +622,7 @@ async function renderAccount() {
       setGateMode("in");
       showGate(true);
     };
-    box.append(sync, out);
+    box.append(sync, out, themeSwitch());
     return;
   }
   const email = document.createElement("input");
@@ -621,7 +645,7 @@ async function renderAccount() {
   go.onclick = () => run(api.signIn, "sign in");
   up.onclick = () => run(api.signUp, "sign up");
   pw.onkeydown = (e) => { if (e.key === "Enter") go.click(); };
-  box.append(email, pw, go, up);
+  box.append(email, pw, go, up, themeSwitch());
   if (st.pending) {
     const b = esc(`${st.pending} unsent`);
     b.id = "pendingbadge";
@@ -712,7 +736,6 @@ $("stripMore").onclick = async () => { await exitLive(); };
 // account state, so it must not wait on a session or a network call.
 function applyTheme(t) {
   document.documentElement.setAttribute("data-theme", t);
-  $("themeBtn").textContent = t === "light" ? "Dark" : "Light";
   try { localStorage.setItem("theme", t); } catch (e) { /* private mode */ }
 }
 (function initTheme() {
@@ -720,9 +743,6 @@ function applyTheme(t) {
   try { t = localStorage.getItem("theme") || "dark"; } catch (e) {}
   applyTheme(t === "light" ? "light" : "dark");
 })();
-$("themeBtn").onclick = () =>
-  applyTheme(document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light");
-
 /* -------------------------------------------------------------------- gate */
 // Nothing else may run until there is a session: the worker, the sync and the
 // caption stream all assume one, and an app that fails once a call has started

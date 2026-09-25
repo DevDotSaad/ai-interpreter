@@ -74,6 +74,24 @@ rather than implied. When the PRD's Auto-mode routing (§18–19) sends a weak
 device to a cloud provider, `provider` and `estimated_cost` are already in
 place to record it.
 
+
+## Known gap — Pause is UI-only until the worker has a command channel
+
+The live strip's Pause button stops new captions appearing and greys the
+listening dot. It does **not** stop the pipeline: audio is still captured,
+transcribed, translated and — in the incoming direction — spoken aloud.
+
+The worker reads no stdin and has no control channel, so there is nothing to
+send a pause to. Adding one is on the audio-wiring task list
+([DEFERRED.md](../DEFERRED.md)); until it lands the button says what it
+actually does on hover ("Hides new captions; audio keeps running") rather than
+implying the pipeline stopped, because a Pause that keeps a microphone live is
+the kind of thing people rely on in a room with someone else in it.
+
+Usage metering follows the audio, not the button: a paused session still bills
+for what it processed, which is correct as long as it really is still
+processing. When Pause becomes real, it must stop the meter too.
+
 ## Consequences
 
 - Pricing (§12) can be built on a number that reflects work done rather than
