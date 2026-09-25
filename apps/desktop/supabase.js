@@ -12,6 +12,10 @@
 const fs = require('fs');
 const path = require('path');
 
+// Long enough for a slow connection, short enough that the sign-in gate
+// always appears rather than leaving a blank window.
+const AUTH_TIMEOUT_MS = 12000;
+
 let cfg = null;
 
 /** URL and anon key from the environment, or the repo's .env. */
@@ -79,8 +83,13 @@ async function call(repoRoot, endpoint, body, token) {
                               'SUPABASE_ANON_KEY are missing from .env' };
   }
   try {
+    // A timeout, because fetch has none. Without it an auth server that
+    // accepts the connection and then says nothing hangs this call forever —
+    // and since the launch gate waits on it, the window would sit blank rather
+    // than showing a sign-in form or an offline message.
     const res = await fetch(`${url}/auth/v1/${endpoint}`, {
       method: 'POST',
+      signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
       headers: {
         apikey: key,
         'Content-Type': 'application/json',
@@ -97,7 +106,11 @@ async function call(repoRoot, endpoint, body, token) {
     }
     return { ok: true, data };
   } catch (e) {
-    return { ok: false, error: `${e.name}: ${e.message}` };
+    // The auth server was not reached at all. Kept distinct from a rejection,
+    // because the two must lead to opposite outcomes: a refused token means
+    // sign in again, an unreachable server means try later with the token we
+    // already have. Conflating them signs people out over hotel wifi.
+    return { ok: false, network: true, error: `${e.name}: ${e.message}` };
   }
 }
 
@@ -133,20 +146,30 @@ async function refresh(repoRoot, session) {
   if (!session?.refresh_token) return { ok: false, error: 'no refresh token' };
   const r = await call(repoRoot, 'token?grant_type=refresh_token',
                        { refresh_token: session.refresh_token });
-  if (!r.ok) return r;
+  if (!r.ok) return { ...r, network: r.network === true };
   return { ok: true, session: {
     access_token: r.data.access_token, refresh_token: r.data.refresh_token,
     expires_at: expiresAt(r.data), email: r.data.user?.email || session.email,
     user_id: r.data.user?.id || session.user_id } };
 }
 
-/** A token good for right now, refreshing first if it is about to expire. */
+/** A token good for right now, refreshing first if it is about to expire.
+ *
+ *  Only a REJECTION clears the stored session. A network failure returns
+ *  `offline` and leaves it alone: someone whose only problem is a dropped
+ *  connection should not be asked for a password they may not have to hand,
+ *  and throwing the refresh token away would make that the permanent state.
+ */
 async function validToken(repoRoot, app, safeStorage) {
   let session = loadSession(app, safeStorage);
   if (!session) return { ok: false, error: 'not signed in' };
   if (Date.now() >= (session.expires_at || 0)) {
     const r = await refresh(repoRoot, session);
-    if (!r.ok) { saveSession(app, safeStorage, null); return r; }
+    if (!r.ok) {
+      if (r.network) return { ok: false, offline: true, error: r.error, session };
+      saveSession(app, safeStorage, null);
+      return r;
+    }
     session = r.session;
     saveSession(app, safeStorage, session);
   }

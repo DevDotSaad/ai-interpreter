@@ -4,11 +4,23 @@
 <meta charset="utf-8">
 <title>AI Interpreter — captions</title>
 <style>
+  /* Bundled, not fetched: this app is built to work with no network at
+     all, and a font request would be the one thing that still went out.
+     Latin + latin-ext only - enough for accented names, without the
+     subsets nothing here renders. Both faces are SIL OFL. */
+  @font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url('brand/fonts/Inter-400-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+  @font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url('brand/fonts/Inter-400-latin.woff2') format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+  @font-face{font-family:'Inter';font-style:normal;font-weight:500;font-display:swap;src:url('brand/fonts/Inter-500-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+  @font-face{font-family:'Inter';font-style:normal;font-weight:500;font-display:swap;src:url('brand/fonts/Inter-500-latin.woff2') format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+  @font-face{font-family:'Inter';font-style:normal;font-weight:600;font-display:swap;src:url('brand/fonts/Inter-600-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+  @font-face{font-family:'Inter';font-style:normal;font-weight:600;font-display:swap;src:url('brand/fonts/Inter-600-latin.woff2') format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+  @font-face{font-family:'Poppins';font-style:normal;font-weight:600;font-display:swap;src:url('brand/fonts/Poppins-600-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+  @font-face{font-family:'Poppins';font-style:normal;font-weight:600;font-display:swap;src:url('brand/fonts/Poppins-600-latin.woff2') format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
   :root { color-scheme: dark; --bg: rgba(18,18,20,0.92); --fg: #f2f2f4; --muted: #9a9aa2;
           --line: rgba(255,255,255,0.10); --ok: #3fb950; --warn: #d29922; --bad: #f85149;
           --them: #58a6ff; --you: #3fb950; }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; color: var(--fg);
+  body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; color: var(--fg);
          background: var(--bg); height: 100vh; display: flex; flex-direction: column; }
   header { display: flex; align-items: center; gap: 8px; padding: 8px 10px;
            border-bottom: 1px solid var(--line); -webkit-app-region: drag; }
@@ -88,6 +100,47 @@
   footer { border-top: 1px solid var(--line); padding: 5px 10px; color: var(--muted);
            font-size: 11px; display: flex; gap: 10px; }
   #stats { flex: none; white-space: nowrap; }
+
+  /* ---- sign-in gate -------------------------------------------------------
+     Covers the whole window until someone is signed in. Not a strip: a
+     half-signed-in overlay that fails when a call starts is worse than one
+     that refuses to open. */
+  .gate { position: fixed; inset: 0; z-index: 90; display: none;
+          flex-direction: column; align-items: center; justify-content: center;
+          text-align: center; gap: 9px; padding: 26px 22px;
+          background: linear-gradient(180deg, #16161a, #0f0f12); }
+  .gate.on { display: flex; }
+  /* The gate covers the title bar and its close button with it - without these
+     the only way out of a sign-in screen is Alt+F4. */
+  .gate-win { position: absolute; top: 8px; right: 9px; display: flex; gap: 2px; }
+  .gate-win button { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 7px;
+                     background: transparent; color: var(--muted); font-size: 14px; line-height: 1; }
+  .gate-win button:hover { background: rgba(255,255,255,0.10); color: var(--fg); }
+  .gate-mark { font-family: Poppins, system-ui, sans-serif; font-weight: 600;
+               font-size: 13px; letter-spacing: .14em; text-transform: uppercase;
+               color: var(--them); opacity: .9; }
+  .gate-title { font-family: Poppins, system-ui, sans-serif; font-size: 20px;
+                font-weight: 600; color: var(--fg); margin-top: 2px; }
+  .gate-text { font-size: 12px; line-height: 1.6; color: var(--muted); max-width: 34ch; }
+  .gate input { width: 100%; max-width: 290px; margin-top: 4px; font-size: 13px;
+                padding: 7px 10px; background: rgba(0,0,0,0.28);
+                border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; }
+  .gate input:focus { outline: none; border-color: var(--them); }
+  .gate-show { display: flex; gap: 6px; align-items: center; font-size: 11.5px;
+               color: var(--muted); }
+  .gate-show input { width: auto; margin: 0; }
+  .gate-btn { width: 100%; max-width: 290px; margin-top: 4px; padding: 8px;
+              font-family: Poppins, system-ui, sans-serif; font-weight: 600; font-size: 13px;
+              background: var(--them); border-color: transparent; color: #08131f; }
+  .gate-btn:hover { filter: brightness(1.08); background: var(--them); }
+  .gate-alt { font-size: 11.5px; color: var(--muted); }
+  .gate-alt a { color: var(--them); cursor: pointer; text-decoration: none; }
+  .gate-alt a:hover { text-decoration: underline; }
+  .gate-msg { font-size: 11.5px; min-height: 15px; color: var(--muted); max-width: 34ch; }
+  .gate-msg.err { color: var(--bad); }
+  .gate-msg.ok { color: var(--ok); }
+  .gate-foot { font-size: 10.5px; color: var(--muted); opacity: .75; max-width: 36ch;
+               line-height: 1.5; margin-top: 2px; }
   #account { padding: 6px 10px; border-bottom: 1px solid var(--line); display: flex;
              gap: 6px; align-items: center; font-size: 11px; color: var(--muted); }
   #account input { flex: 1; min-width: 0; font-size: 11px; padding: 3px 6px; }
@@ -100,6 +153,27 @@
 </style>
 </head>
 <body>
+<!-- Sign-in gate. Nothing behind it is usable until there is a session. -->
+<div class="gate" id="gate">
+  <div class="gate-win">
+    <button id="gateMin" title="Minimize" aria-label="Minimize">&#8211;</button>
+    <button id="gateClose" title="Close" aria-label="Close">&times;</button>
+  </div>
+  <div class="gate-mark">AI Interpreter</div>
+  <div class="gate-title" id="gateTitle">Sign in</div>
+  <p class="gate-text" id="gateText">Use the same email and password as the website.</p>
+  <input id="gateEmail" type="email" spellcheck="false" autocomplete="username"
+         placeholder="you@company.com">
+  <input id="gatePassword" type="password" spellcheck="false"
+         autocomplete="current-password" placeholder="Password">
+  <label class="gate-show"><input type="checkbox" id="gateShow"> Show password</label>
+  <button class="gate-btn" id="gateGo">Sign in</button>
+  <div class="gate-alt" id="gateAlt"></div>
+  <div class="gate-msg" id="gateMsg"></div>
+  <p class="gate-foot">Checked with the server before anything is saved. Only a
+    sign-in token is kept on this computer, never your password.</p>
+</div>
+
 <header>
   <span id="dot"></span>
   <strong id="pair">French → English</strong>
@@ -144,7 +218,8 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const api = window.interpreter;          // absent when opened in a plain browser
+const api = window.interpreter;
+const SITE_URL = "https://interpreter.example";  // TODO: real site once STEP 4 is deployed          // absent when opened in a plain browser
 let running = false, segments = 0;
 let pairs = {}, langs = {}, direction = "incoming", theirLang = "fr", yourLang = "en";
 
@@ -397,7 +472,12 @@ async function renderAccount() {
     };
     const out = document.createElement("button");
     out.textContent = "Sign out";
-    out.onclick = async () => { await api.signOut(); renderAccount(); };
+    out.onclick = async () => {
+      await api.signOut();
+      if (running) await api.stop();   // never keep listening for a signed-out user
+      setGateMode("in");
+      showGate(true);
+    };
     box.append(sync, out);
     return;
   }
@@ -429,10 +509,106 @@ async function renderAccount() {
   }
 }
 
+/* -------------------------------------------------------------------- gate */
+// Nothing else may run until there is a session: the worker, the sync and the
+// caption stream all assume one, and an app that fails once a call has started
+// is worse than one that refuses to open.
+let gateMode = "in";                       // "in" = sign in, "up" = sign up
+
+function gateMsg(text, cls) {
+  const m = $("gateMsg");
+  m.textContent = text || "";
+  m.className = "gate-msg" + (cls ? " " + cls : "");
+}
+
+function showGate(on) {
+  $("gate").classList.toggle("on", on);
+  if (on) setTimeout(() => $("gateEmail").focus(), 120);
+}
+
+function setGateMode(mode) {
+  gateMode = mode;
+  const up = mode === "up";
+  $("gateTitle").textContent = up ? "Create an account" : "Sign in";
+  $("gateText").textContent = up
+    ? "Your usage is recorded against this account. Nothing you say is ever stored."
+    : "Use the same email and password as the website.";
+  $("gateGo").textContent = up ? "Create account" : "Sign in";
+  $("gatePassword").autocomplete = up ? "new-password" : "current-password";
+  $("gateAlt").innerHTML = up
+    ? 'Already have an account? <a id="gateSwap">Sign in</a>'
+    : 'No account? <a id="gateSwap">Create one</a> &middot; <a id="gateForgot">Forgot password?</a>';
+  $("gateSwap").onclick = () => { gateMsg(""); setGateMode(up ? "in" : "up"); };
+  // No href on purpose: with one, a middle-click opens a second Electron window
+  // - a copy of this page with no preload, and not hidden from screen sharing.
+  if ($("gateForgot")) {
+    $("gateForgot").onclick = () => api.openUrl(SITE_URL + "/forgot-password");
+  }
+  gateMsg("");
+}
+
+async function submitGate() {
+  const email = $("gateEmail").value.trim();
+  const password = $("gatePassword").value;
+  if (!email || !password) return gateMsg("Enter an email and password.", "err");
+  $("gateGo").disabled = true;
+  gateMsg(gateMode === "up" ? "Creating account…" : "Signing in…");
+  const r = gateMode === "up"
+    ? await api.signUp({ email, password })
+    : await api.signIn({ email, password });
+  $("gateGo").disabled = false;
+  if (!r.ok) return gateMsg(r.error, "err");
+  // Kept for when email confirmation is turned back on before launch: with it
+  // off, sign-up returns a session and falls straight through to the app.
+  if (r.needsConfirmation) {
+    return gateMsg(`Account created. Confirm ${r.email} from your inbox, then sign in.`, "ok");
+  }
+  $("gatePassword").value = "";
+  showGate(false);
+  await enterApp();
+}
+
+$("gateGo").onclick = submitGate;
+$("gatePassword").onkeydown = (e) => { if (e.key === "Enter") submitGate(); };
+$("gateEmail").onkeydown = (e) => { if (e.key === "Enter") $("gatePassword").focus(); };
+$("gateShow").onchange = (e) => {
+  $("gatePassword").type = e.target.checked ? "text" : "password";
+};
+// The gate covers the title bar, so it carries its own way out.
+$("gateClose").onclick = () => api.close();
+$("gateMin").onclick = () => api.minimize();
+
+/** Everything that may only happen once there is a session. */
+async function enterApp() {
+  await renderAccount();
+  await loadDevices();
+}
+
+async function initGate() {
+  setGateMode("in");
+  const st = await api.authStatus();
+  if (!st.configured) {
+    showGate(true);
+    return gateMsg(st.error, "err");
+  }
+  if (st.signedIn) {
+    showGate(false);
+    return enterApp();
+  }
+  showGate(true);
+  // Offline with a stored session is NOT signed out. Asking for a password
+  // from someone whose only problem is the wifi is the wrong instruction, and
+  // they may not have it to hand.
+  if (st.offline) {
+    gateMsg("Could not reach the server to confirm your sign-in. "
+            + "Check the connection and restart.", "err");
+  }
+}
+
 if (api) {
   api.onEvent((ev) => { if (ev.type === "usage") renderAccount(); });
-  renderAccount();
   api.onEvent(handle);
+  initGate();
   api.onLog((line) => console.log("[worker]", line));
   loadDevices();
 } else {

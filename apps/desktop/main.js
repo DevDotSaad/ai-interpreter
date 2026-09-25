@@ -187,7 +187,10 @@ ipcMain.handle('auth-status', async () => {
   const r = await supa.validToken(REPO, app, safeStorage);
   const pending = await syncUsage(null);
   const count = (pending.events || []).filter((e) => e.state === 'would_send').length;
-  return { configured: true, signedIn: r.ok, email: r.ok ? r.session.email : null,
+  // `offline` is not `signedOut`: there is a stored session, we just could not
+  // confirm it. The gate shows a different message for it rather than a form.
+  return { configured: true, signedIn: r.ok, offline: r.offline === true,
+           email: r.ok ? r.session.email : (r.session ? r.session.email : null),
            pending: count };
 });
 
