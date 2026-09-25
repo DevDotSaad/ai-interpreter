@@ -27,8 +27,7 @@
           --listening: #4ADE80;         /* green: the live dot and label ONLY */
           --warn: #d29922; --bad: #f85149;
           --on-accent: #04121C;   /* readable ON the accent, not on the page */
-          --them: var(--accent); --you: var(--listening);
-          --ok: var(--listening); }
+          --them: var(--accent); }
   :root[data-theme="light"] { color-scheme: light;
           --bg: #FFFFFF; --panel: #F1F5FB; --input: #FFFFFF; --line: #D4DEEC;
           --fg: #132D50; --muted: #5B7597;
@@ -207,7 +206,7 @@
   .gate input { width: 100%; max-width: 290px; margin-top: 4px; font-size: 13px;
                 padding: 7px 10px; background: var(--input);
                 border: 1px solid var(--line); border-radius: 8px; }
-  .gate input:focus { outline: none; border-color: var(--them); }
+  .gate input:focus { outline: none; border-color: var(--accent); }
   .gate-show { display: flex; gap: 6px; align-items: center; font-size: 11.5px;
                color: var(--muted); }
   .gate-show input { width: auto; margin: 0; }
@@ -220,7 +219,7 @@
   .gate-alt a:hover { text-decoration: underline; }
   .gate-msg { font-size: 11.5px; min-height: 15px; color: var(--muted); max-width: 34ch; }
   .gate-msg.err { color: var(--bad); }
-  .gate-msg.ok { color: var(--ok); }
+  .gate-msg.ok { color: var(--accent); }
   /* While a stored session is still being confirmed, the form is hidden:
      a password prompt in front of someone who IS signed in is a lie. */
   .gate.checking .gate-form { display: none; }
