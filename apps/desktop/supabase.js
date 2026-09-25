@@ -1,0 +1,157 @@
+// Auth against Supabase's REST endpoints, with no client library.
+//
+// Deliberately dependency-free: @supabase/supabase-js exists to manage sessions
+// in a browser, and this is a main process that already has fetch and a place to
+// put a file. Fewer moving parts in the thing that holds the only credential.
+//
+// The anon key is not a secret - it is designed to ship in clients, and every
+// rule that matters is a row-level security policy on the server (ADR 0004).
+// The refresh token IS a secret, so it goes through Electron's safeStorage,
+// which is backed by DPAPI on Windows and the keychain on macOS.
+
+const fs = require('fs');
+const path = require('path');
+
+let cfg = null;
+
+/** URL and anon key from the environment, or the repo's .env. */
+function config(repoRoot) {
+  if (cfg) return cfg;
+  let url = process.env.SUPABASE_URL;
+  let key = process.env.SUPABASE_ANON_KEY;
+  const envFile = path.join(repoRoot, '.env');
+  if ((!url || !key) && fs.existsSync(envFile)) {
+    for (const raw of fs.readFileSync(envFile, 'utf8').split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line || line.startsWith('#') || !line.includes('=')) continue;
+      const i = line.indexOf('=');
+      const k = line.slice(0, i).trim();
+      const v = line.slice(i + 1).trim().replace(/^["']|["']$/g, '');
+      if (k === 'SUPABASE_URL' && !url) url = v;
+      if (k === 'SUPABASE_ANON_KEY' && !key) key = v;
+    }
+  }
+  cfg = { url: (url || '').replace(/\/$/, ''), key: key || '' };
+  return cfg;
+}
+
+function sessionFile(app) {
+  return path.join(app.getPath('userData'), 'session.bin');
+}
+
+function saveSession(app, safeStorage, session) {
+  const file = sessionFile(app);
+  try {
+    if (!session) {
+      if (fs.existsSync(file)) fs.unlinkSync(file);
+      return;
+    }
+    const json = JSON.stringify(session);
+    if (safeStorage && safeStorage.isEncryptionAvailable()) {
+      fs.writeFileSync(file, safeStorage.encryptString(json));
+    } else {
+      // Better to store it and say so than to make the user sign in every
+      // launch; the file sits in the per-user app data directory.
+      fs.writeFileSync(file, JSON.stringify({ plaintext: json }), { mode: 0o600 });
+    }
+  } catch (e) { /* a failed save costs a re-login, nothing more */ }
+}
+
+function loadSession(app, safeStorage) {
+  const file = sessionFile(app);
+  try {
+    if (!fs.existsSync(file)) return null;
+    const buf = fs.readFileSync(file);
+    if (safeStorage && safeStorage.isEncryptionAvailable()) {
+      try { return JSON.parse(safeStorage.decryptString(buf)); } catch (e) { /* fall through */ }
+    }
+    const parsed = JSON.parse(buf.toString('utf8'));
+    return parsed.plaintext ? JSON.parse(parsed.plaintext) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function call(repoRoot, endpoint, body, token) {
+  const { url, key } = config(repoRoot);
+  if (!url || !key) {
+    return { ok: false, error: 'Supabase is not configured: SUPABASE_URL and ' +
+                              'SUPABASE_ANON_KEY are missing from .env' };
+  }
+  try {
+    const res = await fetch(`${url}/auth/v1/${endpoint}`, {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(body || {}),
+    });
+    const text = await res.text();
+    let data = {};
+    try { data = text ? JSON.parse(text) : {}; } catch (e) { data = { raw: text }; }
+    if (!res.ok) {
+      return { ok: false, error: data.error_description || data.msg ||
+                                 data.error || `HTTP ${res.status}` };
+    }
+    return { ok: true, data };
+  } catch (e) {
+    return { ok: false, error: `${e.name}: ${e.message}` };
+  }
+}
+
+function expiresAt(data) {
+  return Date.now() + ((data.expires_in || 3600) - 60) * 1000;   // refresh a minute early
+}
+
+async function signIn(repoRoot, email, password) {
+  const r = await call(repoRoot, 'token?grant_type=password', { email, password });
+  if (!r.ok) return r;
+  return { ok: true, session: {
+    access_token: r.data.access_token, refresh_token: r.data.refresh_token,
+    expires_at: expiresAt(r.data), email: r.data.user?.email,
+    user_id: r.data.user?.id } };
+}
+
+async function signUp(repoRoot, email, password) {
+  const r = await call(repoRoot, 'signup', { email, password });
+  if (!r.ok) return r;
+  // This project has mailer_autoconfirm off, so a new account has no session
+  // until the confirmation link is clicked. Say so rather than appearing to
+  // succeed and then failing to sync.
+  if (!r.data.access_token) {
+    return { ok: true, needsConfirmation: true, email };
+  }
+  return { ok: true, session: {
+    access_token: r.data.access_token, refresh_token: r.data.refresh_token,
+    expires_at: expiresAt(r.data), email: r.data.user?.email,
+    user_id: r.data.user?.id } };
+}
+
+async function refresh(repoRoot, session) {
+  if (!session?.refresh_token) return { ok: false, error: 'no refresh token' };
+  const r = await call(repoRoot, 'token?grant_type=refresh_token',
+                       { refresh_token: session.refresh_token });
+  if (!r.ok) return r;
+  return { ok: true, session: {
+    access_token: r.data.access_token, refresh_token: r.data.refresh_token,
+    expires_at: expiresAt(r.data), email: r.data.user?.email || session.email,
+    user_id: r.data.user?.id || session.user_id } };
+}
+
+/** A token good for right now, refreshing first if it is about to expire. */
+async function validToken(repoRoot, app, safeStorage) {
+  let session = loadSession(app, safeStorage);
+  if (!session) return { ok: false, error: 'not signed in' };
+  if (Date.now() >= (session.expires_at || 0)) {
+    const r = await refresh(repoRoot, session);
+    if (!r.ok) { saveSession(app, safeStorage, null); return r; }
+    session = r.session;
+    saveSession(app, safeStorage, session);
+  }
+  return { ok: true, session };
+}
+
+module.exports = { config, signIn, signUp, refresh, validToken,
+                   saveSession, loadSession };

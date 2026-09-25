@@ -88,6 +88,14 @@
   footer { border-top: 1px solid var(--line); padding: 5px 10px; color: var(--muted);
            font-size: 11px; display: flex; gap: 10px; }
   #stats { flex: none; white-space: nowrap; }
+  #account { padding: 6px 10px; border-bottom: 1px solid var(--line); display: flex;
+             gap: 6px; align-items: center; font-size: 11px; color: var(--muted); }
+  #account input { flex: 1; min-width: 0; font-size: 11px; padding: 3px 6px; }
+  #account button { font-size: 11px; padding: 3px 8px; }
+  #account .who { color: var(--fg); overflow: hidden; text-overflow: ellipsis;
+                  white-space: nowrap; }
+  #account .spacer { flex: 1; }
+  #pendingbadge { color: var(--warn); white-space: nowrap; }
   #devices { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 </head>
@@ -121,6 +129,8 @@
   </div>
   <div id="pairnote"></div>
 </div>
+
+<div id="account"><span>checking account…</span></div>
 
 <div class="meters">
   <span>call audio</span><div class="bar"><div id="sysfill"></div></div>
@@ -349,7 +359,79 @@ $("go").onclick = async () => {
 $("min").onclick = () => api?.minimize();
 $("x").onclick = () => (api ? api.close() : window.close());
 
+/* ------------------------------------------------------------------ account */
+function esc(t) { const d = document.createElement("span"); d.textContent = t; return d; }
+
+async function renderAccount() {
+  const box = $("account");
+  box.innerHTML = "";
+  const st = await api.authStatus();
+  if (!st.configured) {
+    box.appendChild(esc("⚠ " + st.error));
+    box.firstChild.className = "who";
+    return;
+  }
+  if (st.signedIn) {
+    const who = esc("signed in as " + st.email);
+    who.className = "who";
+    box.append(who);
+    const sp = document.createElement("span"); sp.className = "spacer"; box.append(sp);
+    if (st.pending) {
+      const b = esc(`${st.pending} session${st.pending === 1 ? "" : "s"} to sync`);
+      b.id = "pendingbadge";
+      box.append(b);
+    }
+    const sync = document.createElement("button");
+    sync.textContent = "Sync";
+    sync.onclick = async () => {
+      sync.disabled = true; sync.textContent = "Syncing…";
+      const r = await api.syncUsage();
+      const done = (r.events || []).find((e) => e.state === "done");
+      if (!r.ok || !done) {
+        const why = (r.events || []).find((e) => e.detail) || {};
+        addNotice(`usage sync failed: ${r.error || why.detail || "unknown"}`, true);
+      } else {
+        addNotice(`usage synced: ${done.sent} sent, ${done.failed} failed`);
+      }
+      renderAccount();
+    };
+    const out = document.createElement("button");
+    out.textContent = "Sign out";
+    out.onclick = async () => { await api.signOut(); renderAccount(); };
+    box.append(sync, out);
+    return;
+  }
+  const email = document.createElement("input");
+  email.type = "email"; email.placeholder = "email"; email.id = "acctemail";
+  const pw = document.createElement("input");
+  pw.type = "password"; pw.placeholder = "password"; pw.id = "acctpw";
+  const go = document.createElement("button"); go.textContent = "Sign in";
+  const up = document.createElement("button"); up.textContent = "Sign up";
+  const run = async (fn, label) => {
+    go.disabled = up.disabled = true;
+    const r = await fn({ email: email.value.trim(), password: pw.value });
+    go.disabled = up.disabled = false;
+    if (!r.ok) return addNotice(`${label} failed: ${r.error}`, true);
+    if (r.needsConfirmation) {
+      return addNotice(`Account created. Confirm ${r.email} from your inbox, ` +
+                       `then sign in — this project requires email confirmation.`);
+    }
+    renderAccount();
+  };
+  go.onclick = () => run(api.signIn, "sign in");
+  up.onclick = () => run(api.signUp, "sign up");
+  pw.onkeydown = (e) => { if (e.key === "Enter") go.click(); };
+  box.append(email, pw, go, up);
+  if (st.pending) {
+    const b = esc(`${st.pending} unsent`);
+    b.id = "pendingbadge";
+    box.append(b);
+  }
+}
+
 if (api) {
+  api.onEvent((ev) => { if (ev.type === "usage") renderAccount(); });
+  renderAccount();
   api.onEvent(handle);
   api.onLog((line) => console.log("[worker]", line));
   loadDevices();
@@ -357,6 +439,7 @@ if (api) {
   // Opened outside Electron (e.g. to check the layout): show what the window
   // looks like in use rather than an empty shell.
   setState("preview — not connected to the worker");
+  $("account").textContent = "account strip appears here when the app is running";
   for (const [a, b, st, note] of [
     ["fr", "en", "ok", ""], ["en", "fr", "ok", ""], ["ar", "en", "ok", ""],
     ["en", "ar", "review", "English->Arabic needs the glossary."],

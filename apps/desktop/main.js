@@ -1,8 +1,9 @@
-const { app, BrowserWindow, ipcMain, screen, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, safeStorage, screen, shell } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const readline = require('readline');
+const supa = require('./supabase');
 
 // Repo layout: apps/desktop -> repo root
 const REPO = path.resolve(__dirname, '..', '..');
@@ -153,6 +154,65 @@ function probeDevices() {
     p.on('exit', () => resolve({ ok: true, events }));
   });
 }
+
+/** Usage sync runs in Python, next to the records, and is the only part of the
+ *  stack that talks to the network. The token goes through the environment, not
+ *  argv, so it stays out of process listings. */
+function syncUsage(token) {
+  return new Promise((resolve) => {
+    const PYTHON = findPython();
+    if (!PYTHON) return resolve({ ok: false, error: 'No Python environment found.' });
+    const script = path.join(REPO, 'services', 'local-worker', 'sync_usage.py');
+    const p = spawn(PYTHON, [script, ...(token ? [] : ['--dry-run'])], {
+      cwd: REPO, windowsHide: true,
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8',
+             ...(token ? { SUPABASE_ACCESS_TOKEN: token } : {}) },
+    });
+    const events = [];
+    readline.createInterface({ input: p.stdout }).on('line', (line) => {
+      const t = line.trim();
+      if (!t.startsWith('{')) return;
+      try { events.push(JSON.parse(t)); } catch (e) {}
+    });
+    p.on('error', (e) => resolve({ ok: false, error: e.message }));
+    p.on('exit', (code) => resolve({ ok: code === 0, code, events }));
+  });
+}
+
+ipcMain.handle('auth-status', async () => {
+  const { url, key } = supa.config(REPO);
+  if (!url || !key) {
+    return { configured: false, error: 'SUPABASE_URL / SUPABASE_ANON_KEY missing from .env' };
+  }
+  const r = await supa.validToken(REPO, app, safeStorage);
+  const pending = await syncUsage(null);
+  const count = (pending.events || []).filter((e) => e.state === 'would_send').length;
+  return { configured: true, signedIn: r.ok, email: r.ok ? r.session.email : null,
+           pending: count };
+});
+
+ipcMain.handle('auth-signin', async (_e, { email, password }) => {
+  const r = await supa.signIn(REPO, email, password);
+  if (r.ok && r.session) supa.saveSession(app, safeStorage, r.session);
+  return r;
+});
+
+ipcMain.handle('auth-signup', async (_e, { email, password }) => {
+  const r = await supa.signUp(REPO, email, password);
+  if (r.ok && r.session) supa.saveSession(app, safeStorage, r.session);
+  return r;
+});
+
+ipcMain.handle('auth-signout', () => {
+  supa.saveSession(app, safeStorage, null);
+  return { ok: true };
+});
+
+ipcMain.handle('usage-sync', async () => {
+  const r = await supa.validToken(REPO, app, safeStorage);
+  if (!r.ok) return { ok: false, error: 'not signed in' };
+  return syncUsage(r.session.access_token);
+});
 
 ipcMain.handle('devices', () => probeDevices());
 ipcMain.handle('start', (_e, options) => startWorker(options || {}));
