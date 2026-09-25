@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('interpreter', {
   devices: () => ipcRenderer.invoke('devices'),
+  liveMode: (o) => ipcRenderer.invoke('live-mode', o),
+  clickThrough: (b) => ipcRenderer.send('click-through', b),
   authStatus: () => ipcRenderer.invoke('auth-status'),
   signIn: (c) => ipcRenderer.invoke('auth-signin', c),
   signUp: (c) => ipcRenderer.invoke('auth-signup', c),

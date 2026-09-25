@@ -37,6 +37,7 @@
   * { box-sizing: border-box; }
   body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; color: var(--fg);
          background: var(--bg); height: 100vh; display: flex; flex-direction: column; }
+  #idle { flex: 1; display: flex; flex-direction: column; min-height: 0; }
   header { display: flex; align-items: center; gap: 8px; padding: 8px 10px;
            border-bottom: 1px solid var(--line); -webkit-app-region: drag; }
   header .spacer, footer .spacer { flex: 1; }
@@ -119,6 +120,67 @@
            font-size: 11px; display: flex; gap: 10px; }
   #stats { flex: none; white-space: nowrap; }
 
+
+  /* ======================================================================
+     LIVE MODE
+     The panel is for setting up. Once a call is running the product is two
+     things only: a strip saying it is listening, and the words. Everything
+     else is in the way, so everything else goes - including the window
+     background, so what is left floats over Zoom rather than sitting in a box
+     on top of it.
+     ====================================================================== */
+  body.live { background: transparent; }
+  body.live #idle { display: none; }
+  body:not(.live) #strip, body:not(.live) #stage { display: none; }
+
+  #strip { display: flex; align-items: center; gap: 10px; padding: 7px 12px;
+           background: color-mix(in srgb, var(--panel) 92%, transparent);
+           border: 1px solid var(--line); border-radius: 11px; margin: 6px;
+           -webkit-app-region: drag; backdrop-filter: blur(9px); }
+  #strip .spacer { flex: 1; }
+  #strip button { -webkit-app-region: no-drag; font-size: 11.5px; padding: 3px 10px; }
+  #stripPair { font-family: Poppins, system-ui, sans-serif; font-weight: 600;
+               font-size: 12.5px; letter-spacing: .02em; }
+  #stripTime { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted); }
+  /* The one place the listening green is allowed, here and on its label. */
+  #stripDot { width: 8px; height: 8px; border-radius: 50%; flex: none;
+              background: var(--listening);
+              box-shadow: 0 0 0 3px color-mix(in srgb, var(--listening) 22%, transparent); }
+  #stripState { font-size: 11.5px; color: var(--listening); }
+  body.paused #stripDot { background: var(--muted); box-shadow: none; }
+  body.paused #stripState { color: var(--muted); }
+
+  /* The stage fills the rest and pins its cards to the bottom, so the newest
+     line is always where the eye already is - nearest the call. */
+  #stage { flex: 1; display: flex; gap: 10px; padding: 0 6px 6px; min-height: 0; }
+  .col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end;
+         gap: 7px; min-height: 0; min-width: 0; }
+  .colhead { font-family: Poppins, system-ui, sans-serif; font-size: 10px;
+             font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+             color: var(--muted); padding-left: 3px; }
+  body:not(.both) .colhead, body:not(.both) #colYou { display: none; }
+
+  .card { background: color-mix(in srgb, var(--panel) 90%, transparent);
+          border: 1px solid var(--line); border-left: 3px solid var(--accent);
+          border-radius: 11px; padding: 9px 12px; backdrop-filter: blur(9px);
+          transition: opacity .45s ease, transform .45s ease; }
+  .card .tr { font-size: 22px; line-height: 1.28; font-weight: 600;
+              font-family: Poppins, system-ui, sans-serif; color: var(--accent); }
+  .card .or { font-size: 14px; line-height: 1.4; color: var(--muted); margin-top: 3px; }
+  /* Our own voice going out is deliberately quieter: it is confirmation, not
+     something to read. Never the same treatment as what they said. */
+  .card.you { border-left-color: var(--muted);
+              background: color-mix(in srgb, var(--panel) 72%, transparent); }
+  .card.you .tr { font-size: 17px; font-weight: 500; color: var(--fg); opacity: .82; }
+  .card.you .or { font-size: 14px; opacity: .7; }
+  /* Three visible; older ones fade rather than vanish, so the eye is not
+     yanked to a reflow. */
+  .cards { display: flex; flex-direction: column; gap: 7px; justify-content: flex-end;
+           min-height: 0; }
+  .cards .card:nth-last-child(2) { opacity: .55; }
+  .cards .card:nth-last-child(3) { opacity: .28; }
+  .cards .card:nth-last-child(n+4) { opacity: 0; transform: translateY(-6px); }
+
   /* ---- sign-in gate -------------------------------------------------------
      Covers the whole window until someone is signed in. Not a strip: a
      half-signed-in overlay that fails when a call starts is worse than one
@@ -200,6 +262,30 @@
     sign-in token is kept on this computer, never your password.</p>
 </div>
 
+<!-- LIVE: the only chrome that survives Start. -->
+<div id="strip">
+  <span id="stripDot"></span>
+  <span id="stripState">Listening</span>
+  <span id="stripPair">FR &rarr; EN</span>
+  <span id="stripTime">00:00</span>
+  <span class="spacer"></span>
+  <button id="stripPause">Pause</button>
+  <button id="stripStop">Stop</button>
+  <button id="stripMore" title="Settings">&#8943;</button>
+</div>
+
+<div id="stage">
+  <div class="col" id="colThem">
+    <div class="colhead">Them</div>
+    <div class="cards" id="cardsThem"></div>
+  </div>
+  <div class="col" id="colYou">
+    <div class="colhead">You</div>
+    <div class="cards" id="cardsYou"></div>
+  </div>
+</div>
+
+<div id="idle">
 <header>
   <span id="dot"></span>
   <strong id="pair">French → English</strong>
@@ -242,6 +328,7 @@
   Their speech is captioned and spoken to you; yours is translated into the
   virtual cable they hear as a microphone.</div></div>
 <footer><span id="stats">no segments yet</span><span class="spacer"></span><span id="devices"></span></footer>
+</div><!-- /idle -->
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -299,6 +386,9 @@ const yourCombo = makeCombo($("yours"), () => yourLang, (c) => { yourLang = c; r
 
 /* ----------------------------------------------------------------- captions */
 function addCaption(ev) {
+  if (document.body.classList.contains("live")) {
+    if (!paused) addLiveCard(ev);          // paused: the strip says so, nothing new lands
+  }
   $("empty")?.remove();
   const out = ev.direction === "outgoing";
   const el = document.createElement("div");
@@ -353,7 +443,7 @@ function handle(ev) {
     case "mic_level": level("micfill", ev.db); break;
     case "system_level": level("sysfill", ev.db); break;
     case "status":
-      if (ev.state === "listening") { setState("listening", "live"); setRunning(true); }
+      if (ev.state === "listening") { setState("listening", "live"); setRunning(true); enterLive(); }
       else if (ev.state === "capturing" || ev.state === "cable") {
         // Which devices we actually got. Worth surfacing: the worker follows
         // the Windows default output, so this changes under you if the user
@@ -365,9 +455,13 @@ function handle(ev) {
       else if (ev.state === "model_loaded") setState(`${ev.component} ready (${Math.round(ev.ms)}ms)`);
       else if (ev.state === "starting") setState("starting…");
       else if (ev.state === "stopped" || ev.state === "exited") {
-        setState("stopped"); setRunning(false);
+        setState("stopped"); setRunning(false); exitLive();
         level("sysfill", -120); level("micfill", -120);
       }
+      break;
+    case "usage":
+      addNotice(`Session recorded: ${fmtElapsed((ev.session_seconds || 0) * 1000)} `
+                + `on the call, ${ev.utterances_in + ev.utterances_out} segment(s) translated.`);
       break;
     case "notice": addNotice(ev.message); break;
     case "error": setState("error", "error"); addNotice(`${ev.component}: ${ev.message}`, true); break;
@@ -535,6 +629,84 @@ async function renderAccount() {
     box.append(b);
   }
 }
+
+/* ---------------------------------------------------------------- live mode */
+let liveTimer = null, liveStartedAt = 0, paused = false;
+
+function fmtElapsed(ms) {
+  const t = Math.floor(ms / 1000);
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return (h ? `${h}:` : "") + `${pad(m)}:${pad(sec)}`;
+}
+
+/** A subtitle card. Translation first and large, the original underneath. */
+function addLiveCard(ev) {
+  const outgoing = ev.direction === "outgoing";
+  const both = document.body.classList.contains("both");
+  // One lane each when both directions run; a single stream otherwise.
+  const host = $(both && outgoing ? "cardsYou" : "cardsThem");
+  const card = document.createElement("div");
+  card.className = "card" + (outgoing ? " you" : "");
+  card.innerHTML = '<div class="tr"></div><div class="or"></div>';
+  card.querySelector(".tr").textContent = ev.translated_text || "(no translation)";
+  card.querySelector(".or").textContent = ev.source_text || "";
+  host.appendChild(card);
+  // Keep four in the DOM: three visible plus the one on its way out, so the
+  // fade has something to fade.
+  while (host.children.length > 4) host.removeChild(host.firstElementChild);
+}
+
+function setPaused(on) {
+  paused = on;
+  document.body.classList.toggle("paused", on);
+  $("stripState").textContent = on ? "Paused" : "Listening";
+  $("stripPause").textContent = on ? "Resume" : "Pause";
+}
+
+async function enterLive() {
+  const both = direction === "both";
+  document.body.classList.toggle("both", both);
+  document.body.classList.add("live");
+  setPaused(false);
+  $("cardsThem").innerHTML = "";
+  $("cardsYou").innerHTML = "";
+  const arrow = both ? "⇄" : "→";
+  $("stripPair").textContent = direction === "outgoing"
+    ? `${yourLang.toUpperCase()} ${arrow} ${theirLang.toUpperCase()}`
+    : `${theirLang.toUpperCase()} ${arrow} ${yourLang.toUpperCase()}`;
+  liveStartedAt = Date.now();
+  $("stripTime").textContent = "00:00";
+  clearInterval(liveTimer);
+  liveTimer = setInterval(() => {
+    if (!paused) $("stripTime").textContent = fmtElapsed(Date.now() - liveStartedAt);
+  }, 1000);
+  await api.liveMode({ live: true, both });
+  api.clickThrough(true);
+}
+
+async function exitLive() {
+  clearInterval(liveTimer);
+  liveTimer = null;
+  document.body.classList.remove("live", "both", "paused");
+  api.clickThrough(false);
+  await api.liveMode({ live: false });
+}
+
+// Click-through everywhere except the strip and the cards. The window covers a
+// wide band in live mode and most of it is empty; swallowing clicks meant for
+// the call underneath would make the overlay worse than useless.
+document.addEventListener("mousemove", (e) => {
+  if (!document.body.classList.contains("live")) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  api.clickThrough(!(el && el.closest("#strip, .card")));
+});
+
+$("stripPause").onclick = () => setPaused(!paused);
+$("stripStop").onclick = async () => { await api.stop(); };
+// Settings without ending the call: drop back to the panel, leave the worker
+// running. Start is already a Stop button while it runs.
+$("stripMore").onclick = async () => { await exitLive(); };
 
 /* --------------------------------------------------------------------- theme */
 // Dark on first launch. localStorage only - a per-machine preference, not

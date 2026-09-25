@@ -234,6 +234,47 @@ ipcMain.handle('usage-sync', async () => {
   return syncUsage(r.session.access_token);
 });
 
+/** Remember where the setup panel sat, so Stop puts it back. */
+let idleBounds = null;
+
+/**
+ * LIVE MODE window geometry.
+ *
+ * Idle is a tall panel in the corner. Live is a wide, short band near the
+ * bottom of the screen: a strip of controls and three subtitle cards over
+ * whatever call is running behind it. Two columns for full duplex, so "them"
+ * and "you" never share a lane.
+ */
+ipcMain.handle('live-mode', (_e, { live, both }) => {
+  if (!win) return { ok: false };
+  const area = screen.getPrimaryDisplay().workAreaSize;
+  if (live) {
+    if (!idleBounds) idleBounds = win.getBounds();
+    const width = Math.min(both ? 1040 : 820, area.width - 80);
+    const height = 380;
+    win.setBounds({ x: Math.round((area.width - width) / 2),
+                    y: area.height - height - 40, width, height });
+  } else {
+    if (idleBounds) win.setBounds(idleBounds);
+    idleBounds = null;
+    win.setIgnoreMouseEvents(false);
+  }
+  return { ok: true };
+});
+
+/**
+ * Click-through everywhere except the strip and the cards.
+ *
+ * The window covers a band of the screen, but most of that band is empty in
+ * live mode - and an invisible rectangle that swallows clicks meant for the
+ * call underneath is worse than no overlay at all. The renderer watches the
+ * cursor and flips this as it crosses something interactive; `forward: true`
+ * is what keeps mousemove arriving while the window is ignoring clicks.
+ */
+ipcMain.on('click-through', (_e, ignore) => {
+  if (win) win.setIgnoreMouseEvents(!!ignore, { forward: true });
+});
+
 ipcMain.handle('devices', () => probeDevices());
 ipcMain.handle('start', (_e, options) => startWorker(options || {}));
 ipcMain.handle('stop', () => stopWorker());
