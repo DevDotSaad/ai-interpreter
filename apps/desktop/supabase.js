@@ -17,6 +17,7 @@ const path = require('path');
 const AUTH_TIMEOUT_MS = 12000;
 
 let cfg = null;
+let live = null;   // in-memory access token; see validToken
 
 /** URL and anon key from the environment, or the repo's .env. */
 function config(repoRoot) {
@@ -44,6 +45,7 @@ function sessionFile(app) {
 }
 
 function saveSession(app, safeStorage, session) {
+  live = session || null;        // or sign-out leaves a usable token in memory
   const file = sessionFile(app);
   try {
     if (!session) {
@@ -153,27 +155,54 @@ async function refresh(repoRoot, session) {
     user_id: r.data.user?.id || session.user_id } };
 }
 
+// `live` is declared at the top: the access token lives in memory, not on disk.
+// It is good for about an hour, and writing a short-lived secret to disk on
+// every refresh would put it there far more often than the long-lived refresh
+// token needs to be.
+
+// ONE refresh at a time, shared by every caller.
+//
+// Supabase ROTATES the refresh token on every use: the old one is invalidated
+// the moment a new pair is issued. Two concurrent refreshes therefore race, the
+// loser is told its token is already spent, and treating that as "signed out"
+// deletes a session that was perfectly good. That is not theoretical - it
+// signed a real user out during testing, from nothing more than two calls to
+// authStatus() landing at the same moment.
+let inFlight = null;
+
 /** A token good for right now, refreshing first if it is about to expire.
  *
- *  Only a REJECTION clears the stored session. A network failure returns
- *  `offline` and leaves it alone: someone whose only problem is a dropped
- *  connection should not be asked for a password they may not have to hand,
- *  and throwing the refresh token away would make that the permanent state.
+ *  Only a REJECTION of a refresh we actually performed clears the stored
+ *  session. A network failure returns `offline` and leaves it alone: someone
+ *  whose only problem is a dropped connection should not be asked for a
+ *  password they may not have to hand, and throwing the refresh token away
+ *  would make that the permanent state.
  */
 async function validToken(repoRoot, app, safeStorage) {
-  let session = loadSession(app, safeStorage);
+  if (live && Date.now() < live.expires_at) return { ok: true, session: live };
+
+  const session = loadSession(app, safeStorage);
   if (!session) return { ok: false, error: 'not signed in' };
-  if (Date.now() >= (session.expires_at || 0)) {
-    const r = await refresh(repoRoot, session);
-    if (!r.ok) {
+  if (Date.now() < (session.expires_at || 0)) {
+    live = session;
+    return { ok: true, session };
+  }
+
+  if (!inFlight) {
+    inFlight = (async () => {
+      const r = await refresh(repoRoot, session);
+      if (r.ok) {
+        live = r.session;
+        saveSession(app, safeStorage, r.session);
+        return { ok: true, session: r.session };
+      }
       if (r.network) return { ok: false, offline: true, error: r.error, session };
+      live = null;
       saveSession(app, safeStorage, null);
       return r;
-    }
-    session = r.session;
-    saveSession(app, safeStorage, session);
+    })().finally(() => { inFlight = null; });
   }
-  return { ok: true, session };
+  return inFlight;
 }
 
 module.exports = { config, signIn, signUp, refresh, validToken,

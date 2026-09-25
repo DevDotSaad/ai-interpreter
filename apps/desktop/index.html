@@ -513,6 +513,12 @@ async function renderAccount() {
 // Nothing else may run until there is a session: the worker, the sync and the
 // caption stream all assume one, and an app that fails once a call has started
 // is worse than one that refuses to open.
+// TODO (STEP 4, once the website exists): match SalesCoach — account creation
+// moves to the web and this overlay becomes sign-in only. "Create one" then
+// opens SITE_URL + "/signup" through openUrl (no href, same reason as
+// "Forgot password?": an href lets a middle-click open a second Electron
+// window with no preload, unprotected from screen sharing), and the in-gate
+// sign-up form, setGateMode("up") and the signUp IPC come out.
 let gateMode = "in";                       // "in" = sign in, "up" = sign up
 
 function gateMsg(text, cls) {

@@ -23,6 +23,22 @@ function findPython() {
   return PYTHON_CANDIDATES.find((p) => fs.existsSync(p)) || null;
 }
 
+// One copy at a time. Two overlays would both read-modify-write the same
+// session file, and Supabase rotates the refresh token on every use - whichever
+// writes second stores a token the other has already invalidated, signing the
+// user out with no explanation. They would also both hold the same audio
+// devices and meter the same conversation twice.
+if (!app.requestSingleInstanceLock()) {
+  app.exit(0);                 // exit, not quit: quit() would run before-quit
+} else {
+  app.on('second-instance', () => {
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  });
+}
+
 let win = null;
 let worker = null;
 
