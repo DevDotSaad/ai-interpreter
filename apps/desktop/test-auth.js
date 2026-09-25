@@ -110,6 +110,53 @@ function expired(extra = {}) {
     check('no request made', () => assert.strictEqual(calls, 0));
   }
 
+  console.log('\nan unreadable session is NOT "signed out"');
+  {
+    // The startup bug: a read that lands mid-write returns a partial file.
+    // Reported as "not signed in", the gate put a password prompt in front of
+    // someone who was signed in.
+    const app = fakeApp();
+    // Clear the in-memory token first: a live one short-circuits validToken
+    // before it ever reads the file, which is correct in the app and wrong for
+    // this test.
+    supa.saveSession(app, noEncryption, null);
+    const file = path.join(app._dir, 'session.bin');
+    fs.writeFileSync(file, '{"plaintext":"{\\"acce');        // truncated mid-write
+    const read = supa.readSession(app, noEncryption);
+    check('reported unreadable, not absent', () => assert.strictEqual(read.state, 'unreadable'));
+    const r = await supa.validToken(REPO, app, noEncryption);
+    check('validToken says unknown', () => assert.strictEqual(r.unknown, true));
+    check('does NOT claim "not signed in"',
+          () => assert.notStrictEqual(r.error, 'not signed in'));
+    check('and leaves the file alone', () => assert.ok(fs.existsSync(file)));
+  }
+
+  console.log('\nno file at all IS "signed out"');
+  {
+    const app = fakeApp();
+    supa.saveSession(app, noEncryption, null);      // drop any in-memory token
+    const read = supa.readSession(app, noEncryption);
+    check('state none', () => assert.strictEqual(read.state, 'none'));
+    const r = await supa.validToken(REPO, app, noEncryption);
+    check('validToken says not signed in', () => assert.strictEqual(r.error, 'not signed in'));
+    check('and not unknown', () => assert.notStrictEqual(r.unknown, true));
+  }
+
+  console.log('\nsaving is atomic: no partial file is ever visible');
+  {
+    const app = fakeApp();
+    const file = path.join(app._dir, 'session.bin');
+    supa.saveSession(app, noEncryption, expired({ email: 'first@x.y' }));
+    const before = fs.readFileSync(file);
+    supa.saveSession(app, noEncryption, expired({ email: 'second@x.y' }));
+    check('no .tmp left behind',
+          () => assert.strictEqual(fs.readdirSync(app._dir).filter(f => f.endsWith('.tmp')).length, 0));
+    check('the new value is complete',
+          () => assert.strictEqual(supa.loadSession(app, noEncryption).email, 'second@x.y'));
+    check('and it actually changed', () => assert.notStrictEqual(before.toString(),
+                                                                fs.readFileSync(file).toString()));
+  }
+
   console.log();
   if (failures) { console.log(`${failures} check(s) failed`); process.exit(1); }
   console.log('all checks passed');

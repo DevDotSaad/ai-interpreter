@@ -53,29 +53,54 @@ function saveSession(app, safeStorage, session) {
       return;
     }
     const json = JSON.stringify(session);
-    if (safeStorage && safeStorage.isEncryptionAvailable()) {
-      fs.writeFileSync(file, safeStorage.encryptString(json));
-    } else {
-      // Better to store it and say so than to make the user sign in every
-      // launch; the file sits in the per-user app data directory.
-      fs.writeFileSync(file, JSON.stringify({ plaintext: json }), { mode: 0o600 });
-    }
+    const payload = safeStorage && safeStorage.isEncryptionAvailable()
+      ? safeStorage.encryptString(json)
+      : // Better to store it and say so than to make the user sign in every
+        // launch; the file sits in the per-user app data directory.
+        Buffer.from(JSON.stringify({ plaintext: json }), 'utf8');
+    // Write then rename, never write in place. writeFileSync truncates first,
+    // so a reader arriving mid-write sees a partial file - which read as "no
+    // session" and put a sign-in form in front of someone who was signed in.
+    const tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, payload, { mode: 0o600 });
+    fs.renameSync(tmp, file);           // atomic within the directory
   } catch (e) { /* a failed save costs a re-login, nothing more */ }
 }
 
-function loadSession(app, safeStorage) {
+/**
+ * Read the stored session, distinguishing THREE outcomes.
+ *
+ * "There is no session" and "I could not read the session" are different
+ * facts and must not collapse into one: the first means show a sign-in form,
+ * the second means try again. Returning null for both is what put a login
+ * screen in front of a signed-in user when a read landed mid-write.
+ *
+ * @returns {{state: 'none'|'ok'|'unreadable', session: object|null}}
+ */
+function readSession(app, safeStorage) {
   const file = sessionFile(app);
   try {
-    if (!fs.existsSync(file)) return null;
+    if (!fs.existsSync(file)) return { state: 'none', session: null };
     const buf = fs.readFileSync(file);
     if (safeStorage && safeStorage.isEncryptionAvailable()) {
-      try { return JSON.parse(safeStorage.decryptString(buf)); } catch (e) { /* fall through */ }
+      try {
+        return { state: 'ok', session: JSON.parse(safeStorage.decryptString(buf)) };
+      } catch (e) { /* not encrypted with this key, or truncated - try plain */ }
     }
     const parsed = JSON.parse(buf.toString('utf8'));
-    return parsed.plaintext ? JSON.parse(parsed.plaintext) : null;
+    if (parsed && parsed.plaintext) {
+      return { state: 'ok', session: JSON.parse(parsed.plaintext) };
+    }
+    return { state: 'unreadable', session: null };
   } catch (e) {
-    return null;
+    // The file is there and we cannot make sense of it. Being unable to read
+    // it is not evidence that nobody is signed in.
+    return { state: 'unreadable', session: null };
   }
+}
+
+function loadSession(app, safeStorage) {
+  return readSession(app, safeStorage).session;
 }
 
 async function call(repoRoot, endpoint, body, token) {
@@ -181,8 +206,13 @@ let inFlight = null;
 async function validToken(repoRoot, app, safeStorage) {
   if (live && Date.now() < live.expires_at) return { ok: true, session: live };
 
-  const session = loadSession(app, safeStorage);
-  if (!session) return { ok: false, error: 'not signed in' };
+  const { state, session } = readSession(app, safeStorage);
+  if (state === 'none') return { ok: false, error: 'not signed in' };
+  if (state === 'unreadable') {
+    // Transient: almost always a read that raced a write. Never delete the
+    // file here, and never tell the caller they are signed out.
+    return { ok: false, unknown: true, error: 'could not read the stored session' };
+  }
   if (Date.now() < (session.expires_at || 0)) {
     live = session;
     return { ok: true, session };
@@ -206,4 +236,4 @@ async function validToken(repoRoot, app, safeStorage) {
 }
 
 module.exports = { config, signIn, signUp, refresh, validToken,
-                   saveSession, loadSession };
+                   saveSession, loadSession, readSession };

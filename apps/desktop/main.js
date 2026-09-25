@@ -206,6 +206,7 @@ ipcMain.handle('auth-status', async () => {
   // `offline` is not `signedOut`: there is a stored session, we just could not
   // confirm it. The gate shows a different message for it rather than a form.
   return { configured: true, signedIn: r.ok, offline: r.offline === true,
+           unknown: r.unknown === true,
            email: r.ok ? r.session.email : (r.session ? r.session.email : null),
            pending: count };
 });

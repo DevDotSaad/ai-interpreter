@@ -16,9 +16,24 @@
   @font-face{font-family:'Inter';font-style:normal;font-weight:600;font-display:swap;src:url('brand/fonts/Inter-600-latin.woff2') format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
   @font-face{font-family:'Poppins';font-style:normal;font-weight:600;font-display:swap;src:url('brand/fonts/Poppins-600-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;}
   @font-face{font-family:'Poppins';font-style:normal;font-weight:600;font-display:swap;src:url('brand/fonts/Poppins-600-latin.woff2') format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
-  :root { color-scheme: dark; --bg: rgba(18,18,20,0.92); --fg: #f2f2f4; --muted: #9a9aa2;
-          --line: rgba(255,255,255,0.10); --ok: #3fb950; --warn: #d29922; --bad: #f85149;
-          --them: #58a6ff; --you: #3fb950; }
+  /* Navy + cyan, the product theme. Accent and listening are single
+     variables: listening green marks the live status dot and its label and
+     nothing else, so "we are hearing you" can never be confused with "this is
+     a button". */
+  :root { color-scheme: dark;
+          --bg: #0B1524; --panel: #132D50; --input: #172E4D; --line: #27456B;
+          --fg: #F2F6FC; --muted: #8FA3C0;
+          --accent: #22D3EE;            /* cyan: interactive, selected, links */
+          --listening: #4ADE80;         /* green: the live dot and label ONLY */
+          --warn: #d29922; --bad: #f85149;
+          --on-accent: #04121C;   /* readable ON the accent, not on the page */
+          --them: var(--accent); --you: var(--listening);
+          --ok: var(--listening); }
+  :root[data-theme="light"] { color-scheme: light;
+          --bg: #FFFFFF; --panel: #F1F5FB; --input: #FFFFFF; --line: #D4DEEC;
+          --fg: #132D50; --muted: #5B7597;
+          --accent: #2F6FE4; --listening: #16A34A; --on-accent: #FFFFFF;
+          --warn: #9a6700; --bad: #b42318; }
   * { box-sizing: border-box; }
   body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; color: var(--fg);
          background: var(--bg); height: 100vh; display: flex; flex-direction: column; }
@@ -26,13 +41,15 @@
            border-bottom: 1px solid var(--line); -webkit-app-region: drag; }
   header .spacer, footer .spacer { flex: 1; }
   button, input { -webkit-app-region: no-drag; font: inherit; color: var(--fg);
-           background: rgba(255,255,255,0.08); border: 1px solid var(--line);
+           background: var(--input); border: 1px solid var(--line);
            border-radius: 6px; padding: 4px 8px; }
   button { cursor: pointer; }
-  button:hover { background: rgba(255,255,255,0.14); }
+  button:hover { border-color: var(--accent); }
   button[disabled], input[disabled] { opacity: .45; cursor: default; }
   #dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
-  #dot.live { background: var(--ok); }
+  /* The one place --listening is allowed. */
+  #dot.live { background: var(--listening); box-shadow: 0 0 0 3px color-mix(in srgb, var(--listening) 22%, transparent); }
+  #state.live { color: var(--listening); }
   #dot.error { background: var(--bad); }
   #state { color: var(--muted); font-size: 12px; }
   #settings { padding: 8px 10px; border-bottom: 1px solid var(--line); display: grid;
@@ -48,7 +65,8 @@
                 border-right-width: 0; }
   .seg button:first-child { border-radius: 6px 0 0 6px; }
   .seg button:last-child { border-radius: 0 6px 6px 0; border-right-width: 1px; }
-  .seg button.on { background: rgba(88,166,255,0.22); border-color: rgba(88,166,255,0.5); }
+  .seg button.on { background: color-mix(in srgb, var(--accent) 20%, transparent);
+                 border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
 
   /* A real dropdown rather than a native <select>. A native one renders as an
      OS popup: it cannot be styled, it is drawn outside the window so it can
@@ -60,7 +78,7 @@
   .combo .label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .combo .chev { color: var(--muted); font-size: 10px; flex: none; }
   .menu { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 50;
-          background: #1c1c1f;              /* opaque: the window is transparent */
+          background: var(--panel);         /* opaque: the window is transparent */
           border: 1px solid rgba(255,255,255,0.16);
           border-radius: 8px; box-shadow: 0 10px 28px rgba(0,0,0,0.55);
           max-height: 244px; overflow-y: auto; padding: 4px; }
@@ -79,15 +97,15 @@
   .meters { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px;
             padding: 6px 10px; font-size: 10px; color: var(--muted); align-items: center; }
   .bar { height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; }
-  .bar > div { height: 100%; width: 0; border-radius: 2px; background: var(--ok);
+  .bar > div { height: 100%; width: 0; border-radius: 2px; background: var(--accent);
                transition: width .15s linear; }
   #captions { flex: 1; overflow-y: auto; padding: 10px; display: flex;
               flex-direction: column; gap: 10px; }
-  .caption { border-left: 2px solid var(--them); padding-left: 9px; }
-  .caption.outgoing { border-left-color: var(--you); }
+  .caption { border-left: 2px solid var(--accent); padding-left: 9px; }
+  .caption.outgoing { border-left-color: var(--muted); }
   .who { font-size: 10px; letter-spacing: .04em; text-transform: uppercase;
-         color: var(--them); margin-bottom: 1px; }
-  .caption.outgoing .who { color: var(--you); }
+         color: var(--accent); margin-bottom: 1px; }
+  .caption.outgoing .who { color: var(--muted); }
   /* The translation is the thing being read, mid-call, at a glance. The source
      is there to check against, so it stays quiet underneath. */
   .translated { font-size: 19px; font-weight: 600; line-height: 1.35;
@@ -108,7 +126,7 @@
   .gate { position: fixed; inset: 0; z-index: 90; display: none;
           flex-direction: column; align-items: center; justify-content: center;
           text-align: center; gap: 9px; padding: 26px 22px;
-          background: linear-gradient(180deg, #16161a, #0f0f12); }
+          background: linear-gradient(180deg, var(--panel), var(--bg)); }
   .gate.on { display: flex; }
   /* The gate covers the title bar and its close button with it - without these
      the only way out of a sign-in screen is Alt+F4. */
@@ -116,29 +134,35 @@
   .gate-win button { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 7px;
                      background: transparent; color: var(--muted); font-size: 14px; line-height: 1; }
   .gate-win button:hover { background: rgba(255,255,255,0.10); color: var(--fg); }
-  .gate-mark { font-family: Poppins, system-ui, sans-serif; font-weight: 600;
+  .gate-mark { color: var(--accent); font-family: Poppins, system-ui, sans-serif; font-weight: 600;
                font-size: 13px; letter-spacing: .14em; text-transform: uppercase;
-               color: var(--them); opacity: .9; }
+               opacity: .9; }
   .gate-title { font-family: Poppins, system-ui, sans-serif; font-size: 20px;
                 font-weight: 600; color: var(--fg); margin-top: 2px; }
   .gate-text { font-size: 12px; line-height: 1.6; color: var(--muted); max-width: 34ch; }
+  .gate-form { display: flex; flex-direction: column; align-items: center;
+               gap: 9px; width: 100%; }
   .gate input { width: 100%; max-width: 290px; margin-top: 4px; font-size: 13px;
-                padding: 7px 10px; background: rgba(0,0,0,0.28);
-                border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; }
+                padding: 7px 10px; background: var(--input);
+                border: 1px solid var(--line); border-radius: 8px; }
   .gate input:focus { outline: none; border-color: var(--them); }
   .gate-show { display: flex; gap: 6px; align-items: center; font-size: 11.5px;
                color: var(--muted); }
   .gate-show input { width: auto; margin: 0; }
   .gate-btn { width: 100%; max-width: 290px; margin-top: 4px; padding: 8px;
               font-family: Poppins, system-ui, sans-serif; font-weight: 600; font-size: 13px;
-              background: var(--them); border-color: transparent; color: #08131f; }
-  .gate-btn:hover { filter: brightness(1.08); background: var(--them); }
+              background: var(--accent); border-color: transparent; color: var(--on-accent); }
+  .gate-btn:hover { filter: brightness(1.08); background: var(--accent); }
   .gate-alt { font-size: 11.5px; color: var(--muted); }
-  .gate-alt a { color: var(--them); cursor: pointer; text-decoration: none; }
+  .gate-alt a { color: var(--accent); cursor: pointer; text-decoration: none; }
   .gate-alt a:hover { text-decoration: underline; }
   .gate-msg { font-size: 11.5px; min-height: 15px; color: var(--muted); max-width: 34ch; }
   .gate-msg.err { color: var(--bad); }
   .gate-msg.ok { color: var(--ok); }
+  /* While a stored session is still being confirmed, the form is hidden:
+     a password prompt in front of someone who IS signed in is a lie. */
+  .gate.checking .gate-form { display: none; }
+  .gate.checking .gate-foot { display: none; }
   .gate-foot { font-size: 10.5px; color: var(--muted); opacity: .75; max-width: 36ch;
                line-height: 1.5; margin-top: 2px; }
   #account { padding: 6px 10px; border-bottom: 1px solid var(--line); display: flex;
@@ -162,13 +186,15 @@
   <div class="gate-mark">AI Interpreter</div>
   <div class="gate-title" id="gateTitle">Sign in</div>
   <p class="gate-text" id="gateText">Use the same email and password as the website.</p>
-  <input id="gateEmail" type="email" spellcheck="false" autocomplete="username"
-         placeholder="you@company.com">
-  <input id="gatePassword" type="password" spellcheck="false"
-         autocomplete="current-password" placeholder="Password">
-  <label class="gate-show"><input type="checkbox" id="gateShow"> Show password</label>
-  <button class="gate-btn" id="gateGo">Sign in</button>
-  <div class="gate-alt" id="gateAlt"></div>
+  <div class="gate-form">
+    <input id="gateEmail" type="email" spellcheck="false" autocomplete="username"
+           placeholder="you@company.com">
+    <input id="gatePassword" type="password" spellcheck="false"
+           autocomplete="current-password" placeholder="Password">
+    <label class="gate-show"><input type="checkbox" id="gateShow"> Show password</label>
+    <button class="gate-btn" id="gateGo">Sign in</button>
+    <div class="gate-alt" id="gateAlt"></div>
+  </div>
   <div class="gate-msg" id="gateMsg"></div>
   <p class="gate-foot">Checked with the server before anything is saved. Only a
     sign-in token is kept on this computer, never your password.</p>
@@ -200,6 +226,7 @@
     <label class="t"><input type="checkbox" id="speak" checked> Speak aloud</label>
     <label class="t"><input type="checkbox" id="mic" checked> Capture mic</label>
     <label class="t"><input type="checkbox" id="monitor"> Monitor outgoing</label>
+    <button id="themeBtn" title="Switch between dark and light">Light</button>
   </div>
   <div id="pairnote"></div>
 </div>
@@ -509,6 +536,22 @@ async function renderAccount() {
   }
 }
 
+/* --------------------------------------------------------------------- theme */
+// Dark on first launch. localStorage only - a per-machine preference, not
+// account state, so it must not wait on a session or a network call.
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  $("themeBtn").textContent = t === "light" ? "Dark" : "Light";
+  try { localStorage.setItem("theme", t); } catch (e) { /* private mode */ }
+}
+(function initTheme() {
+  let t = "dark";
+  try { t = localStorage.getItem("theme") || "dark"; } catch (e) {}
+  applyTheme(t === "light" ? "light" : "dark");
+})();
+$("themeBtn").onclick = () =>
+  applyTheme(document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light");
+
 /* -------------------------------------------------------------------- gate */
 // Nothing else may run until there is a session: the worker, the sync and the
 // caption stream all assume one, and an app that fails once a call has started
@@ -590,25 +633,47 @@ async function enterApp() {
   await loadDevices();
 }
 
-async function initGate() {
-  setGateMode("in");
-  const st = await api.authStatus();
-  if (!st.configured) {
-    showGate(true);
-    return gateMsg(st.error, "err");
-  }
-  if (st.signedIn) {
-    showGate(false);
-    return enterApp();
-  }
+/** Neutral while a stored session is still being confirmed.
+ *
+ *  The gate is up from the first paint, so nothing behind it is ever usable,
+ *  but it shows no form until the answer is known. Confirming a session takes
+ *  a network round trip, and putting a password prompt in front of someone who
+ *  IS signed in - for the second it takes to find out - is simply a lie.
+ */
+function showChecking() {
+  $("gate").classList.add("checking");
   showGate(true);
-  // Offline with a stored session is NOT signed out. Asking for a password
-  // from someone whose only problem is the wifi is the wrong instruction, and
-  // they may not have it to hand.
-  if (st.offline) {
-    gateMsg("Could not reach the server to confirm your sign-in. "
-            + "Check the connection and restart.", "err");
+  $("gateTitle").textContent = "Checking your sign-in…";
+  $("gateText").textContent = "Confirming the sign-in saved on this computer.";
+  gateMsg("");
+}
+
+function showForm() {
+  $("gate").classList.remove("checking");
+  setGateMode(gateMode);
+}
+
+async function initGate() {
+  gateMode = "in";
+  showChecking();
+  const st = await api.authStatus();
+
+  if (!st.configured) { showForm(); return gateMsg(st.error, "err"); }
+  if (st.signedIn) { showGate(false); return enterApp(); }
+
+  // Offline with a stored session, or a session we could not read, are both
+  // "unknown" - not "signed out". Asking for a password from someone whose
+  // only problem is the wifi is the wrong instruction, and they may not have
+  // it to hand.
+  if (st.offline || st.unknown) {
+    $("gateTitle").textContent = "Signed in, but unconfirmed";
+    $("gate").classList.remove("checking");
+    return gateMsg(st.offline
+      ? "Could not reach the server to confirm your sign-in. Check the connection and restart."
+      : "Could not read the saved sign-in. Restart the app; sign in again if this persists.",
+      "err");
   }
+  showForm();
 }
 
 if (api) {
