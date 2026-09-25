@@ -60,7 +60,12 @@ class Config:
     # capture is post-volume and legitimately runs at -58 dBFS with the user's
     # speakers at 18%. Whisper invents fluent sentences from room tone, so this
     # is what stops fake speech reaching the far end.
-    mic_min_db: float = -45.0
+    # -45 was tuned in a quiet room and measured almost nothing on a real
+    # speaker: their genuine speech landed at -44 dBFS while noise-triggered
+    # false utterances here measured -45.2 and -46.1, so the two populations
+    # overlapped and the level gate was rejecting real sentences for no gain.
+    # The logprob filter is what actually catches hallucinations.
+    mic_min_db: float = -50.0
     system_min_db: float = -70.0
     # Tunable, because real speech sits closer to these than clean synthetic
     # speech does: a France 24 clip measured avg_logprob -0.79 and VAD

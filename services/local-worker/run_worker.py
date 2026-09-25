@@ -187,7 +187,7 @@ def main() -> int:
     ap.add_argument("--monitor", action="store_true",
                     help="also play the outgoing voice on your speakers, so you "
                          "can hear what the far end is getting")
-    ap.add_argument("--mic-min-db", type=float, default=-45.0,
+    ap.add_argument("--mic-min-db", type=float, default=-50.0,
                     help="reject microphone audio quieter than this (dBFS) instead "
                          "of asking Whisper, which invents sentences from room tone")
     ap.add_argument("--min-speech-prob", type=float, default=None,

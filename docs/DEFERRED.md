@@ -126,6 +126,42 @@ the approach that does not depend on the speaker pausing.
 
 ---
 
+## Full duplex loses about half the outgoing utterances
+
+- **Logged:** 2026-09-25 · **Status:** measured, accepted for now
+
+Running both directions at once on this laptop is CPU-bound, not memory-bound.
+The same English that produced 11 outgoing captions on its own produced 6 with
+the incoming direction running alongside it, and queue overflow rose from 0-47
+blocks to 276-633 - roughly 27-63 seconds of audio shed out of 100. Memory was
+never the problem: duplex peaked at 863-952 MB against 885-906 MB for a single
+direction, inside the variance already seen on identical code.
+
+See [../bench/RESULTS-duplex.md](../bench/RESULTS-duplex.md).
+
+**What would unpark it:** hardware with more than four cores, or the PRD's
+Auto-mode routing (SS18-19) sending one direction to a cloud provider on weak
+devices - which is exactly the case that routing exists for.
+
+---
+
+## The acoustic leg of duplex is unverified
+
+- **Logged:** 2026-09-25 · **Status:** blocked on hardware that cannot test it
+
+With a real microphone, the incoming direction's English plays on the speakers
+and the mic hears it through the air, which would make the app translate its
+own output back to the far end. The gate checks for it - `_on_mic` tests both
+speakers, not just the cable - but no rig here can reproduce it: a digital
+microphone never hears the speakers, and the real one has Windows echo
+cancellation removing exactly that signal. AEC works in our favour, but this is
+reasoning, not a measurement.
+
+**What would unpark it:** a real call, with the incoming direction speaking
+while the microphone is live.
+
+---
+
 ## Real-voice quality verification for French
 
 - **Logged:** 2026-09-24 · **Status:** blocked on a French speaker
