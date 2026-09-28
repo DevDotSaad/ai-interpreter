@@ -195,6 +195,9 @@ def main() -> int:
                     help="VAD confidence an utterance needs before Whisper is asked")
     ap.add_argument("--min-logprob", type=float, default=None,
                     help="discard Whisper output below this average log probability; raise it to be stricter about invented sentences, lower it if real speech is rejected")
+    ap.add_argument("--mic-file", default=None,
+                    help="use a WAV as the microphone instead of a device "
+                         "(two-way testing on one machine)")
     ap.add_argument("--mic-device", type=int, default=None,
                     help="PyAudio input index to use instead of the default mic")
     ap.add_argument("--cable-device", type=int, default=None,
@@ -236,6 +239,7 @@ def main() -> int:
                  voices_dir=pathlib.Path(args.voices), output_device=args.output_device,
                  glossary=[t.strip() for t in args.glossary.split(",") if t.strip()],
                  direction=args.direction, mic_device=args.mic_device,
+                 mic_file=args.mic_file,
                  monitor=args.monitor, mic_min_db=args.mic_min_db,
                  **({} if args.min_speech_prob is None else
                     {'min_speech_prob': args.min_speech_prob}),

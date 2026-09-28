@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .audio_in import TARGET_RATE, Capture, _to_16k_mono
+from .audio_in import TARGET_RATE, Capture, FileSource, _to_16k_mono
 from .stt import LOGPROB_MIN, MIN_SPEECH_PROB, Segmenter, Transcriber, Utterance
 from .translate import Translator, UnsupportedPair
 from .usage import UsageRecorder
@@ -66,6 +66,8 @@ class Config:
     # false utterances here measured -45.2 and -46.1, so the two populations
     # overlapped and the level gate was rejecting real sentences for no gain.
     # The logprob filter is what actually catches hallucinations.
+    # A WAV standing in for the microphone, for two-way tests on one machine.
+    mic_file: str | None = None
     mic_min_db: float = -50.0
     system_min_db: float = -70.0
     # Tunable, because real speech sits closer to these than clean synthetic
@@ -95,6 +97,7 @@ class Pipeline:
         self.speaker: Speaker | None = None
         self.cable: Speaker | None = None
         self.mic_dropped = 0
+        self.file_source = None
         # Metering lives here, next to the numbers, so a CLI session is billed
         # exactly like one started from the overlay. It holds no credentials.
         self.usage = UsageRecorder(direction=cfg.direction)
@@ -168,11 +171,18 @@ class Pipeline:
     def start_audio(self) -> None:
         # Outgoing needs the microphone whether or not the level meter was asked
         # for; incoming-only does not need to hold the loopback open.
-        self.capture = Capture(self.q,
-                               want_mic=self.cfg.capture_mic or self.cfg.do_outgoing,
+        # A file standing in for the microphone replaces the device entirely,
+        # so nothing real is opened and nothing acoustic can leak into it.
+        want_mic_device = (self.cfg.capture_mic or self.cfg.do_outgoing) and not self.cfg.mic_file
+        self.capture = Capture(self.q, want_mic=want_mic_device,
                                mic_index=self.cfg.mic_device,
                                want_system=self.cfg.do_incoming)
         self.capture.start()
+        if self.cfg.mic_file:
+            self.file_source = FileSource(self.q, self.cfg.mic_file, name="mic")
+            self.file_source.start()
+            self.capture.devices["mic"] = f"file: {self.cfg.mic_file}"
+
         for name, device in self.capture.devices.items():
             self.emit({"type": "status", "state": "capturing", "component": name,
                        "device": device})
@@ -180,12 +190,14 @@ class Pipeline:
             self.emit({"type": "error", "component": name, "message": err})
         if self.cfg.do_incoming and "system" not in self.capture.devices:
             raise RuntimeError("system audio (WASAPI loopback) could not be opened")
-        if self.cfg.do_outgoing and "mic" not in self.capture.devices:
+        if self.cfg.do_outgoing and not self.cfg.mic_file and "mic" not in self.capture.devices:
             raise RuntimeError("microphone could not be opened, so there is "
                                "nothing to translate outbound")
 
     def stop(self) -> None:
         self._running = False
+        if self.file_source is not None:
+            self.file_source.stop()
         written = self.usage.flush()
         if written is not None:
             self.emit({"type": "usage", "state": "recorded",

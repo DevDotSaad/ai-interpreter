@@ -22,6 +22,7 @@ chain SalesCoach used (int16 -> mono downmix -> polyphase resample).
 from __future__ import annotations
 
 import queue
+import threading
 import time
 
 import numpy as np
@@ -39,6 +40,63 @@ def _to_16k_mono(raw: bytes, channels: int, rate: int) -> np.ndarray:
         g = gcd(int(rate), TARGET_RATE)
         a = resample_poly(a, TARGET_RATE // g, int(rate) // g)
     return (a / 32768.0).astype(np.float32)
+
+
+class FileSource:
+    """Feed a WAV into the pipeline as if it were a capture device.
+
+    For two-way testing without two machines. The microphone cannot be used to
+    simulate someone talking - Windows' echo cancellation removes anything
+    coming from our own speakers - and the virtual cable cannot either, because
+    the outgoing voice is written to that same cable and would be mixed into
+    the very recording the test exists to inspect. A file is the only source
+    that is genuinely separate from both.
+
+    Paced to wall clock rather than pushed at once: the segmenter judges
+    silence on capture timestamps, and a file dumped in one go would arrive as
+    a single instant with no gaps in it at all.
+    """
+
+    def __init__(self, out: queue.Queue, path, name: str = "mic", rate: int = TARGET_RATE):
+        self.out = out
+        self.path = str(path)
+        self.name = name
+        self.rate = rate
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self.finished = False
+
+    def start(self) -> None:
+        import soundfile as sf
+        audio, rate = sf.read(self.path, dtype="int16", always_2d=True)
+        self.rate = int(rate)
+        self.channels = audio.shape[1]
+        self._audio = audio
+        self._thread = threading.Thread(target=self._pump, daemon=True)
+        self._thread.start()
+
+    def _pump(self) -> None:
+        block = max(1, int(self.rate * 0.1))
+        started = time.perf_counter()
+        for i in range(0, len(self._audio), block):
+            if self._stop.is_set():
+                break
+            chunk = self._audio[i:i + block]
+            # Sleep until this block's real playout time, so timestamps carry
+            # the same spacing a device would have given them.
+            due = started + (i / self.rate)
+            delay = due - time.perf_counter()
+            if delay > 0:
+                time.sleep(delay)
+            try:
+                self.out.put_nowait((self.name, time.perf_counter(),
+                                     chunk.tobytes(), self.channels, self.rate))
+            except queue.Full:
+                pass                    # same shedding rule as a real device
+        self.finished = True
+
+    def stop(self) -> None:
+        self._stop.set()
 
 
 class Capture:

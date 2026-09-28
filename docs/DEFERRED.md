@@ -144,6 +144,44 @@ the number on `/download` is not hand-edited.
 
 ---
 
+## Zoom checklist for launch
+
+- **Logged:** 2026-09-28 · **Status:** needs a second device; everything local is measured
+
+One line, to be run in a real meeting before launch: **join from a second
+device, set Zoom's microphone to CABLE Output, speak both ways for two minutes,
+and confirm the far end hears the translated voice and does not hear their own
+words returned to them.**
+
+Everything on this side is already measured
+([../bench/RESULTS-two-way.md](../bench/RESULTS-two-way.md)): the cable carries
+our French at p=1.00 with zero leakage of either the far end's audio or our own
+English. What is untested is the network hop and Zoom's own echo cancellation,
+which sits between the cable and the far end and may treat a synthesised voice
+with no room tone differently from a human one.
+
+---
+
+## Full duplex gates the microphone against a path headphones remove
+
+- **Logged:** 2026-09-28 · **Status:** measured, fix is a setting rather than a rewrite
+
+In a two-way run, 513 microphone blocks - about 51 s of 106 s of our speech -
+were dropped because a voice was playing. Some of that is our own French going
+to the cable, which must be gated. The rest is the INCOMING direction's English
+coming out of the speakers, gated because the microphone can hear it
+acoustically.
+
+**On headphones it cannot.** So a user wearing headphones loses half their
+outgoing speech to a guard against a path that no longer exists for them.
+
+**What would unpark it:** a "headphones" setting that stops `_on_mic` gating on
+`self.speaker` while still gating on `self.cable`, plus a check that it really
+is safe - the gate is cheap insurance against a feedback loop, and turning it
+off for the wrong user would be worse than the speech it saves.
+
+---
+
 ## A single 51-second transcription, once
 
 - **Logged:** 2026-09-28 · **Status:** seen once, cause unconfirmed
