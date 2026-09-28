@@ -20,9 +20,14 @@ import time
 from dataclasses import dataclass, field
 
 import numpy as np
+from scipy.signal import resample_poly
 
-from .audio_in import TARGET_RATE, Capture, FileSource, _to_16k_mono
-from .stt import LOGPROB_MIN, MIN_SPEECH_PROB, Segmenter, Transcriber, Utterance
+from . import endpoint
+from .aec import MicCleaner, Reference
+from .audio_in import (TARGET_RATE, Capture, FileSource, SimulatedRoom,
+                       _to_16k_mono)
+from .stt import (LOGPROB_MIN, MIN_SPEECH_PROB, SILENCE_TO_CUT_S, Segmenter,
+                  Transcriber, Utterance)
 from .translate import Translator, UnsupportedPair
 from .usage import UsageRecorder
 from .tts import GATE_TAIL_S, MIC_GATE_TAIL_S, Speaker
@@ -43,6 +48,14 @@ QUEUE_MAX_BLOCKS = 600
 # already been segmented must never be thrown away for being inconvenient. If
 # this grows, latency grows - which is the honest failure.
 WORK_QUEUE_WARN = 4
+
+# When the canceller is judged to have failed and the old microphone gate comes
+# back as a last resort. Measured separation on synthetic echo (test_aec.py): an
+# echo nobody is cancelling scores 0.90, a cancelled one 0.05, and the user
+# talking over us 0.06. 0.3 sits clear of all three.
+AEC_RESIDUAL_MAX = 0.3
+# Blocks of our own audio that must have played before the number means anything.
+AEC_MIN_BLOCKS = 60              # ~1 s at 16 ms a block
 
 
 @dataclass
@@ -76,11 +89,25 @@ class Config:
     # overlapped and the level gate was rejecting real sentences for no gain.
     # The logprob filter is what actually catches hallucinations.
     # A WAV standing in for the microphone, for two-way tests on one machine.
-    # "I am on headphones": the incoming voice is no longer in the room, so
-    # the microphone cannot hear it and the acoustic guard is pure loss. The
-    # CABLE gate always stays - that path is digital and does not care what the
-    # user is wearing.
-    headphones: bool = False
+    # Whether the incoming voice is in the room is DETECTED, not configured -
+    # Core Audio knows whether the default output is a headset or a speaker, and
+    # asking the user was a setting the product should never have had. This
+    # overrides the detection for measurement only ("speakers" | "headphones"),
+    # because a test that cannot choose its own conditions cannot compare them.
+    force_endpoint: str | None = None
+    # Make the file-based microphone actually hear our speakers, so a two-way
+    # test measures echo cancellation instead of assuming it. Test-only.
+    mic_echo_db: float | None = None
+    # Trailing silence before an utterance is cut. Pure latency, so it is
+    # measurable rather than hard-coded.
+    silence_to_cut_s: float = SILENCE_TO_CUT_S
+    # Start playing the first clause of a translation while the rest is still
+    # being synthesised. Off switches it back for measurement.
+    stream_clauses: bool = True
+    # Echo cancellation on the microphone path, which is what lets speakers mode
+    # keep the user's speech instead of muting it. Off only for measuring what it
+    # is worth.
+    aec: bool = True
     mic_file: str | None = None
     mic_min_db: float = -50.0
     system_min_db: float = -70.0
@@ -106,8 +133,9 @@ class Pipeline:
         self.emit = emit
         self.q: queue.Queue = queue.Queue(maxsize=QUEUE_MAX_BLOCKS)
         self.translator = Translator(glossary=cfg.glossary or None)
-        self.segmenter = Segmenter()
-        self.out_segmenter = Segmenter() if cfg.do_outgoing else None
+        self.segmenter = Segmenter(silence_to_cut_s=cfg.silence_to_cut_s)
+        self.out_segmenter = (Segmenter(silence_to_cut_s=cfg.silence_to_cut_s)
+                              if cfg.do_outgoing else None)
         self.speaker: Speaker | None = None
         self.cable: Speaker | None = None
         self.mic_dropped = 0
@@ -131,6 +159,16 @@ class Pipeline:
         # Real pause: audio is discarded rather than queued, so resuming does
         # not replay whatever was said while the user thought it was off.
         self.paused = False
+        # Is the incoming voice in the room? Asked of Core Audio, not the user.
+        self.endpoint = (endpoint.Endpoint(name=f"forced {cfg.force_endpoint}",
+                                          form_factor=3 if cfg.force_endpoint == "headphones" else 1)
+                         if cfg.force_endpoint else endpoint.read())
+        self._watcher: endpoint.Watcher | None = None
+        # The exact audio we played, on the capture clock, so the canceller can
+        # subtract it from what the microphone hears.
+        self.reference = Reference() if cfg.aec else None
+        self.cleaner: MicCleaner | None = None
+        self.aec_reverts = 0
 
     # ------------------------------------------------------------- lifecycle
     def prepare(self) -> None:
@@ -156,7 +194,8 @@ class Pipeline:
         if self.cfg.do_incoming and self.cfg.speak:
             t0 = time.perf_counter()
             self.speaker = Speaker(self.cfg.voices_dir, self.cfg.tgt_lang,
-                                   device=self.cfg.output_device)
+                                   device=self.cfg.output_device,
+                                   on_played=self._remember_playback)
             self.emit({"type": "status", "state": "model_loaded", "component": "piper",
                        "ms": (time.perf_counter() - t0) * 1000})
 
@@ -167,7 +206,8 @@ class Pipeline:
             self.cable = Speaker(self.cfg.voices_dir, self.cfg.out_tgt_lang,
                                  device=self.cfg.cable_device, persistent=True,
                                  device_rate=self.cfg.cable_rate,
-                                 monitor_device=None if self.cfg.monitor else -1)
+                                 monitor_device=None if self.cfg.monitor else -1,
+                                 on_played=self._remember_playback)
             self.emit({"type": "status", "state": "model_loaded", "component": "piper_cable",
                        "ms": (time.perf_counter() - t0) * 1000,
                        "voice": self.cfg.out_tgt_lang, "device": self.cfg.cable_device})
@@ -187,6 +227,14 @@ class Pipeline:
                            "pair": f"{a}->{b}"})
 
     def start_audio(self) -> None:
+        # The canceller only exists on the outgoing path: it is the microphone
+        # that hears our speakers, and only outgoing reads the microphone.
+        if self.cfg.aec and self.cfg.do_outgoing and self.reference is not None:
+            self.cleaner = MicCleaner(self.reference)
+        self.emit(self.endpoint.as_event())
+        if self.cfg.force_endpoint is None:
+            self._watcher = endpoint.Watcher(self._endpoint_changed)
+            self._watcher.start()
         # Outgoing needs the microphone whether or not the level meter was asked
         # for; incoming-only does not need to hold the loopback open.
         # A file standing in for the microphone replaces the device entirely,
@@ -197,7 +245,14 @@ class Pipeline:
                                want_system=self.cfg.do_incoming)
         self.capture.start()
         if self.cfg.mic_file:
-            self.file_source = FileSource(self.q, self.cfg.mic_file, name="mic")
+            room = None
+            if self.cfg.mic_echo_db is not None and self.reference is not None:
+                import soundfile as sf
+                room = SimulatedRoom(self.reference, gain_db=self.cfg.mic_echo_db,
+                                     rate=int(sf.info(self.cfg.mic_file).samplerate))
+                self.emit({"type": "status", "state": "simulated_room",
+                           "echo_db": self.cfg.mic_echo_db})
+            self.file_source = FileSource(self.q, self.cfg.mic_file, name="mic", room=room)
             self.file_source.start()
             self.capture.devices["mic"] = f"file: {self.cfg.mic_file}"
 
@@ -214,6 +269,8 @@ class Pipeline:
 
     def stop(self) -> None:
         self._running = False
+        if self._watcher is not None:
+            self._watcher.stop()
         if self.file_source is not None:
             self.file_source.stop()
         written = self.usage.flush()
@@ -271,7 +328,23 @@ class Pipeline:
                    "overflow_blocks": (self.capture.overflow_blocks
                                        if self.capture is not None else 0),
                    "discarded_fragments": self.segmenter.discarded_fragments,
-                   "mic_blocks_dropped_while_speaking": self.mic_dropped})
+                   "mic_blocks_dropped_while_speaking": self.mic_dropped,
+                   **self.aec_report()})
+
+    def aec_report(self) -> dict:
+        """What the canceller did, so a run can be judged rather than assumed."""
+        if self.cleaner is None:
+            return {"aec": "off"}
+        a = self.cleaner.aec
+        erle = a.erle_db()
+        return {"aec": "on",
+                "aec_blocks": a.blocks_with_echo,
+                "aec_erle_db": None if erle is None else round(erle, 1),
+                "aec_residual_echo": round(a.residual_echo(), 3),
+                "aec_doubletalk_blocks": a.blocks_doubletalk,
+                "aec_reverted_blocks": a.blocks_reverted,
+                "endpoint": self.endpoint.kind,
+                "endpoint_form_factor": self.endpoint.form_factor_name}
 
 
 
@@ -427,42 +500,79 @@ class Pipeline:
         if self.out_segmenter is None or not self.cfg.do_outgoing:
             return
 
-        # The outgoing gate, and it has to consider BOTH voices. Our French
-        # going into the cable is the obvious one. The other is the incoming
-        # direction's English coming out of the speakers, which this same
-        # microphone hears acoustically - without that, running both directions
-        # at once makes the app translate its own output back to the far end.
-        # Judged on capture time, like the incoming gate, because transcription
-        # runs behind capture (PRD 22.3, Phase 0 measured 114-450 ms leak).
-        guards = []
-        # Our French goes to the CABLE, which is a digital path to the call app
-        # and is not in the room - a real microphone cannot hear it. It only
-        # becomes audible when the user turns the monitor on, and only then
-        # does it need to gate anything. Gating on it unconditionally cost 320
-        # blocks of real speech in the two-way test for a loop that cannot
-        # happen. (If someone points --mic-device at CABLE Output they have
-        # wired the mic to our own output and should expect a loop.)
-        if self.cfg.monitor:
-            guards.append((self.cable, MIC_GATE_TAIL_S))
-        # The incoming voice IS in the room, over speakers.
-        if not self.cfg.headphones:
-            guards.append((self.speaker, MIC_GATE_TAIL_S))
-        for spk, tail in guards:
-            if spk is None:
-                continue
-            # busy_until already carries GATE_TAIL_S; trim it back to the
-            # shorter microphone tail.
-            until = spk.busy_until - (GATE_TAIL_S - tail)
-            if ts < until:
-                self.mic_dropped += 1
-                self.out_segmenter.reset()
-                return
+        # CANCEL the echo, do not mute the microphone. The microphone hears our
+        # own translated voice out of the speakers, and the old answer was to
+        # discard every block while a voice was playing - which threw away
+        # 138-328 blocks of what the user actually said, a third of a call, and
+        # is why speakers mode never reached its target. We synthesise the audio
+        # ourselves, so the canceller has the reference exactly (see aec.py).
+        if self.cleaner is not None:
+            block, ts = self.cleaner.process(block, ts)
+            if block.size == 0:
+                return                      # held back for block alignment
+
+        # The gate survives only as a last resort, for the case the canceller
+        # cannot handle: a real echo it is failing to remove. That is measured,
+        # not assumed - ERLE below the threshold, with enough blocks behind it
+        # to mean something. On headphones there is no acoustic path at all, so
+        # nothing can trigger it.
+        if self._echo_unhandled():
+            for spk in self._room_speakers():
+                until = spk.busy_until - (GATE_TAIL_S - MIC_GATE_TAIL_S)
+                if ts < until:
+                    self.mic_dropped += 1
+                    self.out_segmenter.reset()
+                    return
 
         utterance = self.out_segmenter.push(block, ts)
         if utterance is not None:
             self.emit({"type": "vad", "state": "utterance", "direction": "outgoing",
                        "seconds": round(utterance.seconds, 2)})
             self._submit("out", utterance)
+
+    def _endpoint_changed(self, now) -> None:
+        """The user swapped headset for speakers, or plugged something in."""
+        self.endpoint = now
+        self.emit(now.as_event())
+
+    def _remember_playback(self, audio: np.ndarray, rate: int, t_start: float) -> None:
+        """Record a clip we are playing as the echo canceller's reference."""
+        if self.reference is None:
+            return
+        if rate != TARGET_RATE:
+            g = np.gcd(int(rate), TARGET_RATE)
+            audio = resample_poly(audio, TARGET_RATE // g, int(rate) // g)
+        self.reference.add(np.asarray(audio, dtype=np.float32), t_start)
+
+    def _room_speakers(self) -> list:
+        """Voices of ours the microphone could actually hear acoustically.
+
+        Our French goes to the CABLE, a digital path to the call app that is not
+        in the room, so a real microphone cannot hear it - unless the user turned
+        the monitor on, which plays it in the room too. The incoming voice is in
+        the room whenever the output is a speaker rather than a headset.
+        """
+        out = []
+        if self.cfg.monitor and self.cable is not None:
+            out.append(self.cable)
+        if not self.endpoint.headphones and self.speaker is not None:
+            out.append(self.speaker)
+        return out
+
+    def _echo_unhandled(self) -> bool:
+        """Is a copy of our own voice measurably still getting through?
+
+        Deliberately not ERLE. ERLE is near zero both when the canceller has
+        failed and when there was never an echo - this machine's driver already
+        removes 44.5 dB before we see anything - so gating on it would restore
+        the microphone mute on exactly the machines that least need it.
+        """
+        if self.cleaner is None:
+            return True                     # no canceller: the gate is all there is
+        aec = self.cleaner.aec
+        if aec.blocks_with_echo < AEC_MIN_BLOCKS:
+            return False                    # nothing has played yet, so no echo yet
+        return aec.residual_echo() > AEC_RESIDUAL_MAX
 
     def _on_system(self, block: np.ndarray, ts: float) -> None:
         if not self.cfg.do_incoming:
@@ -544,10 +654,19 @@ class Pipeline:
         }
         self.usage.add("outgoing", utt.seconds, src, tgt)
         if self.cable is not None and tr.text:
-            spoken = self.cable.say(tr.text)
+            spoken = (self.cable.say_streaming(tr.text) if self.cfg.stream_clauses
+                      else self.cable.say(tr.text))
             event["timing_ms"]["tts"] = round(spoken.get("synth_ms", 0))
             event["spoken"] = spoken.get("spoken", False)
             event["queued_s"] = spoken.get("queued_s")
+            # What the far end actually waits before this sentence starts, and
+            # how long our French takes to say. Both recorded so audible latency
+            # can be computed without guessing - the single "queued" number this
+            # replaced silently included the clip's own duration.
+            event["wait_s"] = spoken.get("wait_s")
+            event["spoken_seconds"] = round(spoken.get("seconds") or 0.0, 2)
+            if spoken.get("clauses"):
+                event["clauses"] = spoken["clauses"]
             if spoken.get("error"):
                 self.emit({"type": "error", "component": "cable", "message": spoken["error"]})
         event["timing_ms"]["total_after_speech"] = round((time.perf_counter() - heard_at) * 1000)

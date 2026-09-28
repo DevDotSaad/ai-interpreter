@@ -195,9 +195,24 @@ def main() -> int:
                     help="VAD confidence an utterance needs before Whisper is asked")
     ap.add_argument("--min-logprob", type=float, default=None,
                     help="discard Whisper output below this average log probability; raise it to be stricter about invented sentences, lower it if real speech is rejected")
-    ap.add_argument("--headphones", action="store_true",
-                    help="you are on headphones: do not gate the microphone "
-                         "against the incoming voice, which is no longer in the room")
+    ap.add_argument("--force-endpoint", choices=("speakers", "headphones"), default=None,
+                    help="override what Core Audio reports the output device to "
+                         "be. For measurement only: the product detects this and "
+                         "must never ask")
+    ap.add_argument("--mic-echo-db", type=float, default=None,
+                    help="with --mic-file, mix in a simulated room echo of our "
+                         "own playback at this level. Test-only, and the reason "
+                         "a two-way run measures cancellation rather than luck")
+    ap.add_argument("--silence-to-cut", type=float, default=None,
+                    help="trailing silence before an utterance is cut, seconds. "
+                         "Pure latency: lower is faster but risks splitting "
+                         "someone who pauses mid-sentence")
+    ap.add_argument("--no-stream-clauses", action="store_true",
+                    help="synthesise a whole translation before playing any of "
+                         "it, instead of starting on its first clause")
+    ap.add_argument("--no-aec", action="store_true",
+                    help="turn off echo cancellation on the microphone path, to "
+                         "measure what it is worth")
     ap.add_argument("--mic-file", default=None,
                     help="use a WAV as the microphone instead of a device "
                          "(two-way testing on one machine)")
@@ -242,7 +257,11 @@ def main() -> int:
                  voices_dir=pathlib.Path(args.voices), output_device=args.output_device,
                  glossary=[t.strip() for t in args.glossary.split(",") if t.strip()],
                  direction=args.direction, mic_device=args.mic_device,
-                 mic_file=args.mic_file, headphones=args.headphones,
+                 mic_file=args.mic_file, force_endpoint=args.force_endpoint,
+                 aec=not args.no_aec, mic_echo_db=args.mic_echo_db,
+                 stream_clauses=not args.no_stream_clauses,
+                 **({} if args.silence_to_cut is None else
+                    {'silence_to_cut_s': args.silence_to_cut}),
                  monitor=args.monitor, mic_min_db=args.mic_min_db,
                  **({} if args.min_speech_prob is None else
                     {'min_speech_prob': args.min_speech_prob}),

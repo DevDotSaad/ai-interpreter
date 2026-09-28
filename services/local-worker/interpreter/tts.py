@@ -11,6 +11,7 @@ GATE_TAIL_S after the audio finishes.
 from __future__ import annotations
 
 import collections
+import re
 import threading
 import time
 import wave
@@ -20,16 +21,37 @@ import numpy as np
 import sounddevice as sd
 from scipy.signal import resample_poly
 
-# Hold the gate this long after playback ends. Phase 0's worst observed
-# speaker->mic arrival was ~550 ms; 0.6 s covers it with a little margin.
-GATE_TAIL_S = 0.6
+# Hold the loopback gate this long after playback ends.
+#
+# Was 0.6 s, on the strength of Phase 0's 114-450 ms figure - but that figure is
+# the SPEAKER-TO-MICROPHONE acoustic path, and the loopback is not that path. The
+# loopback captures the system mix digitally, so its lag is buffer latency.
+# Measured directly (bench/RESULTS-latency.md): a 1.000 s tone came back as
+# 1.060 s, three trials, identical - a 60 ms tail. The other 540 ms was the far
+# end's speech being discarded every time we spoke, for nothing.
+#
+# 0.15 s is 2.5x the measured tail, which leaves room for block granularity and
+# jitter without paying for a room that is not in the signal path.
+GATE_TAIL_S = 0.15
 
-# The MICROPHONE side gets a shorter tail than the loopback side. The loopback
-# hears the speakers directly and needs the full margin; the microphone hears
-# them across a room, where the direct path arrives in 114-450 ms (Phase 0) and
-# what follows is reverb well below the level gate. Every millisecond of this
-# is speech the user said and we threw away, so it is worth being tight.
+# The MICROPHONE side is the one that really does cross a room: 114-450 ms
+# direct path (Phase 0), then reverb. It stays at 0.3 s, and it is now LONGER
+# than the loopback tail rather than shorter - which is the right way round, and
+# was the wrong way round while the loopback figure was borrowed from the
+# acoustic measurement. It also almost never applies any more: the echo is
+# cancelled instead, and this gate is a fallback for a measured failure.
 MIC_GATE_TAIL_S = 0.3
+
+# Speaking rate, as a multiple of the voice's natural pace.
+SPEAK_RATE = 1.1             # always a little brisk: a call is not an audiobook
+SPEAK_RATE_BUSY = 1.2        # when translations are queueing behind each other
+SPEAK_RATE_MAX = 1.25        # hard ceiling; past this it stops sounding human
+QUEUE_HURRY_CLIPS = 2        # clips already waiting before we speed up
+
+# Where a sentence may be broken so the first piece can start playing while the
+# rest is still being synthesised. Only at punctuation that already marks a pause
+# in speech, so the seam is inaudible - never mid-phrase.
+CLAUSE_SPLIT = re.compile(r"(?<=[,;:])\s+")
 
 VOICES = {
     "en": "en_US-lessac-medium.onnx",
@@ -84,16 +106,31 @@ class PersistentOut:
                     self._buf.popleft()
                     self._pos = 0
 
-    def write(self, mono: np.ndarray, rate: int) -> float:
-        """Queue mono audio, resampling to the device rate. Returns seconds queued."""
+    def write(self, mono: np.ndarray, rate: int) -> tuple[float, float]:
+        """Queue mono audio, resampling to the device rate.
+
+        Returns (wait_s, total_s): how long until THIS clip starts being played,
+        and how long until the queue is empty. The two were one number, returned
+        after appending, which meant it already contained this clip's own
+        duration - so every "audible latency" figure built on it was inflated by
+        a whole sentence of French, about 3 s. They are separate now because they
+        answer different questions: the gate needs the total, and the latency
+        measurement needs the wait.
+        """
         if rate != self.rate:
             g = np.gcd(int(rate), self.rate)
             mono = resample_poly(mono, self.rate // g, int(rate) // g)
         mono = np.clip(mono.astype(np.float32), -1.0, 1.0)
         with self._lock:
+            wait = self._queued / self.rate
             self._buf.append(mono)
             self._queued += len(mono)
-            return self._queued / self.rate
+            return wait, self._queued / self.rate
+
+    def pending_clips(self) -> int:
+        """How many whole clips are still waiting to be played."""
+        with self._lock:
+            return len(self._buf)
 
     def pending_s(self) -> float:
         with self._lock:
@@ -116,7 +153,7 @@ class Speaker:
 
     def __init__(self, voices_dir, lang: str = "en", device: int | None = None,
                  persistent: bool = False, device_rate: int = 48000,
-                 monitor_device: int | None = -1):
+                 monitor_device: int | None = -1, on_played=None):
         from piper import PiperVoice
         self.voices_dir = voices_dir
         self.lang = lang
@@ -130,6 +167,11 @@ class Speaker:
         # None means the system default output. The clip is synthesised once
         # and played twice.
         self.monitor_device = monitor_device
+        # Called with (audio, rate, t_start) for every clip that will be audible
+        # in the room. This is the echo canceller's reference signal: because we
+        # synthesise our own output, it is exact rather than estimated, which is
+        # what makes cancelling the echo preferable to muting the microphone.
+        self.on_played = on_played
         path = voices_dir / VOICES[lang]
         if not path.exists():
             raise FileNotFoundError(
@@ -140,12 +182,30 @@ class Speaker:
         self.busy_until = 0.0
         self.last_error: str | None = None
 
+    def _length_scale(self) -> float:
+        """Piper's length_scale: below 1.0 is faster speech.
+
+        The far end hears us late mostly because the previous sentence is still
+        playing - the cable plays clips in order and two cannot be spoken at
+        once. Shortening the audio shortens the queue, so the speed is raised
+        when clips are stacking up and left alone when they are not.
+
+        Capped at 1.25x. Past that the French stops sounding like a person, and a
+        translation nobody can follow is not a latency win.
+        """
+        speed = SPEAK_RATE
+        if self.out is not None and self.out.pending_clips() >= QUEUE_HURRY_CLIPS:
+            speed = SPEAK_RATE_BUSY
+        return 1.0 / min(speed, SPEAK_RATE_MAX)
+
     def synthesize(self, text: str) -> tuple[np.ndarray, int, float]:
         """Returns (audio float32 mono, sample rate, synthesis ms)."""
+        from piper.config import SynthesisConfig
         t0 = time.perf_counter()
         buf = BytesIO()
+        cfg = SynthesisConfig(length_scale=self._length_scale())
         with wave.open(buf, "wb") as wav:
-            self.voice.synthesize_wav(text, wav)
+            self.voice.synthesize_wav(text, wav, syn_config=cfg)
         buf.seek(0)
         with wave.open(buf, "rb") as wav:
             rate = wav.getframerate()
@@ -155,6 +215,53 @@ class Speaker:
         if channels > 1:
             audio = audio.reshape(-1, channels).mean(axis=1)
         return audio, rate, (time.perf_counter() - t0) * 1000
+
+    def say_streaming(self, text: str) -> dict:
+        """Queue the first clause as soon as it exists, then the rest.
+
+        The far end starts hearing the sentence after one clause has been
+        synthesised instead of all of it. The TRANSLATION is still done on the
+        whole sentence first, which is the important difference from splitting
+        earlier in the chain: translating clause by clause was measured at 0.98
+        median fidelity, but it dropped "Premierement" from one sentence outright
+        and shifted register in another, and an interpreter that quietly loses
+        words is worse than one that is 200 ms slower.
+
+        Only worth doing on the cable, which has a queue to put clips into.
+        """
+        if self.out is None or not text.strip():
+            return self.say(text)
+        parts = CLAUSE_SPLIT.split(text.strip())
+        parts = [p for p in parts if p.strip()]
+        if len(parts) < 2:
+            return self.say(text)
+
+        first_wait = None
+        total_s = synth_ms = 0.0
+        for part in parts:
+            try:
+                audio, rate, ms = self.synthesize(part)
+            except Exception as e:
+                self.last_error = f"{type(e).__name__}: {e}"
+                return {"spoken": False, "error": self.last_error}
+            wait, total = self.out.write(audio, rate)
+            if first_wait is None:
+                first_wait = wait
+            total_s += len(audio) / rate
+            synth_ms += ms
+            if self.monitor_device != -1:
+                threading.Thread(
+                    target=lambda a=audio, r=rate: sd.play(a, samplerate=r,
+                                                           device=self.monitor_device,
+                                                           blocking=True),
+                    daemon=True).start()
+                self._played(audio, rate, time.perf_counter())
+            self.busy_until = max(self.busy_until,
+                                  time.perf_counter() + total + GATE_TAIL_S)
+        return {"spoken": True, "seconds": total_s, "synth_ms": synth_ms,
+                "wait_s": round(first_wait or 0.0, 2), "queued_s": round(total, 2),
+                "clauses": len(parts),
+                "rtf": synth_ms / 1000 / max(total_s, 1e-6)}
 
     def say(self, text: str, blocking: bool = False) -> dict:
         """Synthesise and play. Extends the echo gate for the whole duration."""
@@ -171,20 +278,32 @@ class Speaker:
         if self.out is not None:
             # Hand it to the running stream. The gate has to cover whatever is
             # still queued ahead of this clip, not just this clip.
-            queued = self.out.write(audio, rate)
+            wait, total = self.out.write(audio, rate)
             if self.monitor_device != -1:
                 threading.Thread(
                     target=lambda: sd.play(audio, samplerate=rate,
                                            device=self.monitor_device, blocking=True),
                     daemon=True).start()
+                # Only the monitor puts this clip in the room; the cable itself
+                # is a digital path to the call app and no microphone hears it.
+                self._played(audio, rate, time.perf_counter())
+            # The gate has to cover the whole queue, this clip included.
             self.busy_until = max(self.busy_until,
-                                  time.perf_counter() + queued + GATE_TAIL_S)
+                                  time.perf_counter() + total + GATE_TAIL_S)
             return {"spoken": True, "seconds": duration, "synth_ms": synth_ms,
-                    "queued_s": round(queued, 2),
+                    # wait_s is what the far end actually waits before hearing
+                    # this sentence start. queued_s is the whole queue, kept for
+                    # the gate and for seeing when the cable is falling behind.
+                    "wait_s": round(wait, 2), "queued_s": round(total, 2),
                     "rtf": synth_ms / 1000 / max(duration, 1e-6)}
 
         # Open the gate before the first sample is played, not after.
         self.busy_until = max(self.busy_until, time.perf_counter() + duration + GATE_TAIL_S)
+        # This one goes to the user's own output, so it is in the room unless
+        # they are wearing headphones. Handed to the canceller either way: if it
+        # is not audible there is nothing to correlate with and nothing happens,
+        # and that is cheaper than being wrong about which it was.
+        self._played(audio, rate, time.perf_counter())
 
         def _play():
             with self._lock:
@@ -199,6 +318,22 @@ class Speaker:
             threading.Thread(target=_play, daemon=True).start()
         return {"spoken": True, "seconds": duration, "synth_ms": synth_ms,
                 "rtf": synth_ms / 1000 / max(duration, 1e-6)}
+
+    def _played(self, audio: np.ndarray, rate: int, t_start: float) -> None:
+        """Tell the canceller what is about to be audible, and when.
+
+        t_start is when we hand the clip over, which is slightly EARLIER than the
+        first sample actually leaves the speaker - device latency sits in
+        between. Early is the safe direction: the adaptive filter spans 512 ms
+        and simply learns the delay, whereas a reference that arrived late would
+        be asking it to cancel something it has not been given yet.
+        """
+        if self.on_played is None:
+            return
+        try:
+            self.on_played(audio, rate, t_start)
+        except Exception as e:                  # never break playback over this
+            self.last_error = f"{type(e).__name__}: {e}"
 
     def gate_open(self) -> bool:
         """True while our own voice may still be reaching the capture path."""

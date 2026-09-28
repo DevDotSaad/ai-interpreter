@@ -11,3 +11,11 @@ sounddevice==0.5.1         # playback
 soundfile==0.12.1
 numpy==2.1.3
 scipy==1.14.1              # polyphase resampling
+# Which kind of device the sound is coming out of, so nobody has to tick a box.
+# Reads PKEY_AudioEndpoint_FormFactor from Core Audio. Pure Python over comtypes,
+# so it installs from a wheel with no build toolchain - which is why the echo
+# canceller is hand-written NumPy instead: neither webrtc-audio-processing nor
+# speexdsp has a Windows wheel, and adding a C toolchain to the install to get
+# one is a worse trade than 200 lines of documented DSP.
+pycaw==20260927
+comtypes==1.4.17

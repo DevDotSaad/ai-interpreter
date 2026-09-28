@@ -42,6 +42,51 @@ def _to_16k_mono(raw: bytes, channels: int, rate: int) -> np.ndarray:
     return (a / 32768.0).astype(np.float32)
 
 
+class SimulatedRoom:
+    """Adds a plausible speaker-to-microphone echo to a file-based microphone.
+
+    TEST INFRASTRUCTURE, and it exists because of a trap. The two-way test feeds
+    our side in from a WAV, and that WAV contains no echo at all - so simply
+    removing the microphone gate would score a perfect run while proving nothing
+    about echo cancellation. Every block of it would have been believed.
+
+    So the file gets a synthetic room: the exact audio we played, delayed, run
+    through a short reverb tail, and attenuated. The default -20 dB is far worse
+    than reality on this machine - the driver's own cancellation leaves our
+    playback 44.5 dB down at the microphone - which is the point. The canceller
+    should be measured against a hostile room, not a flattering one.
+    """
+
+    def __init__(self, reference, gain_db: float = -20.0, delay_s: float = 0.18,
+                 rate: int = TARGET_RATE):
+        self.reference = reference
+        self.rate = rate
+        self.delay_s = delay_s
+        ir = np.zeros(int(0.12 * TARGET_RATE), dtype=np.float32)
+        ir[0] = 1.0
+        for tap, amp in [(0.013, 0.5), (0.029, -0.32), (0.048, 0.22), (0.081, -0.12)]:
+            ir[int(tap * TARGET_RATE)] = amp
+        ir *= np.exp(-np.arange(len(ir)) / (0.035 * TARGET_RATE))
+        self.ir = ir * (10 ** (gain_db / 20))
+
+    def echo(self, ts: float, count: int) -> np.ndarray:
+        """The echo arriving in the `count` samples starting at capture time ts."""
+        L = len(self.ir)
+        need = count + L - 1
+        start = ts - self.delay_s - (L - 1) / TARGET_RATE
+        n16 = int(round(need * TARGET_RATE / self.rate)) + 1
+        x = self.reference.at(start, n16)
+        if not x.any():
+            return np.zeros(count, dtype=np.float32)
+        y = np.convolve(x, self.ir)[L - 1:]
+        if self.rate != TARGET_RATE:
+            g = np.gcd(int(self.rate), TARGET_RATE)
+            y = resample_poly(y, self.rate // g, TARGET_RATE // g)
+        out = np.zeros(count, dtype=np.float32)
+        out[:min(count, len(y))] = y[:count]
+        return out
+
+
 class FileSource:
     """Feed a WAV into the pipeline as if it were a capture device.
 
@@ -57,11 +102,16 @@ class FileSource:
     a single instant with no gaps in it at all.
     """
 
-    def __init__(self, out: queue.Queue, path, name: str = "mic", rate: int = TARGET_RATE):
+    def __init__(self, out: queue.Queue, path, name: str = "mic", rate: int = TARGET_RATE,
+                 room=None):
         self.out = out
         self.path = str(path)
         self.name = name
         self.rate = rate
+        # A SimulatedRoom, when the test wants the microphone to actually hear
+        # our own speakers. Without it this source is echo-free, which would let
+        # a broken echo canceller pass.
+        self.room = room
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self.finished = False
@@ -88,8 +138,18 @@ class FileSource:
             delay = due - time.perf_counter()
             if delay > 0:
                 time.sleep(delay)
+            ts = time.perf_counter()
+            if self.room is not None:
+                # Mix in the echo of our own playback, as a room would. Done
+                # here rather than pre-rendered because what we play depends on
+                # what the far end said, which is not known until the run.
+                mono = chunk.reshape(-1, self.channels).mean(axis=1) if self.channels > 1 \
+                    else chunk.reshape(-1).astype(np.float32)
+                mixed = mono.astype(np.float32) / 32768.0 + self.room.echo(ts, len(mono))
+                chunk = (np.clip(mixed, -1.0, 1.0) * 32767).astype(np.int16)
+                self.channels = 1
             try:
-                self.out.put_nowait((self.name, time.perf_counter(),
+                self.out.put_nowait((self.name, ts,
                                      chunk.tobytes(), self.channels, self.rate))
             except queue.Full:
                 pass                    # same shedding rule as a real device

@@ -83,24 +83,26 @@ while the incoming English is playing differs per run (138 vs 328 blocks
 gated), and on speakers that audio genuinely is in the room, so the guard is
 correct to fire. 11 of 20 is below target and this should not be called passed.
 
-## Latency
+## Latency — and the "+ waiting on the cable" column was wrong
 
 End of an English sentence → French audible on the cable, milliseconds:
 
-| | pipeline (min / median / max) | + waiting on the cable = audible |
+| | pipeline (min / median / max) | ~~+ waiting on the cable = audible~~ |
 |---|---|---|
-| BEFORE | 1678 / 2222 / 3609 | 3438 / **4242** / 5279 |
-| speakers r1 | 1877 / 5773 / 9617 | 4237 / **9065** / 12867 |
-| speakers r2 | — / ~1900 / — | — / **4596** / — |
-| headphones | 1545 / **1814** / 5723 | 3805 / **5162** / 9273 |
+| BEFORE | 1678 / 2222 / 3609 | ~~3438 / 4242 / 5279~~ |
+| speakers r1 | 1877 / 5773 / 9617 | ~~4237 / 9065 / 12867~~ |
+| speakers r2 | — / ~1900 / — | ~~— / 4596 / —~~ |
+| headphones | 1545 / **1814** / 5723 | ~~3805 / 5162 / 9273~~ |
 
-Two numbers because they fail different things. **The pipeline meets the 3 s
-target on headphones (1.8 s median).** The 3.3 s on top is the previous French
-sentence still being spoken: the cable plays clips in order, and two sentences
-cannot be spoken at once. French also takes longer to say than the English it
-came from, so with 20 sentences back to back the queue stays full — 94 s of
-French for 106 s of English input. That queue never loses a word, but it does
-mean the far end hears us about 5 s late under continuous speech.
+**The struck-through column is not a real measurement.** It added a "queue ahead
+of this clip" figure that `PersistentOut.write()` returned *after* appending the
+clip — so it already contained that clip's own duration, about 3 s of French. The
+pipeline column is sound; the audible column was inflated by roughly a sentence,
+and it was reported twice before I questioned it.
+
+Corrected, the cable wait is **0 ms median** in every run. There was no queue and
+nothing to attack there. See [RESULTS-latency.md](RESULTS-latency.md) for the fix
+and the real figures, which are 2.4–3.3 s and almost entirely Whisper.
 
 RTF across all segments (STT seconds per audio second): BEFORE median 0.64,
 headphones 0.42, speakers 0.47 — except speakers r1 at 1.09.
@@ -135,6 +137,72 @@ headphones  session_seconds 242.8  billable_seconds 152.6  in=12  out=20  direct
 speakers    session_seconds 269.4  billable_seconds 146.0  in=13  out=17  direction=both
 ```
 
+## Final: both modes, two runs each, echo cancelled rather than gated
+
+The microphone gate is gone as a normal mechanism (see
+[RESULTS-aec.md](RESULTS-aec.md)), the output device is detected rather than
+configured, and four latency changes are in ([RESULTS-latency.md](RESULTS-latency.md)).
+
+Speakers mode injects a **simulated -20 dB room echo** into the microphone file.
+Without it the file is echo-free and deleting the gate would score a perfect run
+while proving nothing. -20 dB is far more hostile than this machine's real
+-44.5 dB path. Headphones mode injects none, because that is what headphones mean.
+
+```
+                                  speakersA  speakersB  headphonesA  headphonesB
+  of 20 sentences, ON THE CABLE          18         17           20           20
+  ECHO captions (must be 0)               0          0            0            0
+  outgoing captions emitted              18         18           21           20
+  incoming captions                      18         16           16           17
+  queue overflow (blocks)                 0          0            0            0
+  mic blocks muted by the gate           11         21            0            0
+  endpoint detected                speakers   speakers   headphones   headphones
+  AEC ERLE dB                           0.0        0.0          0.1          0.0
+  AEC residual echo (gate >0.3)       0.342      0.095        0.004        0.081
+  AEC double-talk blocks                311        270          107          210
+  AEC reverted blocks                  1529       1595          727         1376
+  language on the cable           fr p=0.99  fr p=1.00    fr p=0.99    fr p=0.99
+  audible latency median ms            2808       2362         3097         3274
+    of which pipeline                   2360       2342         2689         3028
+    of which cable wait                    0          0            0            0
+  clause clips queued                    12         12           12           12
+  RTF median                           0.59       0.48         0.65         0.62
+```
+
+### Against the targets
+
+| target | result |
+|---|---|
+| speakers: >= 18 of 20 on the cable, two consecutive runs | **missed** - 18, then 17 |
+| speakers: zero echo captions, two consecutive runs | **met** - 0 and 0 |
+| audible latency median <= 3 s, speakers | **met** - 2808 / 2362 ms |
+| audible latency median <= 3 s, headphones | **missed** - 3097 / 3274 ms |
+| never drop or merge sentences | **held** - no merges anywhere |
+
+Headphones is 20 of 20 in both runs. Speakers is 17-18, and the one that missed
+missed by a single sentence.
+
+### Leakage: still none
+
+All four recordings transcribed with no language forced:
+
+| | speakersA | speakersB | headphonesA | headphonesB |
+|---|---|---|---|---|
+| detected language | fr 0.99 | fr 1.00 | fr 0.99 | fr 0.99 |
+| English-only words on the cable | 0 | 0 | 0 | 0 |
+| far-end French echoed back | 0/18 | 0/16 | 0/16 | 0/17 |
+
+"English-only" is a word list chosen to exclude words French shares with English -
+an earlier check flagged "documents", which appears in our own French translation.
+
+### The recordings
+
+```
+test-output/cable_speakersA.wav      test-output/cable_headphonesA.wav
+test-output/cable_speakersB.wav      test-output/cable_headphonesB.wav
+test-output/cable_speakersnoaec.wav  (the ablation: canceller off)
+```
+
 ## What this does not cover
 
 - **Zoom's network hop.** Nothing here crosses a network; whether the far end
@@ -143,4 +211,11 @@ speakers    session_seconds 269.4  billable_seconds 146.0  in=13  out=17  direct
   end and may process our synthesised voice in ways a human voice would not
   provoke — a TTS clip with no room tone is not what that algorithm expects.
 - **A real human speaker.** Both sides here are recordings.
-- **Latency under 3 s.** Not achieved to audible; see above.
+- **Latency under 3 s on headphones.** 3097 and 3274 ms; see
+  [RESULTS-latency.md](RESULTS-latency.md). Speakers does meet it.
+- **A real headset being plugged in.** The output device is now detected, and
+  every form factor Core Audio can report is covered by tests, but the physical
+  event needs someone at the machine.
+- **A real acoustic echo.** Speakers mode's echo is injected into a file. The
+  real path was measured separately at -44.5 dB on this machine
+  ([RESULTS-aec.md](RESULTS-aec.md)), at 20% system volume, on one Realtek array.

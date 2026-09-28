@@ -29,9 +29,12 @@ import numpy as np
 
 from .audio_in import TARGET_RATE
 
-# An utterance is cut after this much trailing silence; 0.6s is a natural
-# sentence gap without feeling laggy.
-SILENCE_TO_CUT_S = 0.6
+# An utterance is cut after this much trailing silence. This is PURE LATENCY:
+# the sentence is already finished and we are waiting to be sure. Lowered from
+# 0.6s to 0.35s, measured in bench/RESULTS-latency.md - MIN_SPEECH_S still stops
+# sub-second fragments reaching the translator, so the cost of cutting sooner is
+# a risk of splitting someone who pauses mid-sentence, not a fragment storm.
+SILENCE_TO_CUT_S = 0.35
 MAX_UTTERANCE_S = 12.0
 
 # How much speech makes an utterance worth a Whisper call and a translation.
@@ -147,8 +150,9 @@ class Segmenter:
     model or synthesising audio the VAD would have to be fooled by.
     """
 
-    def __init__(self, detector=None):
+    def __init__(self, detector=None, silence_to_cut_s: float = SILENCE_TO_CUT_S):
         self._detect = detector or _silero_detector()
+        self.silence_to_cut_s = silence_to_cut_s
         self._stream = np.zeros(0, dtype=np.float32)
         self._probs: list[float] = []      # one per frame of _stream, from its start
         self._start: int | None = None     # sample index where the utterance began
@@ -219,7 +223,7 @@ class Segmenter:
             return None
         quiet_s = now - self._time_of(self._last_speech_end)
         spoken_s = (self._last_speech_end - self._start) / TARGET_RATE
-        if quiet_s >= SILENCE_TO_CUT_S and spoken_s >= MIN_SPEECH_S:
+        if quiet_s >= self.silence_to_cut_s and spoken_s >= MIN_SPEECH_S:
             return self._cut(now)
         if quiet_s >= FRAGMENT_TIMEOUT_S:
             if spoken_s >= ABSOLUTE_MIN_S:

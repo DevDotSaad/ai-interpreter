@@ -148,6 +148,7 @@
               background: var(--listening);
               box-shadow: 0 0 0 3px color-mix(in srgb, var(--listening) 22%, transparent); }
   #stripState { font-size: 11.5px; color: var(--listening); }
+  #stripOut { font-size: 11px; color: var(--muted); letter-spacing: .02em; }
   body.paused #stripDot { background: var(--muted); box-shadow: none; }
   body.paused #stripState { color: var(--muted); }
 
@@ -280,6 +281,10 @@
   <span id="stripState">Listening</span>
   <span id="stripPair" title="Drag this strip to move the captions">FR &rarr; EN</span>
   <span id="stripTime">00:00</span>
+  <!-- Informational only. There is deliberately no control here: the product
+       detects the output device and adapts, because a demo on a big screen with
+       speakers has to work with nobody having set anything. -->
+  <span id="stripOut" title="Detected from your output device"></span>
   <span class="spacer"></span>
   <button id="stripPause" title="Stop transcribing and speaking until you resume">Pause</button>
   <button id="stripStop">Stop</button>
@@ -324,7 +329,6 @@
     <label class="t"><input type="checkbox" id="speak" checked> Speak aloud</label>
     <label class="t"><input type="checkbox" id="mic" checked> Capture mic</label>
     <label class="t"><input type="checkbox" id="monitor"> Monitor outgoing</label>
-    <label class="t" title="Stops your microphone being muted while the incoming translation plays. Only tick this if the sound is not in the room."><input type="checkbox" id="headphones"> I'm on headphones</label>
   </div>
   <div id="pairnote"></div>
 </div>
@@ -443,15 +447,29 @@ function setRunning(on) {
   $("go").textContent = on ? "Stop" : "Start";
   $("go").disabled = false;
   for (const el of [theirCombo.button, yourCombo.button, $("glossary"),
-                    $("speak"), $("mic"), $("monitor"), $("headphones"),
+                    $("speak"), $("mic"), $("monitor"),
                     ...$("dirseg").querySelectorAll("button")]) {
     el.disabled = on;
   }
 }
 
+function showEndpoint(ev) {
+  const el = $("stripOut");
+  if (!el) return;
+  el.textContent = ev.kind === "headphones" ? "headphones" : "speakers";
+  el.title = `Detected: ${ev.device} (${ev.form_factor}` +
+             `${ev.bluetooth ? ", Bluetooth" : ""}). ` +
+             (ev.kind === "headphones"
+               ? "The translation is not in the room, so your microphone hears only you."
+               : "The translation is in the room; its echo is cancelled off your microphone.");
+}
+
 function handle(ev) {
   switch (ev.type) {
     case "caption": addCaption(ev); break;
+    // Detected, never chosen. Shown so the user can see the app knows, and can
+    // tell that plugging a headset in was noticed - not so they can change it.
+    case "endpoint": showEndpoint(ev); break;
     case "mic_level": level("micfill", ev.db); break;
     case "system_level": level("sysfill", ev.db); break;
     case "status":
@@ -564,7 +582,6 @@ $("go").onclick = async () => {
     monitor: $("monitor").checked,
     noSpeak: !$("speak").checked,
     noMic: !$("mic").checked,
-    headphones: $("headphones").checked,
     glossary: $("glossary").value.trim(),
   });
   if (!r.ok) { setState("error", "error"); addNotice(r.error, true); $("go").disabled = false; }
@@ -754,16 +771,6 @@ function applyTheme(t) {
   document.documentElement.setAttribute("data-theme", t);
   try { localStorage.setItem("theme", t); } catch (e) { /* private mode */ }
 }
-// Persisted per machine: whether someone wears headphones is a property of
-// the desk, not the account. Default off, because the guard it disables is the
-// safe assumption.
-(function initHeadphones() {
-  try { $("headphones").checked = localStorage.getItem("headphones") === "1"; } catch (e) {}
-  $("headphones").onchange = () => {
-    try { localStorage.setItem("headphones", $("headphones").checked ? "1" : "0"); } catch (e) {}
-  };
-})();
-
 (function initTheme() {
   let t = "dark";
   try { t = localStorage.getItem("theme") || "dark"; } catch (e) {}
