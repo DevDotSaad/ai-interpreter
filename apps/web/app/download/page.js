@@ -36,7 +36,13 @@ export default function DownloadPage() {
           No audio and no transcript ever reaches a server.
         </p>
         <div style={{ display: 'flex', gap: 'var(--s4)', alignItems: 'center', flexWrap: 'wrap' }}>
-          <button className="primary">Download for Windows</button>
+          {/* Disabled, not hidden. There is no installer to serve yet, and a
+              button that looks ready and then 404s is worse than one that says
+              so. It becomes a real href the day a build is published. */}
+          <button className="primary" disabled title="Installer available at launch">
+            Download for Windows
+          </button>
+          <span className="note">Installer available at launch.</span>
           <span className="chip">macOS — coming after Windows</span>
         </div>
       </section>

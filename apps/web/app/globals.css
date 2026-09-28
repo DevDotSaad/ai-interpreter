@@ -78,17 +78,36 @@ a { color: inherit; text-decoration: underline; text-underline-offset: 2px;
 a:hover { text-decoration-color: currentColor; }
 
 /* ============================================================== the rail */
+/* The rail is the one surface that does NOT follow the theme. It is cyan on a
+   navy gradient in both light and dark, because it is the product's mark - the
+   thing you recognise before you read anything. The page accent (#2F6FE4 in
+   light) is for actions on the page; it never reaches in here. Hence literal
+   colours below rather than var(--accent): a token that changes with the theme
+   is exactly what must not be used. */
+:root {
+  --rail-cyan: #22D3EE;
+  --rail-rest: #9FB6C9;
+  --rail-hair: rgba(34, 211, 238, .25);
+}
+
 .shell { display: flex; min-height: 100vh; }
 
 .rail {
-  width: var(--rail-w); flex: none; background: var(--rail); color: var(--rail-fg);
+  width: var(--rail-w); flex: none;
+  /* The glow sits behind the account block and is gone within 260px, so the
+     rail reads as lit from where the person is, not uniformly tinted. */
+  background:
+    radial-gradient(260px 260px at 50% calc(100% - 62px),
+                    rgba(34, 211, 238, .18) 0%, rgba(34, 211, 238, 0) 100%),
+    linear-gradient(180deg, #0F2740 0%, #0B3A4A 100%);
+  color: var(--rail-rest);
   display: flex; flex-direction: column; padding: var(--s5) 0 var(--s4);
   position: sticky; top: 0; height: 100vh;
   transition: width 150ms ease;
 }
 .rail.collapsed { --rail-w: 64px; width: 64px; }
 /* Collapsed hides the words, not the controls: every row keeps its icon, its
-   hit area and a title, so the rail is still usable without reading it. */
+   hit area and a title, so the rail is still usable without being readable. */
 .rail.collapsed .word { display: none; }
 
 .rail-top { display: flex; align-items: center; gap: var(--s2);
@@ -96,59 +115,59 @@ a:hover { text-decoration-color: currentColor; }
 .mark {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s2);
   font-family: var(--font-poppins), system-ui, sans-serif; font-weight: 600;
-  font-size: 15px; letter-spacing: -0.01em; color: var(--rail-fg);
+  font-size: 15px; letter-spacing: -0.01em; color: var(--rail-cyan);
   text-decoration: none; overflow: hidden; white-space: nowrap;
 }
-/* Collapsed, the dot IS the wordmark, so it is the one place it earns the accent. */
 .rail .mark .dot { width: 8px; height: 8px; border-radius: 50%; flex: none;
-                   background: var(--rail-fg); }
+                   background: var(--rail-cyan); }
 .rail.collapsed .mark { justify-content: center; }
-.rail.collapsed .mark .dot { background: var(--accent); width: 10px; height: 10px; }
+.rail.collapsed .mark .dot { width: 10px; height: 10px; }
 
 .railtoggle {
   flex: none; display: grid; place-items: center; width: 24px; height: 24px;
-  padding: 0; background: transparent; color: var(--rail-muted);
+  padding: 0; background: transparent; color: var(--rail-rest);
   border: 1px solid transparent; border-radius: var(--r1); cursor: pointer;
 }
-.railtoggle:hover { color: var(--rail-fg); border-color: var(--rail-line); }
+.railtoggle:hover { color: var(--rail-cyan); border-color: var(--rail-hair); }
 .rail.collapsed .rail-top { flex-direction: column; gap: var(--s3); padding-bottom: var(--s5); }
 
-.rail nav { display: flex; flex-direction: column; }
+.rail nav { display: flex; flex-direction: column; gap: 2px; padding: 0 var(--s2); }
 .rail nav a {
   display: flex; align-items: center; gap: var(--s3);
-  padding: var(--s3) var(--s5); font-size: 14px; color: var(--rail-muted);
-  text-decoration: none; border-left: 3px solid transparent; white-space: nowrap;
+  padding: var(--s3); border-radius: 8px;
+  font-size: 14px; color: var(--rail-rest); text-decoration: none;
+  white-space: nowrap;
 }
 .rail nav a svg { flex: none; }
-.rail nav a:hover { color: var(--rail-fg); }
-/* Active: the rule, the icon and the label all take the accent together. */
-.rail nav a.on { color: var(--accent); border-left-color: var(--accent); font-weight: 500; }
-.rail.collapsed nav a { justify-content: center; padding: var(--s3) 0;
-                        border-left-width: 0; border-right: 3px solid transparent; }
-.rail.collapsed nav a.on { border-right-color: var(--accent); }
+.rail nav a:hover { color: #FFFFFF; }
+/* Active is a pill, not a rule on the edge: it reads the same at 220px and at
+   64px, where an edge marker would be most of the control. */
+.rail nav a.on { background: rgba(34, 211, 238, .14); color: var(--rail-cyan); font-weight: 500; }
+.rail.collapsed nav a { justify-content: center; padding: var(--s3) 0; }
 
 .rail .foot { margin-top: auto; padding: var(--s4) var(--s4) 0;
-              border-top: 1px solid var(--rail-line);
+              border-top: 1px solid var(--rail-hair);
               display: flex; flex-direction: column; gap: var(--s3); }
 .rail .foot .themebtn {
   display: flex; align-items: center; gap: var(--s3); width: 100%;
   font: inherit; font-size: 13px; padding: var(--s2); background: transparent;
-  color: var(--rail-muted); border: 0; border-radius: var(--r1); cursor: pointer;
-  white-space: nowrap;
+  color: var(--rail-rest); border: 1px solid var(--rail-hair);
+  border-radius: var(--r1); cursor: pointer; white-space: nowrap;
 }
-.rail .foot .themebtn:hover { color: var(--rail-fg); }
-.rail.collapsed .foot { padding: var(--s4) 0 0; align-items: center; }
+.rail .foot .themebtn:hover { color: var(--rail-cyan); border-color: var(--rail-cyan); }
+.rail.collapsed .foot { padding: var(--s4) var(--s2) 0; align-items: stretch; }
 .rail.collapsed .foot .themebtn { justify-content: center; }
 
 .acct { display: flex; align-items: center; gap: var(--s3); min-width: 0;
         text-decoration: none; color: inherit; padding: 0 var(--s2); }
+.rail.collapsed .acct { justify-content: center; padding: 0; }
 .avatar {
   flex: none; width: 28px; height: 28px; border-radius: 50%;
   display: grid; place-items: center; font-size: 11px; font-weight: 600;
-  letter-spacing: .02em; color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 25%, transparent);
+  letter-spacing: .02em; color: var(--rail-cyan);
+  background: rgba(34, 211, 238, .25);
 }
-.acct .who { font-size: 12px; color: var(--rail-muted);
+.acct .who { font-size: 12px; color: var(--rail-rest);
              overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .content { flex: 1; min-width: 0; }
@@ -285,17 +304,15 @@ button.primary[disabled] { opacity: .5; cursor: default; filter: none; }
   .shell { flex-direction: column; }
   .rail, .rail.collapsed { position: static; height: auto; width: 100%;
           flex-direction: row; align-items: center; padding: var(--s3) var(--s4);
-          overflow-x: auto; gap: var(--s3); }
+          overflow-x: auto; gap: var(--s3);
+          background: linear-gradient(90deg, #0F2740 0%, #0B3A4A 100%); }
   .rail .word { display: none; }
   .rail-top, .rail.collapsed .rail-top { padding: 0; flex-direction: row; }
-  .rail nav { flex-direction: row; }
-  .rail nav a, .rail.collapsed nav a {
-    border-left: 0; border-right: 0; border-bottom: 3px solid transparent;
-    padding: var(--s2) var(--s3); }
-  .rail nav a.on, .rail.collapsed nav a.on { border-bottom-color: var(--accent); }
+  .rail nav { flex-direction: row; padding: 0; }
+  .rail nav a, .rail.collapsed nav a { padding: var(--s2) var(--s3); }
   .rail .foot, .rail.collapsed .foot {
-    margin-top: 0; border-top: 0; padding: 0 0 0 var(--s3);
-    flex-direction: row; align-items: center; }
+    margin-top: 0; border-top: 0; border-left: 1px solid var(--rail-hair);
+    padding: 0 0 0 var(--s3); flex-direction: row; align-items: center; }
   .wrap { padding: var(--s6) var(--s4) var(--s9); }
   .stats { gap: var(--s6); }
 }

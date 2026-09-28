@@ -171,7 +171,10 @@ export default function Dashboard() {
         Windows 10 or 11. Everything runs on your machine — no audio and no
         transcript ever reaches a server.
       </p>
-      <Link href="/download"><button className="primary">Download for Windows</button></Link>
+      <div style={{ display: 'flex', gap: 'var(--s4)', alignItems: 'center', flexWrap: 'wrap' }}>
+        <Link href="/download"><button className="primary">Download for Windows</button></Link>
+        <span className="note">Installer available at launch.</span>
+      </div>
     </>
   );
 }

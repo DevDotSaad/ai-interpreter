@@ -126,6 +126,24 @@ the approach that does not depend on the speaker pausing.
 
 ---
 
+## No installer to download
+
+- **Logged:** 2026-09-28 · **Status:** blocked on a published build
+
+`/download` offers "Download for Windows" and there is nothing behind it. The
+button is disabled and says "Installer available at launch" rather than 404ing,
+and the dashboard's version links to `/download` instead of to a file.
+
+The overlay builds and runs from source, but nothing packages it: no installer,
+no code signing, no update feed, no hosted artefact. macOS is a stated non-goal
+for the MVP (PRD §6.2) and is shown as coming rather than as a dead link.
+
+**What would unpark it:** an Electron build pipeline producing a signed Windows
+installer, somewhere to host it, and a version endpoint the page can read so
+the number on `/download` is not hand-edited.
+
+---
+
 ## Pause does not stop the pipeline
 
 - **Logged:** 2026-09-26 · **Status:** on the audio-wiring task list
