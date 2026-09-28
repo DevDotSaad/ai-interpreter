@@ -82,36 +82,74 @@ a:hover { text-decoration-color: currentColor; }
 
 .rail {
   width: var(--rail-w); flex: none; background: var(--rail); color: var(--rail-fg);
-  display: flex; flex-direction: column; padding: var(--s6) 0 var(--s4);
+  display: flex; flex-direction: column; padding: var(--s5) 0 var(--s4);
   position: sticky; top: 0; height: 100vh;
+  transition: width 150ms ease;
 }
-.rail .mark {
+.rail.collapsed { --rail-w: 64px; width: 64px; }
+/* Collapsed hides the words, not the controls: every row keeps its icon, its
+   hit area and a title, so the rail is still usable without reading it. */
+.rail.collapsed .word { display: none; }
+
+.rail-top { display: flex; align-items: center; gap: var(--s2);
+            padding: 0 var(--s4) var(--s6); }
+.mark {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s2);
   font-family: var(--font-poppins), system-ui, sans-serif; font-weight: 600;
-  font-size: 15px; letter-spacing: -0.01em; padding: 0 var(--s5) var(--s7);
-  display: flex; align-items: center; gap: var(--s2); color: var(--rail-fg);
-  text-decoration: none;
+  font-size: 15px; letter-spacing: -0.01em; color: var(--rail-fg);
+  text-decoration: none; overflow: hidden; white-space: nowrap;
 }
-/* Not the accent: the wordmark is not an action. */
-.rail .mark .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rail-fg); }
+/* Collapsed, the dot IS the wordmark, so it is the one place it earns the accent. */
+.rail .mark .dot { width: 8px; height: 8px; border-radius: 50%; flex: none;
+                   background: var(--rail-fg); }
+.rail.collapsed .mark { justify-content: center; }
+.rail.collapsed .mark .dot { background: var(--accent); width: 10px; height: 10px; }
+
+.railtoggle {
+  flex: none; display: grid; place-items: center; width: 24px; height: 24px;
+  padding: 0; background: transparent; color: var(--rail-muted);
+  border: 1px solid transparent; border-radius: var(--r1); cursor: pointer;
+}
+.railtoggle:hover { color: var(--rail-fg); border-color: var(--rail-line); }
+.rail.collapsed .rail-top { flex-direction: column; gap: var(--s3); padding-bottom: var(--s5); }
 
 .rail nav { display: flex; flex-direction: column; }
 .rail nav a {
+  display: flex; align-items: center; gap: var(--s3);
   padding: var(--s3) var(--s5); font-size: 14px; color: var(--rail-muted);
-  text-decoration: none; border-left: 3px solid transparent;
+  text-decoration: none; border-left: 3px solid transparent; white-space: nowrap;
 }
+.rail nav a svg { flex: none; }
 .rail nav a:hover { color: var(--rail-fg); }
-/* The only other place the accent appears. */
-.rail nav a.on { color: var(--rail-fg); border-left-color: var(--accent); font-weight: 500; }
+/* Active: the rule, the icon and the label all take the accent together. */
+.rail nav a.on { color: var(--accent); border-left-color: var(--accent); font-weight: 500; }
+.rail.collapsed nav a { justify-content: center; padding: var(--s3) 0;
+                        border-left-width: 0; border-right: 3px solid transparent; }
+.rail.collapsed nav a.on { border-right-color: var(--accent); }
 
-.rail .foot { margin-top: auto; padding: var(--s5) var(--s5) 0; border-top: 1px solid var(--rail-line); }
-.rail .who { font-size: 12px; color: var(--rail-muted); overflow: hidden;
-             text-overflow: ellipsis; white-space: nowrap; }
-.rail .foot button {
-  margin-top: var(--s3); font: inherit; font-size: 12px; padding: var(--s1) var(--s2);
-  background: transparent; color: var(--rail-muted); border: 1px solid var(--rail-line);
-  border-radius: var(--r1); cursor: pointer;
+.rail .foot { margin-top: auto; padding: var(--s4) var(--s4) 0;
+              border-top: 1px solid var(--rail-line);
+              display: flex; flex-direction: column; gap: var(--s3); }
+.rail .foot .themebtn {
+  display: flex; align-items: center; gap: var(--s3); width: 100%;
+  font: inherit; font-size: 13px; padding: var(--s2); background: transparent;
+  color: var(--rail-muted); border: 0; border-radius: var(--r1); cursor: pointer;
+  white-space: nowrap;
 }
-.rail .foot button:hover { color: var(--rail-fg); }
+.rail .foot .themebtn:hover { color: var(--rail-fg); }
+.rail.collapsed .foot { padding: var(--s4) 0 0; align-items: center; }
+.rail.collapsed .foot .themebtn { justify-content: center; }
+
+.acct { display: flex; align-items: center; gap: var(--s3); min-width: 0;
+        text-decoration: none; color: inherit; padding: 0 var(--s2); }
+.avatar {
+  flex: none; width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 11px; font-weight: 600;
+  letter-spacing: .02em; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.acct .who { font-size: 12px; color: var(--rail-muted);
+             overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .content { flex: 1; min-width: 0; }
 .wrap { max-width: 1040px; margin: 0 auto; padding: var(--s8) var(--s8) var(--s10); }
@@ -177,6 +215,18 @@ td.num, th.num { text-align: right; }
 
 .empty { color: var(--muted); padding: var(--s9) 0; text-align: center; }
 
+/* Numbered steps, for instructions that have to happen in order. */
+.steps { counter-reset: step; list-style: none; margin: 0; padding: 0;
+         max-width: 60ch; }
+.steps li { counter-increment: step; position: relative; padding: 0 0 var(--s4) var(--s8);
+            font-size: 14.5px; }
+.steps li::before {
+  content: counter(step); position: absolute; left: 0; top: 0;
+  width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: var(--muted); border: 1px solid var(--line); background: var(--card);
+}
+
 /* ============================================================== forms */
 input[type="email"], input[type="password"], select {
   width: 100%; padding: var(--s3); font: inherit; font-size: 14px;
@@ -232,16 +282,20 @@ button.primary[disabled] { opacity: .5; cursor: default; filter: none; }
 }
 
 @media (max-width: 860px) {
-  .rail { position: static; height: auto; width: 100%; flex-direction: row;
-          align-items: center; padding: var(--s3) var(--s4); overflow-x: auto; }
   .shell { flex-direction: column; }
-  .rail .mark { padding: 0 var(--s5) 0 0; }
+  .rail, .rail.collapsed { position: static; height: auto; width: 100%;
+          flex-direction: row; align-items: center; padding: var(--s3) var(--s4);
+          overflow-x: auto; gap: var(--s3); }
+  .rail .word { display: none; }
+  .rail-top, .rail.collapsed .rail-top { padding: 0; flex-direction: row; }
   .rail nav { flex-direction: row; }
-  .rail nav a { border-left: 0; border-bottom: 3px solid transparent; padding: var(--s2) var(--s3); }
-  .rail nav a.on { border-left: 0; border-bottom-color: var(--accent); }
-  .rail .foot { margin-top: 0; border-top: 0; padding: 0 0 0 var(--s4); display: flex;
-                align-items: center; gap: var(--s3); }
-  .rail .foot button { margin-top: 0; }
+  .rail nav a, .rail.collapsed nav a {
+    border-left: 0; border-right: 0; border-bottom: 3px solid transparent;
+    padding: var(--s2) var(--s3); }
+  .rail nav a.on, .rail.collapsed nav a.on { border-bottom-color: var(--accent); }
+  .rail .foot, .rail.collapsed .foot {
+    margin-top: 0; border-top: 0; padding: 0 0 0 var(--s3);
+    flex-direction: row; align-items: center; }
   .wrap { padding: var(--s6) var(--s4) var(--s9); }
   .stats { gap: var(--s6); }
 }
