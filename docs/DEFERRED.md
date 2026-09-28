@@ -144,6 +144,26 @@ the number on `/download` is not hand-edited.
 
 ---
 
+## A single 51-second transcription, once
+
+- **Logged:** 2026-09-28 · **Status:** seen once, cause unconfirmed
+
+In a four-minute run, the last of thirteen segments took 51 s to transcribe
+11.3 s of audio - RTF 4.51, against 0.13-0.49 for every other segment in the
+same run. It closed as the audio source was terminated and the worker began
+shutting down, so contention at teardown is the likely cause, but that is a
+guess from one sample.
+
+It matters because mid-call it would look like the app had stopped working, and
+the 5 s queue bound means about 5 s of speech is shed for every second the
+consumer is behind.
+
+**What would unpark it:** seeing it again with timing around the Whisper call
+itself, or a long run that never reproduces it. See
+[../bench/RESULTS-audio-wiring.md](../bench/RESULTS-audio-wiring.md).
+
+---
+
 ## Full duplex loses about half the outgoing utterances
 
 - **Logged:** 2026-09-25 · **Status:** measured, accepted for now
