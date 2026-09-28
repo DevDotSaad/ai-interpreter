@@ -24,6 +24,13 @@ from scipy.signal import resample_poly
 # speaker->mic arrival was ~550 ms; 0.6 s covers it with a little margin.
 GATE_TAIL_S = 0.6
 
+# The MICROPHONE side gets a shorter tail than the loopback side. The loopback
+# hears the speakers directly and needs the full margin; the microphone hears
+# them across a room, where the direct path arrives in 114-450 ms (Phase 0) and
+# what follows is reverb well below the level gate. Every millisecond of this
+# is speech the user said and we threw away, so it is worth being tight.
+MIC_GATE_TAIL_S = 0.3
+
 VOICES = {
     "en": "en_US-lessac-medium.onnx",
     "fr": "fr_FR-siwis-medium.onnx",

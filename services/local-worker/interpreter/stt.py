@@ -21,6 +21,7 @@ big one. It's not a big one...") and spends 1.2-1.7x real time doing it.
 
 from __future__ import annotations
 
+import os
 import time
 from dataclasses import dataclass, field
 
@@ -336,7 +337,14 @@ class Transcriber:
         self.language = language
         self.min_logprob = min_logprob
         self.prompt = ", ".join(glossary) + "." if glossary else None
-        self.model = WhisperModel(model_size, device="cpu", compute_type="int8")
+        # Leave a core. CTranslate2 defaults to every core it can see, and on
+        # four cores that starves the capture callbacks, Piper and Argos - all
+        # of which now run alongside it rather than after it. Measured: the
+        # audio loop is cheap, so what it needs is a core that is actually free
+        # when it wants one.
+        threads = max(1, (os.cpu_count() or 4) - 1)
+        self.model = WhisperModel(model_size, device="cpu", compute_type="int8",
+                                  cpu_threads=threads)
 
     def transcribe(self, audio: np.ndarray, language: str | None = None) -> tuple[str, float]:
         """`language` overrides the default, so one model serves both directions.

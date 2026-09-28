@@ -324,6 +324,7 @@
     <label class="t"><input type="checkbox" id="speak" checked> Speak aloud</label>
     <label class="t"><input type="checkbox" id="mic" checked> Capture mic</label>
     <label class="t"><input type="checkbox" id="monitor"> Monitor outgoing</label>
+    <label class="t" title="Stops your microphone being muted while the incoming translation plays. Only tick this if the sound is not in the room."><input type="checkbox" id="headphones"> I'm on headphones</label>
   </div>
   <div id="pairnote"></div>
 </div>
@@ -442,7 +443,7 @@ function setRunning(on) {
   $("go").textContent = on ? "Stop" : "Start";
   $("go").disabled = false;
   for (const el of [theirCombo.button, yourCombo.button, $("glossary"),
-                    $("speak"), $("mic"), $("monitor"),
+                    $("speak"), $("mic"), $("monitor"), $("headphones"),
                     ...$("dirseg").querySelectorAll("button")]) {
     el.disabled = on;
   }
@@ -563,6 +564,7 @@ $("go").onclick = async () => {
     monitor: $("monitor").checked,
     noSpeak: !$("speak").checked,
     noMic: !$("mic").checked,
+    headphones: $("headphones").checked,
     glossary: $("glossary").value.trim(),
   });
   if (!r.ok) { setState("error", "error"); addNotice(r.error, true); $("go").disabled = false; }
@@ -752,6 +754,16 @@ function applyTheme(t) {
   document.documentElement.setAttribute("data-theme", t);
   try { localStorage.setItem("theme", t); } catch (e) { /* private mode */ }
 }
+// Persisted per machine: whether someone wears headphones is a property of
+// the desk, not the account. Default off, because the guard it disables is the
+// safe assumption.
+(function initHeadphones() {
+  try { $("headphones").checked = localStorage.getItem("headphones") === "1"; } catch (e) {}
+  $("headphones").onchange = () => {
+    try { localStorage.setItem("headphones", $("headphones").checked ? "1" : "0"); } catch (e) {}
+  };
+})();
+
 (function initTheme() {
   let t = "dark";
   try { t = localStorage.getItem("theme") || "dark"; } catch (e) {}

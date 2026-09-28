@@ -164,27 +164,71 @@ with no room tone differently from a human one.
 
 ## Full duplex gates the microphone against a path headphones remove
 
-- **Logged:** 2026-09-28 · **Status:** measured, fix is a setting rather than a rewrite
+- **Logged:** 2026-09-28 · **Status:** RESOLVED 2026-09-28
 
-In a two-way run, 513 microphone blocks - about 51 s of 106 s of our speech -
-were dropped because a voice was playing. Some of that is our own French going
-to the cable, which must be gated. The rest is the INCOMING direction's English
-coming out of the speakers, gated because the microphone can hear it
-acoustically.
+The guard dropped 513 microphone blocks - about 51 s of 106 s of our speech -
+in the first two-way run. Two separate causes, and only one of them was real:
 
-**On headphones it cannot.** So a user wearing headphones loses half their
-outgoing speech to a guard against a path that no longer exists for them.
+- Our own French going to the **cable**. This was gated, and should never have
+  been: the cable is a digital path to the call app, it is not in the room, and
+  a real microphone cannot hear it. The guard now applies to the cable only
+  when the monitor is on, which is the one case where that audio is audible.
+- The incoming English coming out of the **speakers**. This is genuinely
+  audible to the microphone, so the guard is correct - but not for a user
+  wearing headphones. There is now an "I'm on headphones" checkbox in the
+  overlay (persisted, default off) and a `--headphones` flag on the worker.
 
-**What would unpark it:** a "headphones" setting that stops `_on_mic` gating on
-`self.speaker` while still gating on `self.cable`, plus a check that it really
-is safe - the gate is cheap insurance against a feedback loop, and turning it
-off for the wrong user would be worse than the speech it saves.
+With both applied, microphone blocks dropped went 513 → **0** on headphones, and
+sentences reaching the cable went 4 of 20 → **20 of 20**, twice. See
+[../bench/RESULTS-two-way.md](../bench/RESULTS-two-way.md).
+
+Default stays off: the gate is cheap insurance against a feedback loop, and
+turning it off for a user who is actually on speakers would be worse than the
+speech it saves.
 
 ---
 
-## A single 51-second transcription, once
+## Outgoing on speakers is 11-15 of 20, and varies run to run
 
-- **Logged:** 2026-09-28 · **Status:** seen once, cause unconfirmed
+- **Logged:** 2026-09-28 · **Status:** measured, below target
+
+With the headphones setting off - the default - two identical two-way runs put
+15 and then 11 of 20 sentences on the cable, against a target of 12. The
+variance is timing coincidence: how much of the user's speech happens to fall
+while the incoming English is playing differs per run (138 vs 328 blocks
+gated). On speakers that audio really is in the room, so the guard is right to
+fire; the speech is lost to physics rather than to a bug.
+
+**What would unpark it:** acoustic echo cancellation on the microphone path, so
+the incoming English can be subtracted instead of gated. Until then the honest
+answer for a speakers user is that roughly a third of what they say will not
+reach the far end, and the overlay should probably say so.
+
+---
+
+## Outgoing latency is about 5 s to audible, not 3 s
+
+- **Logged:** 2026-09-28 · **Status:** measured, part of it is inherent
+
+On headphones the pipeline itself takes **1.8 s** median from the end of an
+English sentence to a finished French clip - inside the 3 s target. The far end
+hears it at **5.2 s**, because the previous French sentence is still playing.
+
+The cable plays clips in order and two sentences cannot be spoken at once.
+French also takes longer to say than the English it came from, so under
+continuous speech the queue stays full: 94 s of French for 106 s of English.
+Nothing is lost, but the lag is real and it is what a user would notice first.
+
+**What would unpark it:** speaking the French slightly faster (Piper
+`length_scale`), trimming the 0.6 s gate tail now that the cable no longer gates
+the microphone, or cutting utterances shorter so the first clip starts sooner.
+None of these is free and none has been measured.
+
+---
+
+## Transcription occasionally takes far longer than the audio
+
+- **Logged:** 2026-09-28 · **Status:** seen twice, cause not isolated
 
 In a four-minute run, the last of thirteen segments took 51 s to transcribe
 11.3 s of audio - RTF 4.51, against 0.13-0.49 for every other segment in the
@@ -192,9 +236,15 @@ same run. It closed as the audio source was terminated and the worker began
 shutting down, so contention at teardown is the likely cause, but that is a
 guess from one sample.
 
-It matters because mid-call it would look like the app had stopped working, and
-the 5 s queue bound means about 5 s of speech is shed for every second the
-consumer is behind.
+It matters because mid-call it would look like the app had stopped working.
+It no longer costs audio: the capture queue holds 60 s and transcription is off
+the audio loop, so falling behind adds latency instead of shedding speech.
+
+Seen again on 2026-09-28, smaller: one two-way run spent 4122 ms median on
+STT for 3.0 s utterances while an otherwise identical run spent 1191 ms on
+utterances of exactly the same length. Whatever this is, it is not the
+teardown contention guessed at above, and it costs latency rather than audio
+now that the capture queue holds 60 s.
 
 **What would unpark it:** seeing it again with timing around the Whisper call
 itself, or a long run that never reproduces it. See
@@ -202,22 +252,27 @@ itself, or a long run that never reproduces it. See
 
 ---
 
-## Full duplex loses about half the outgoing utterances
+## Full duplex sheds audio when the CPU falls behind
 
-- **Logged:** 2026-09-25 · **Status:** measured, accepted for now
+- **Logged:** 2026-09-25 · **Status:** RESOLVED 2026-09-28
 
-Running both directions at once on this laptop is CPU-bound, not memory-bound.
-The same English that produced 11 outgoing captions on its own produced 6 with
-the incoming direction running alongside it, and queue overflow rose from 0-47
-blocks to 276-633 - roughly 27-63 seconds of audio shed out of 100. Memory was
-never the problem: duplex peaked at 863-952 MB against 885-906 MB for a single
-direction, inside the variance already seen on identical code.
+Running both directions at once on this four-core laptop was shedding 276-633
+blocks - 27-63 s of audio out of 100 - and a two-way run lost 552. The cause was
+not the core count. **Transcription was running on the audio loop**, so for the
+1.2-4 s of every Whisper call nothing was draining the capture queue, which held
+only 50 blocks (5 s).
 
-See [../bench/RESULTS-duplex.md](../bench/RESULTS-duplex.md).
+Transcription now runs on its own worker thread fed by a queue, the capture
+queue holds 600 blocks (60 s), and a depth of 4 or more emits a `behind` status
+instead of dropping anything. Whisper gets `cpu_threads = cpu_count - 1`.
 
-**What would unpark it:** hardware with more than four cores, or the PRD's
-Auto-mode routing (SS18-19) sending one direction to a cloud provider on weak
-devices - which is exactly the case that routing exists for.
+Overflow across four subsequent two-way runs: **0, 0, 0, 0**. RTF improved from
+0.64 to 0.42 median. Memory was never the problem and still isn't.
+
+The trade is latency instead of loss, which is the right way round but is not
+free - see "Outgoing latency is about 5 s to audible". See
+[../bench/RESULTS-two-way.md](../bench/RESULTS-two-way.md) and
+[../bench/RESULTS-duplex.md](../bench/RESULTS-duplex.md).
 
 ---
 

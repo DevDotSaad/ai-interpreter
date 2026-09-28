@@ -15,6 +15,7 @@ easily be dequeued after it.
 from __future__ import annotations
 
 import queue
+import threading
 import time
 from dataclasses import dataclass, field
 
@@ -24,16 +25,24 @@ from .audio_in import TARGET_RATE, Capture, FileSource, _to_16k_mono
 from .stt import LOGPROB_MIN, MIN_SPEECH_PROB, Segmenter, Transcriber, Utterance
 from .translate import Translator, UnsupportedPair
 from .usage import UsageRecorder
-from .tts import Speaker
+from .tts import GATE_TAIL_S, MIC_GATE_TAIL_S, Speaker
 
 
-# Blocks are ~100ms, so this is ~5s of audio in flight. The queue is bounded
-# and drops its oldest block when full, because the alternative is what a live
-# run actually did: transcription fell behind, the queue grew without limit,
-# and the process died on `mkl_malloc: failed to allocate memory`. Shedding
-# 100ms of audio is a far better failure than losing the session - and anything
-# more than 5s behind is too late to caption usefully anyway.
-QUEUE_MAX_BLOCKS = 50
+# Blocks are ~100ms. This was 50 - five seconds - back when transcription ran
+# ON this queue's consumer: the loop stopped draining for the 1.6-3s a Whisper
+# call takes, five seconds filled, and speech was dropped. Transcription now
+# runs on its own thread, so the loop drains continuously and this is headroom
+# for a burst rather than a budget that is spent every utterance.
+#
+# Still bounded, because unbounded growth is how the process died once. But at
+# 60s it takes a catastrophe to reach, and reaching it now emits a warning
+# rather than quietly losing words.
+QUEUE_MAX_BLOCKS = 600
+
+# Utterances waiting to be transcribed. Unbounded on purpose: speech that has
+# already been segmented must never be thrown away for being inconvenient. If
+# this grows, latency grows - which is the honest failure.
+WORK_QUEUE_WARN = 4
 
 
 @dataclass
@@ -67,6 +76,11 @@ class Config:
     # overlapped and the level gate was rejecting real sentences for no gain.
     # The logprob filter is what actually catches hallucinations.
     # A WAV standing in for the microphone, for two-way tests on one machine.
+    # "I am on headphones": the incoming voice is no longer in the room, so
+    # the microphone cannot hear it and the acoustic guard is pure loss. The
+    # CABLE gate always stays - that path is digital and does not care what the
+    # user is wearing.
+    headphones: bool = False
     mic_file: str | None = None
     mic_min_db: float = -50.0
     system_min_db: float = -70.0
@@ -98,6 +112,10 @@ class Pipeline:
         self.cable: Speaker | None = None
         self.mic_dropped = 0
         self.file_source = None
+        # Cut utterances wait here for transcription. The audio loop puts
+        # them in and goes straight back to draining audio.
+        self.work: queue.Queue = queue.Queue()
+        self._worker: threading.Thread | None = None
         # Metering lives here, next to the numbers, so a CLI session is billed
         # exactly like one started from the overlay. It holds no credentials.
         self.usage = UsageRecorder(direction=cfg.direction)
@@ -210,6 +228,8 @@ class Pipeline:
     # -------------------------------------------------------------- main loop
     def run(self, seconds: float | None = None) -> None:
         self._running = True
+        self._worker = threading.Thread(target=self._work_loop, daemon=True)
+        self._worker.start()
         self.emit({"type": "status", "state": "listening"})
         started = time.perf_counter()
         while self._running:
@@ -239,6 +259,13 @@ class Pipeline:
             # utterance while the mic is open.
             if not self.paused:
                 self._close_pending()
+        # Let the queued utterances finish: they are speech that was already
+        # captured, and dropping them at the end is the same loss by a later name.
+        if self._worker is not None:
+            deadline = time.perf_counter() + 30
+            while not self.work.empty() and time.perf_counter() < deadline:
+                time.sleep(0.1)
+            self._worker.join(timeout=5)
         self.emit({"type": "status", "state": "stopped",
                    "dropped_blocks_while_speaking": self.dropped_blocks,
                    "overflow_blocks": (self.capture.overflow_blocks
@@ -246,6 +273,40 @@ class Pipeline:
                    "discarded_fragments": self.segmenter.discarded_fragments,
                    "mic_blocks_dropped_while_speaking": self.mic_dropped})
 
+
+
+    # ------------------------------------------------------- the work thread
+    def _submit(self, kind: str, utt: Utterance) -> None:
+        """Queue an utterance for transcription and return immediately.
+
+        The audio loop must not transcribe. A Whisper call takes 1.6-3s on this
+        machine, and for all of it the loop is not draining the capture queue -
+        which is exactly how 552 blocks of somebody's speech got dropped in the
+        two-way test. Handing off costs a thread and buys the loop back.
+        """
+        self.work.put((kind, utt))
+        depth = self.work.qsize()
+        if depth >= WORK_QUEUE_WARN:
+            # Latency is growing rather than words being lost. Say so.
+            self.emit({"type": "status", "state": "behind", "waiting": depth})
+
+    def _work_loop(self) -> None:
+        while True:
+            try:
+                kind, utt = self.work.get(timeout=0.2)
+            except queue.Empty:
+                if not self._running:
+                    return
+                continue
+            try:
+                if kind == "out":
+                    self.handle_outgoing(utt)
+                else:
+                    self.handle_utterance(utt)
+            except Exception as e:
+                # One bad utterance must not end the call.
+                self.emit({"type": "error", "component": "transcribe",
+                           "message": f"{type(e).__name__}: {e}"})
 
     # ----------------------------------------------------------- commands
     def set_paused(self, on: bool) -> bool:
@@ -346,7 +407,7 @@ class Pipeline:
             if pending is not None:
                 self.emit({"type": "vad", "state": "utterance", "direction": "outgoing",
                            "seconds": round(pending.seconds, 2)})
-                self.handle_outgoing(pending)
+                self._submit("out", pending)
 
         if self.speaker is not None and self.speaker.gate_open():
             return
@@ -354,7 +415,7 @@ class Pipeline:
         if pending is not None:
             self.emit({"type": "vad", "state": "utterance",
                        "seconds": round(pending.seconds, 2)})
-            self.handle_utterance(pending)
+            self._submit("in", pending)
 
     def _on_mic(self, block: np.ndarray, ts: float) -> None:
         if ts - self._mic_level_at >= 0.5:
@@ -373,8 +434,26 @@ class Pipeline:
         # at once makes the app translate its own output back to the far end.
         # Judged on capture time, like the incoming gate, because transcription
         # runs behind capture (PRD 22.3, Phase 0 measured 114-450 ms leak).
-        for spk in (self.cable, self.speaker):
-            if spk is not None and ts < spk.busy_until:
+        guards = []
+        # Our French goes to the CABLE, which is a digital path to the call app
+        # and is not in the room - a real microphone cannot hear it. It only
+        # becomes audible when the user turns the monitor on, and only then
+        # does it need to gate anything. Gating on it unconditionally cost 320
+        # blocks of real speech in the two-way test for a loop that cannot
+        # happen. (If someone points --mic-device at CABLE Output they have
+        # wired the mic to our own output and should expect a loop.)
+        if self.cfg.monitor:
+            guards.append((self.cable, MIC_GATE_TAIL_S))
+        # The incoming voice IS in the room, over speakers.
+        if not self.cfg.headphones:
+            guards.append((self.speaker, MIC_GATE_TAIL_S))
+        for spk, tail in guards:
+            if spk is None:
+                continue
+            # busy_until already carries GATE_TAIL_S; trim it back to the
+            # shorter microphone tail.
+            until = spk.busy_until - (GATE_TAIL_S - tail)
+            if ts < until:
                 self.mic_dropped += 1
                 self.out_segmenter.reset()
                 return
@@ -383,7 +462,7 @@ class Pipeline:
         if utterance is not None:
             self.emit({"type": "vad", "state": "utterance", "direction": "outgoing",
                        "seconds": round(utterance.seconds, 2)})
-            self.handle_outgoing(utterance)
+            self._submit("out", utterance)
 
     def _on_system(self, block: np.ndarray, ts: float) -> None:
         if not self.cfg.do_incoming:
@@ -401,9 +480,9 @@ class Pipeline:
                        "speech_prob": round(self.segmenter.speech_prob, 2)})
         utterance = self.segmenter.push(block, ts)
         if utterance is not None:
-            self.emit({"type": "vad", "state": "utterance", 
+            self.emit({"type": "vad", "state": "utterance",
                        "seconds": round(utterance.seconds, 2)})
-            self.handle_utterance(utterance)
+            self._submit("in", utterance)
 
     # ------------------------------------------------------------- one segment
     def _believable(self, utt: Utterance, floor_db: float, direction: str) -> bool:
