@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('interpreter', {
   syncUsage: () => ipcRenderer.invoke('usage-sync'),
   start: (options) => ipcRenderer.invoke('start', options),
   stop: () => ipcRenderer.invoke('stop'),
+  command: (cmd) => ipcRenderer.invoke('worker-command', cmd),
   onEvent: (cb) => ipcRenderer.on('worker-event', (_e, data) => cb(data)),
   onLog: (cb) => ipcRenderer.on('worker-log', (_e, line) => cb(line)),
   close: () => ipcRenderer.send('win-close'),

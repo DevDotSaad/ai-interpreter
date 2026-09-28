@@ -31,6 +31,7 @@ REPO = HERE.parent.parent
 DEFAULT_VOICES = REPO / "bench" / "voices" / "piper"
 
 sys.path.insert(0, str(HERE))
+from interpreter.commands import CommandChannel             # noqa: E402
 from interpreter.pipeline import Config, Pipeline           # noqa: E402
 from interpreter.translate import Translator, available_pairs, UnsupportedPair  # noqa: E402
 
@@ -218,6 +219,8 @@ def main() -> int:
                          "end to end on one machine")
     ap.add_argument("--demo", metavar="TEXT", nargs="?", const="Bonjour, je m'appelle Marie.")
     ap.add_argument("--devices", action="store_true")
+    ap.add_argument("--no-commands", action="store_true",
+                    help="do not read commands from stdin (for piping audio in tests)")
     args = ap.parse_args()
 
     if args.devices:
@@ -295,6 +298,11 @@ def main() -> int:
         pipe = Pipeline(cfg, emit)
         pipe.prepare()
         pipe.start_audio()
+        # Commands arrive on stdin as JSON lines, the same shape this worker
+        # writes on stdout. Started after the audio so a pause cannot land
+        # before there is anything to pause.
+        if not args.no_commands:
+            CommandChannel(pipe, emit).start()
         try:
             pipe.run(seconds=args.seconds)
         except KeyboardInterrupt:

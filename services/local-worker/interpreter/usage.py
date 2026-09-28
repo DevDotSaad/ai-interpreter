@@ -67,6 +67,11 @@ class UsageRecorder:
         self.utterances = {"incoming": 0, "outgoing": 0}
         self.langs: dict[str, tuple[str, str]] = {}
         self.written: pathlib.Path | None = None
+        # Paused time is not conversation time. ADR 0004 made this the
+        # condition for Pause becoming real: the meter has to stop with it,
+        # or a call left paused all afternoon bills for the afternoon.
+        self._paused_at: float | None = None
+        self._paused_total = 0.0
 
     def add(self, direction: str, seconds: float, src: str, tgt: str) -> None:
         """One utterance transcribed and translated. Rejected audio is not billed."""
@@ -75,6 +80,22 @@ class UsageRecorder:
         self.billable_seconds += float(seconds)
         self.utterances[direction] = self.utterances.get(direction, 0) + 1
         self.langs[direction] = (src, tgt)
+
+    def pause(self) -> None:
+        if self._paused_at is None:
+            self._paused_at = time.perf_counter()
+
+    def resume(self) -> None:
+        if self._paused_at is not None:
+            self._paused_total += time.perf_counter() - self._paused_at
+            self._paused_at = None
+
+    def elapsed(self) -> float:
+        """Wall clock minus whatever was spent paused."""
+        paused = self._paused_total
+        if self._paused_at is not None:
+            paused += time.perf_counter() - self._paused_at
+        return max(0.0, (time.perf_counter() - self._t0) - paused)
 
     def record(self) -> dict:
         """The row as it will be uploaded, minus the user - that is bound at sync."""
@@ -90,7 +111,7 @@ class UsageRecorder:
             "source_lang": src,
             "target_lang": tgt,
             "billable_seconds": round(self.billable_seconds, 3),
-            "session_seconds": round(time.perf_counter() - self._t0, 3),
+            "session_seconds": round(self.elapsed(), 3),
             # Zero for the local stack, and the column exists so that stays
             # visible rather than implied. Cloud routing fills it in later.
             "estimated_cost": 0.0,

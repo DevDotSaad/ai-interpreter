@@ -107,6 +107,9 @@ class Pipeline:
         # Newest capture timestamp consumed. This, not the wall clock, is
         # "now" for the segmenter while there is still a backlog to work off.
         self._audio_clock = time.perf_counter()
+        # Real pause: audio is discarded rather than queued, so resuming does
+        # not replay whatever was said while the user thought it was off.
+        self.paused = False
 
     # ------------------------------------------------------------- lifecycle
     def prepare(self) -> None:
@@ -203,9 +206,16 @@ class Pipeline:
             try:
                 name, ts, raw, channels, rate = self.q.get(timeout=0.25)
             except queue.Empty:
-                self._close_pending()
+                if not self.paused:
+                    self._close_pending()
                 continue
             self._audio_clock = ts
+            if self.paused:
+                # Drop it on the floor. Not buffered, not transcribed, not
+                # spoken, not billed - the microphone is live at the OS level
+                # but nothing here listens to it, which is what Pause has to
+                # mean to someone with another person in the room.
+                continue
             block = _to_16k_mono(raw, channels, rate)
             if name == "mic":
                 self._on_mic(block, ts)
@@ -215,13 +225,95 @@ class Pipeline:
             # keeps delivering blocks even when the system audio has gone
             # silent, so waiting for an empty queue would never close an
             # utterance while the mic is open.
-            self._close_pending()
+            if not self.paused:
+                self._close_pending()
         self.emit({"type": "status", "state": "stopped",
                    "dropped_blocks_while_speaking": self.dropped_blocks,
                    "overflow_blocks": (self.capture.overflow_blocks
                                        if self.capture is not None else 0),
                    "discarded_fragments": self.segmenter.discarded_fragments,
                    "mic_blocks_dropped_while_speaking": self.mic_dropped})
+
+
+    # ----------------------------------------------------------- commands
+    def set_paused(self, on: bool) -> bool:
+        """Stop or restart processing. Idempotent."""
+        on = bool(on)
+        if on == self.paused:
+            return True
+        self.paused = on
+        if on:
+            # Nothing half-formed survives a pause: a sentence cut in two by it
+            # would be transcribed as two fragments on resume.
+            self.segmenter.reset()
+            if self.out_segmenter is not None:
+                self.out_segmenter.reset()
+            self.usage.pause()
+        else:
+            self.usage.resume()
+            # Whatever arrived while paused is stale by definition.
+            drained = 0
+            while True:
+                try:
+                    self.q.get_nowait()
+                    drained += 1
+                except queue.Empty:
+                    break
+            self._audio_clock = time.perf_counter()
+        self.emit({"type": "status", "state": "paused" if on else "listening",
+                   "paused": on})
+        return True
+
+    def request_stop(self) -> None:
+        self._running = False
+
+    def set_languages(self, src: str | None, tgt: str | None) -> tuple[bool, str]:
+        """Change the incoming pair mid-session, if the new one is usable."""
+        if not src or not tgt:
+            return False, "from and to are both required"
+        if (src, tgt) == (self.cfg.src_lang, self.cfg.tgt_lang):
+            return True, ""
+        try:
+            self.translator.ensure_available(src, tgt)
+        except UnsupportedPair as e:
+            return False, str(e)        # refuse and keep running on the old pair
+        self.cfg.src_lang, self.cfg.tgt_lang = src, tgt
+        if self.transcriber is not None:
+            self.transcriber.language = src
+        if self.cfg.do_incoming and self.speaker is not None and self.speaker.lang != tgt:
+            try:
+                self.speaker = Speaker(self.cfg.voices_dir, tgt,
+                                       device=self.cfg.output_device)
+            except Exception as e:
+                return False, f"no voice for {tgt}: {e}"
+        self.segmenter.reset()
+        return True, ""
+
+    def set_direction(self, direction: str | None) -> tuple[bool, str]:
+        """incoming / outgoing / both, without restarting the process.
+
+        Refused rather than half-applied when the new direction needs hardware
+        or a voice this session did not open: switching to outgoing with no
+        cable would look like it worked and then silently translate into
+        nothing.
+        """
+        if direction not in ("incoming", "outgoing", "both"):
+            return False, "direction must be incoming, outgoing or both"
+        if direction == self.cfg.direction:
+            return True, ""
+        wants_out = direction in ("outgoing", "both")
+        wants_in = direction in ("incoming", "both")
+        if wants_out and self.cable is None:
+            return False, "this session did not open the cable; restart to translate outbound"
+        if wants_out and self.out_segmenter is None:
+            return False, "this session did not open the microphone for outbound audio"
+        if wants_in and self.capture is not None and "system" not in self.capture.devices:
+            return False, "this session did not open system audio"
+        self.cfg.direction = direction
+        self.segmenter.reset()
+        if self.out_segmenter is not None:
+            self.out_segmenter.reset()
+        return True, ""
 
     def _close_pending(self) -> None:
         """Cut a pending utterance once the far end has gone quiet.
@@ -259,7 +351,7 @@ class Pipeline:
             self.emit({"type": "mic_level",
                        "db": round(20 * np.log10(rms) if rms > 1e-6 else -120.0, 1)})
 
-        if self.out_segmenter is None:
+        if self.out_segmenter is None or not self.cfg.do_outgoing:
             return
 
         # The outgoing gate, and it has to consider BOTH voices. Our French
@@ -282,6 +374,8 @@ class Pipeline:
             self.handle_outgoing(utterance)
 
     def _on_system(self, block: np.ndarray, ts: float) -> None:
+        if not self.cfg.do_incoming:
+            return                      # direction switched away mid-session
         # Echo gate, judged by when the audio was captured.
         if self.speaker is not None and ts < self.speaker.busy_until:
             self.dropped_blocks += 1

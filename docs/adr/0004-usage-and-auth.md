@@ -75,22 +75,25 @@ device to a cloud provider, `provider` and `estimated_cost` are already in
 place to record it.
 
 
-## Known gap — Pause is UI-only until the worker has a command channel
+## Resolved — Pause stops the pipeline
 
-The live strip's Pause button stops new captions appearing and greys the
-listening dot. It does **not** stop the pipeline: audio is still captured,
-transcribed, translated and — in the incoming direction — spoken aloud.
+Recorded here as a gap while the button was UI-only. It is not one any more.
 
-The worker reads no stdin and has no control channel, so there is nothing to
-send a pause to. Adding one is on the audio-wiring task list
-([DEFERRED.md](../DEFERRED.md)); until it lands the button says what it
-actually does on hover ("Hides new captions; audio keeps running") rather than
-implying the pipeline stopped, because a Pause that keeps a microphone live is
-the kind of thing people rely on in a room with someone else in it.
+The worker reads line-oriented JSON on stdin, the same shape it writes on
+stdout, and `{"cmd":"pause"}` sets a flag the audio loop checks: blocks are
+dropped rather than queued, nothing is transcribed, translated or spoken, and
+both segmenters are reset so a sentence cut in half by a pause is not
+transcribed as two fragments on resume. Resume drains whatever arrived while
+paused, because it is stale by definition.
 
-Usage metering follows the audio, not the button: a paused session still bills
-for what it processed, which is correct as long as it really is still
-processing. When Pause becomes real, it must stop the meter too.
+**The meter stops with it**, which was the condition set here for calling Pause
+real: `UsageRecorder` tracks paused time and subtracts it, so
+`session_seconds` is conversation time rather than wall clock. A call left
+paused all afternoon does not bill for the afternoon.
+
+The overlay only greys the dot once the worker has acknowledged the command. A
+button that reports success the moment it is clicked would be the same lie in a
+new place.
 
 ## Consequences
 

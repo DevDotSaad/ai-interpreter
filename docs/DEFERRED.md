@@ -144,28 +144,6 @@ the number on `/download` is not hand-edited.
 
 ---
 
-## Pause does not stop the pipeline
-
-- **Logged:** 2026-09-26 · **Status:** on the audio-wiring task list
-
-The live strip has a Pause button. It hides new captions and greys the
-listening dot; the worker keeps capturing, transcribing, translating and
-speaking. There is nowhere to send a pause: `run_worker.py` reads no stdin and
-has no control channel.
-
-**What would unpark it:** a command channel into the worker — a line-oriented
-protocol on stdin would match the JSON-lines it already writes on stdout, so
-`{"cmd":"pause"}` / `{"cmd":"resume"}` costs one reader thread and a flag
-checked in `Pipeline.run`. The same channel is what a future mute, a
-language switch mid-call, or a device change would use, so it is worth doing
-once rather than three times.
-
-While it is UI-only the button's tooltip says so. Metering follows the audio,
-so a paused session still bills for what it processed; when Pause becomes real
-it must stop the meter with it.
-
----
-
 ## Full duplex loses about half the outgoing utterances
 
 - **Logged:** 2026-09-25 · **Status:** measured, accepted for now

@@ -281,7 +281,7 @@
   <span id="stripPair" title="Drag this strip to move the captions">FR &rarr; EN</span>
   <span id="stripTime">00:00</span>
   <span class="spacer"></span>
-  <button id="stripPause" title="Hides new captions; audio keeps running">Pause</button>
+  <button id="stripPause" title="Stop transcribing and speaking until you resume">Pause</button>
   <button id="stripStop">Stop</button>
   <button id="stripMore" title="Settings">&#8943;</button>
 </div>
@@ -454,7 +454,12 @@ function handle(ev) {
     case "mic_level": level("micfill", ev.db); break;
     case "system_level": level("sysfill", ev.db); break;
     case "status":
-      if (ev.state === "listening") { setState("listening", "live"); setRunning(true); enterLive(); }
+      if (ev.state === "listening") {
+        setState("listening", "live"); setRunning(true);
+        if (document.body.classList.contains("live")) setPaused(false);
+        else enterLive();
+      }
+      else if (ev.state === "paused") setPaused(true);
       else if (ev.state === "capturing" || ev.state === "cable") {
         // Which devices we actually got. Worth surfacing: the worker follows
         // the Windows default output, so this changes under you if the user
@@ -725,7 +730,16 @@ document.addEventListener("mousemove", (e) => {
   api.clickThrough(!(el && el.closest("#strip, .card")));
 });
 
-$("stripPause").onclick = () => setPaused(!paused);
+$("stripPause").onclick = async () => {
+  const want = !paused;
+  $("stripPause").disabled = true;
+  const r = await api.command({ cmd: want ? "pause" : "resume" });
+  $("stripPause").disabled = false;
+  // Only reflect it if the worker took it. A button that greys the dot while
+  // the microphone is still live is the exact lie this replaced.
+  if (r && r.ok) setPaused(want);
+  else addNotice(`Could not ${want ? "pause" : "resume"}: ${(r && r.error) || "no reply"}`, true);
+};
 $("stripStop").onclick = async () => { await api.stop(); };
 // Settings without ending the call: drop back to the panel, leave the worker
 // running. Start is already a Stop button while it runs.
@@ -873,9 +887,11 @@ if (api) {
   initGate();
   api.onLog((line) => console.log("[worker]", line));
   loadDevices();
-} else {
-  // Opened outside Electron (e.g. to check the layout): show what the window
-  // looks like in use rather than an empty shell.
+} else if (new URLSearchParams(location.search).has("demo")) {
+  // FIXTURES. The only path in this window that shows text nobody said, and it
+  // exists for screenshots: --demo on the command line, or ?demo=1 in a
+  // browser. Without it an overlay with no worker shows an empty shell, which
+  // is the truth.
   setState("preview — not connected to the worker");
   $("account").textContent = "account strip appears here when the app is running";
   for (const [a, b, st, note] of [
@@ -911,6 +927,12 @@ if (api) {
     warnings: [],
   });
   level("sysfill", -28); level("micfill", -41);
+} else {
+  // No Electron bridge and no --demo: say what this is instead of rendering a
+  // dead panel that looks like a bug.
+  setState("preview — not connected to the worker");
+  $("account").textContent = "Run this through the desktop app to use it.";
+  addNotice("Opened outside the app. Add ?demo=1 to see sample captions.");
 }
 </script>
 </body>

@@ -59,7 +59,10 @@ function createWindow() {
   try { win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch (e) {}
   const { width } = screen.getPrimaryDisplay().workAreaSize;
   win.setPosition(width - 480, 40);
-  win.loadFile(path.join(__dirname, 'index.html'));
+  // --demo puts the window in fixture mode: sample captions, no worker. It
+  // exists for screenshots and is the ONLY path that shows invented text.
+  win.loadFile(path.join(__dirname, 'index.html'),
+               process.argv.includes('--demo') ? { search: 'demo=1' } : undefined);
 }
 
 function send(channel, payload) {
@@ -311,6 +314,20 @@ ipcMain.handle('live-mode', (_e, { live, both }) => {
  */
 ipcMain.on('click-through', (_e, ignore) => {
   if (win) win.setIgnoreMouseEvents(!!ignore, { forward: true });
+});
+
+/** Send one command to the running worker, as a JSON line on its stdin -
+ *  the same shape it writes back on stdout. */
+ipcMain.handle('worker-command', (_e, cmd) => {
+  if (!worker || !worker.stdin || worker.stdin.destroyed) {
+    return { ok: false, error: 'the worker is not running' };
+  }
+  try {
+    worker.stdin.write(JSON.stringify(cmd) + '\n');
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: `${e.name}: ${e.message}` };
+  }
 });
 
 ipcMain.handle('devices', () => probeDevices());
