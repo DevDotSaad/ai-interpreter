@@ -1,29 +1,57 @@
-/* Navy + cyan, the same tokens the overlay uses, so the two read as one
-   product. Spacing is an 8-step 4px scale plus two larger steps, following the
-   rule SalesCoach's DESIGN-TOKENS.md sets out: if a gap you need is not here,
-   the scale is missing a step - say so rather than inventing a value. */
+/* The web app is a quiet, paper-white workspace with one navy rail down the
+   side. The overlay is the opposite - a dark thing that floats over a call.
+   They share a wordmark and an accent and otherwise do not try to look alike,
+   because they are not doing the same job.
+
+   Light is the default here. Dark is available and keeps the overlay's navy.
+   Spacing is the 4px scale; if a gap is not on it, the scale is missing a step
+   rather than the value being free to invent. */
 
 :root {
-  color-scheme: dark;
-  --bg: #0B1524; --panel: #132D50; --input: #172E4D; --line: #27456B;
-  --fg: #F2F6FC; --muted: #8FA3C0;
-  --accent: #22D3EE;        /* cyan: interactive, selected, links */
-  --listening: #4ADE80;     /* green: live status only, never decoration */
-  --warn: #D29922; --bad: #F85149;
-  --on-accent: #04121C;
+  color-scheme: light;
+
+  --bg: #F7F9FC;
+  --card: #FFFFFF;
+  --line: #DCE4EF;
+  --fg: #132D50;
+  --muted: #5B7597;
+
+  --accent: #2F6FE4;          /* primary action and the active nav rule. Nothing else. */
+  --on-accent: #FFFFFF;
+  --warn: #9A6700;
+  --bad: #B42318;
+
+  /* The rail is navy in both themes: it is the product's one constant. */
+  --rail: #132D50;
+  --rail-fg: #FFFFFF;
+  --rail-muted: #8FA3C0;
+  --rail-line: #27456B;
+
+  --paper: #F7F3EA;           /* transcripts only - see /history */
+  --paper-line: #E4DCCB;
+  --paper-ink: #2C2A25;
 
   --s1: 4px;  --s2: 8px;  --s3: 12px; --s4: 16px; --s5: 20px;
   --s6: 24px; --s7: 32px; --s8: 40px; --s9: 48px; --s10: 64px;
-
-  --r1: 8px; --r2: 12px; --r3: 16px;
+  --r1: 6px; --r2: 10px; --r3: 14px;
+  --rail-w: 220px;
 }
 
-:root[data-theme="light"] {
-  color-scheme: light;
-  --bg: #FFFFFF; --panel: #F1F5FB; --input: #FFFFFF; --line: #D4DEEC;
-  --fg: #132D50; --muted: #5B7597;
-  --accent: #2F6FE4; --listening: #16A34A;
-  --warn: #9A6700; --bad: #B42318; --on-accent: #FFFFFF;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0B1524;
+  --card: #132D50;
+  --line: #27456B;
+  --fg: #F2F6FC;
+  --muted: #8FA3C0;
+  --accent: #22D3EE;
+  --on-accent: #04121C;
+  --warn: #D29922;
+  --bad: #F85149;
+  --rail: #0E1F36;
+  --paper: #1A1814;
+  --paper-line: #2E2A22;
+  --paper-ink: #ECE6D9;
 }
 
 * { box-sizing: border-box; }
@@ -35,105 +63,185 @@ body {
   font-family: var(--font-inter), system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3, .brand, .tile-value {
+h1, h2, h3 {
   font-family: var(--font-poppins), system-ui, sans-serif;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
+  margin: 0;
 }
 
-a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
+a { color: inherit; text-decoration: underline; text-underline-offset: 2px;
+    text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
+a:hover { text-decoration-color: currentColor; }
 
-/* ---------------------------------------------------------------- shell */
-.topbar {
-  display: flex; align-items: center; gap: var(--s5);
-  padding: var(--s3) var(--s9);
-  border-bottom: 1px solid var(--line);
-  background: var(--panel);
-  position: sticky; top: 0; z-index: 20;
+/* ============================================================== the rail */
+.shell { display: flex; min-height: 100vh; }
+
+.rail {
+  width: var(--rail-w); flex: none; background: var(--rail); color: var(--rail-fg);
+  display: flex; flex-direction: column; padding: var(--s6) 0 var(--s4);
+  position: sticky; top: 0; height: 100vh;
 }
-.brand { font-size: 15px; display: flex; align-items: center; gap: var(--s2); }
-.brand .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
-.navlinks { display: flex; gap: var(--s1); flex-wrap: wrap; }
-.navlinks a {
-  padding: var(--s1) var(--s3); border-radius: var(--r1);
-  color: var(--muted); font-size: 13.5px;
+.rail .mark {
+  font-family: var(--font-poppins), system-ui, sans-serif; font-weight: 600;
+  font-size: 15px; letter-spacing: -0.01em; padding: 0 var(--s5) var(--s7);
+  display: flex; align-items: center; gap: var(--s2); color: var(--rail-fg);
+  text-decoration: none;
 }
-.navlinks a:hover { color: var(--fg); background: color-mix(in srgb, var(--accent) 10%, transparent); text-decoration: none; }
-.navlinks a.on { color: var(--fg); background: color-mix(in srgb, var(--accent) 18%, transparent); }
-.topbar .spacer { flex: 1; }
+/* Not the accent: the wordmark is not an action. */
+.rail .mark .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rail-fg); }
 
-.wrap { max-width: 1080px; margin: 0 auto; padding: var(--s8) var(--s9) var(--s10); }
+.rail nav { display: flex; flex-direction: column; }
+.rail nav a {
+  padding: var(--s3) var(--s5); font-size: 14px; color: var(--rail-muted);
+  text-decoration: none; border-left: 3px solid transparent;
+}
+.rail nav a:hover { color: var(--rail-fg); }
+/* The only other place the accent appears. */
+.rail nav a.on { color: var(--rail-fg); border-left-color: var(--accent); font-weight: 500; }
 
-.page-head { margin-bottom: var(--s6); }
-.page-head h1 { margin: 0 0 var(--s1); font-size: 26px; }
+.rail .foot { margin-top: auto; padding: var(--s5) var(--s5) 0; border-top: 1px solid var(--rail-line); }
+.rail .who { font-size: 12px; color: var(--rail-muted); overflow: hidden;
+             text-overflow: ellipsis; white-space: nowrap; }
+.rail .foot button {
+  margin-top: var(--s3); font: inherit; font-size: 12px; padding: var(--s1) var(--s2);
+  background: transparent; color: var(--rail-muted); border: 1px solid var(--rail-line);
+  border-radius: var(--r1); cursor: pointer;
+}
+.rail .foot button:hover { color: var(--rail-fg); }
+
+.content { flex: 1; min-width: 0; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: var(--s8) var(--s8) var(--s10); }
+
+.page-head { margin-bottom: var(--s7); }
+.page-head h1 { font-size: 27px; margin-bottom: var(--s1); }
 .page-head .sub { margin: 0; color: var(--muted); font-size: 14px; }
 
-/* ---------------------------------------------------------------- panels */
-.panel {
-  background: var(--panel); border: 1px solid var(--line);
-  border-radius: var(--r3); padding: var(--s5);
+/* ============================================================== surfaces */
+.card {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r3); padding: var(--s6);
 }
-.grid { display: grid; gap: var(--s5); }
-.grid.tiles { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 
-.tile-label {
-  font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em;
-  color: var(--muted); font-weight: 600;
+/* The hero: ONE number, because there is one number that matters. */
+.hero { display: flex; align-items: center; gap: var(--s8); flex-wrap: wrap; }
+.ring { flex: none; position: relative; width: 160px; height: 160px; }
+.ring svg { transform: rotate(-90deg); display: block; }
+.ring .inside {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center;
 }
-.tile-value { font-size: 30px; line-height: 1.15; margin-top: var(--s2); }
-.tile-note { font-size: 12.5px; color: var(--muted); margin-top: var(--s1); }
+.ring .n { font-family: var(--font-poppins), system-ui, sans-serif; font-weight: 600;
+           font-size: 38px; line-height: 1; letter-spacing: -0.02em; }
+.ring .u { font-size: 11px; color: var(--muted); margin-top: var(--s1);
+           text-transform: uppercase; letter-spacing: .09em; }
+.hero-side h2 { font-size: 19px; margin-bottom: var(--s2); }
+.hero-side p { margin: 0; color: var(--muted); font-size: 14px; max-width: 42ch; }
 
-/* A plan meter, not a progress bar: it is showing what is left, and the
-   colour has to change before the number does the surprising thing. */
-.meter { height: 8px; border-radius: 999px; background: var(--input);
-         border: 1px solid var(--line); overflow: hidden; margin-top: var(--s3); }
-.meter > div { height: 100%; background: var(--accent); }
-.meter.warn > div { background: var(--warn); }
-.meter.over > div { background: var(--bad); }
+/* Small inline stats: a row of facts, not four competing cards. */
+.stats { display: flex; gap: var(--s9); flex-wrap: wrap; padding: var(--s6) 0 0;
+         margin-top: var(--s6); border-top: 1px solid var(--line); }
+.stat .k { font-size: 11px; text-transform: uppercase; letter-spacing: .09em;
+           color: var(--muted); font-weight: 600; }
+.stat .v { font-family: var(--font-poppins), system-ui, sans-serif; font-weight: 600;
+           font-size: 19px; margin-top: 2px; }
+.stat .n { font-size: 12.5px; color: var(--muted); }
 
-/* ---------------------------------------------------------------- tables */
+/* ============================================================== tables */
+/* Flat: a table is a list of facts and does not need a box drawn round it. */
+.table-head { display: flex; align-items: baseline; margin: var(--s9) 0 var(--s3); }
+.table-head h2 { font-size: 17px; }
+.table-head .spacer { flex: 1; }
+.table-head a { font-size: 13px; color: var(--muted); }
+
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th {
-  text-align: left; font-size: 11.5px; text-transform: uppercase;
-  letter-spacing: .08em; color: var(--muted); font-weight: 600;
-  padding: 0 var(--s3) var(--s2); border-bottom: 1px solid var(--line);
+  text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .09em;
+  color: var(--muted); font-weight: 600; padding: 0 var(--s3) var(--s2) 0;
+  border-bottom: 1px solid var(--line);
 }
-td { padding: var(--s3); border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
-tr:last-child td { border-bottom: 0; }
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td { padding: 0 var(--s3) 0 0; height: 48px; border-bottom: 1px solid var(--line); }
+td:last-child, th:last-child { padding-right: 0; }
+tbody tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; }
+.tnum { font-variant-numeric: tabular-nums; }
 
-.pill {
-  display: inline-block; padding: 1px var(--s2); border-radius: 999px;
+.chip {
+  display: inline-block; padding: 1px var(--s2); border-radius: var(--r1);
   font-size: 11.5px; border: 1px solid var(--line); color: var(--muted);
+  background: transparent;
 }
-.pill.local { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 
-.empty { color: var(--muted); text-align: center; padding: var(--s9) var(--s5); }
+.empty { color: var(--muted); padding: var(--s9) 0; text-align: center; }
 
-/* ---------------------------------------------------------------- forms */
-input[type="email"], input[type="password"] {
+/* ============================================================== forms */
+input[type="email"], input[type="password"], select {
   width: 100%; padding: var(--s3); font: inherit; font-size: 14px;
-  background: var(--input); color: var(--fg);
+  background: var(--card); color: var(--fg);
   border: 1px solid var(--line); border-radius: var(--r1);
 }
-input:focus { outline: none; border-color: var(--accent); }
-button {
-  font: inherit; font-size: 14px; padding: var(--s2) var(--s4);
-  border-radius: var(--r1); border: 1px solid var(--line);
-  background: var(--input); color: var(--fg); cursor: pointer;
+/* The one deliberate exception to "accent = primary action and active nav":
+   a focus ring has to be visible, and the accent is the only colour here
+   that reads as interactive. Removing it would cost keyboard users more
+   than the consistency is worth. */
+input:focus, select:focus { outline: none; border-color: var(--accent); }
+button.primary {
+  font: inherit; font-size: 14px; font-weight: 600; padding: var(--s3) var(--s5);
+  background: var(--accent); color: var(--on-accent);
+  border: 0; border-radius: var(--r1); cursor: pointer;
 }
-button.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
-button:hover { border-color: var(--accent); }
-button[disabled] { opacity: .5; cursor: default; }
+button.primary:hover { filter: brightness(1.07); }
+button.primary[disabled] { opacity: .5; cursor: default; filter: none; }
 
-.note { font-size: 12.5px; color: var(--muted); }
-.note.warn { color: var(--warn); }
+.note { font-size: 13px; color: var(--muted); }
 .bad { color: var(--bad); }
 
-@media (max-width: 720px) {
-  .topbar { padding: var(--s3) var(--s4); flex-wrap: wrap; }
+/* ============================================================== paper */
+/* /history is the one place the app changes texture. A transcript is a
+   document, not a dashboard row, and it should feel like one. */
+.paper {
+  background: var(--paper); border: 1px solid var(--paper-line);
+  border-radius: var(--r2); padding: var(--s6) var(--s7);
+  color: var(--paper-ink); margin-bottom: var(--s5);
+}
+.paper .meta {
+  display: flex; gap: var(--s6); flex-wrap: wrap;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em;
+  color: color-mix(in srgb, var(--paper-ink) 52%, transparent);
+  padding-bottom: var(--s4); margin-bottom: var(--s4);
+  border-bottom: 1px solid var(--paper-line);
+}
+.paper .meta b { font-weight: 600; letter-spacing: .06em; }
+.paper .line {
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 17px; line-height: 1.7; margin: 0 0 var(--s3);
+}
+.paper .line .who {
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em;
+  color: color-mix(in srgb, var(--paper-ink) 48%, transparent);
+  display: block; margin-bottom: 2px;
+}
+.paper .none {
+  font-family: var(--font-serif), Georgia, serif; font-size: 16px; font-style: italic;
+  color: color-mix(in srgb, var(--paper-ink) 62%, transparent); margin: 0;
+}
+
+@media (max-width: 860px) {
+  .rail { position: static; height: auto; width: 100%; flex-direction: row;
+          align-items: center; padding: var(--s3) var(--s4); overflow-x: auto; }
+  .shell { flex-direction: column; }
+  .rail .mark { padding: 0 var(--s5) 0 0; }
+  .rail nav { flex-direction: row; }
+  .rail nav a { border-left: 0; border-bottom: 3px solid transparent; padding: var(--s2) var(--s3); }
+  .rail nav a.on { border-left: 0; border-bottom-color: var(--accent); }
+  .rail .foot { margin-top: 0; border-top: 0; padding: 0 0 0 var(--s4); display: flex;
+                align-items: center; gap: var(--s3); }
+  .rail .foot button { margin-top: 0; }
   .wrap { padding: var(--s6) var(--s4) var(--s9); }
+  .stats { gap: var(--s6); }
 }

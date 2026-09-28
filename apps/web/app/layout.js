@@ -1,10 +1,18 @@
 import './globals.css';
-import { Inter, Poppins } from 'next/font/google';
-import SiteHeader from './components/SiteHeader';
+import { Inter, Poppins, Source_Serif_4 } from 'next/font/google';
+import Rail from './components/Rail';
 
+// next/font downloads these at BUILD time and serves them from our own origin,
+// so a running page makes no request to Google. All three are SIL OFL.
 const inter = Inter({ subsets: ['latin', 'latin-ext'], variable: '--font-inter', display: 'swap' });
 const poppins = Poppins({ subsets: ['latin', 'latin-ext'], weight: ['500', '600'],
                           variable: '--font-poppins', display: 'swap' });
+// Transcripts only. A record of what someone said is a document, and reads
+// like one - see /history.
+// Variable font: no weight list, or next/font cannot resolve the axes.
+const serif = Source_Serif_4({ subsets: ['latin', 'latin-ext'],
+                               style: ['normal', 'italic'],
+                               variable: '--font-serif', display: 'swap' });
 
 export const metadata = {
   title: 'AI Interpreter',
@@ -13,15 +21,17 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${inter.variable} ${poppins.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${inter.variable} ${poppins.variable} ${serif.variable}`}
+          suppressHydrationWarning>
       <body>
-        {/* Theme before first paint, so a light-theme user never sees a navy
-            flash. Reads the same key the overlay writes, so a machine that
-            prefers light gets light in both. */}
+        {/* Light is the default on web. Only an explicit choice makes it dark,
+            so a first visit never flashes navy on its way to white. */}
         <script dangerouslySetInnerHTML={{ __html:
-          `try{var t=localStorage.getItem('theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}` }} />
-        <SiteHeader />
-        <main className="wrap">{children}</main>
+          `try{if(localStorage.getItem('web-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}` }} />
+        <div className="shell">
+          <Rail />
+          <div className="content"><main className="wrap">{children}</main></div>
+        </div>
       </body>
     </html>
   );

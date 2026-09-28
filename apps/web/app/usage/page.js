@@ -83,37 +83,37 @@ export default function Usage() {
         </p>
       </div>
 
-      <div className="grid tiles" style={{ marginBottom: 'var(--s6)' }}>
-        <div className="panel">
-          <div className="tile-label">This month</div>
-          <div className="tile-value">
+      <div className="stats" style={{ marginBottom: 'var(--s6)' }}>
+        <div className="card">
+          <div className="k">This month</div>
+          <div className="v tnum">
             {usedThisMonth < 1 && usedThisMonth > 0 ? '<1' : Math.round(usedThisMonth)}
             <span style={{ fontSize: 15, color: 'var(--muted)', fontWeight: 400 }}> / {plan.minutes}</span>
           </div>
-          <div className="tile-note">{period.label} on the {plan.name} plan</div>
+          <div className="n">{period.label} on the {plan.name} plan</div>
         </div>
-        <div className="panel">
-          <div className="tile-label">Calls shown</div>
-          <div className="tile-value">{rows.length}</div>
-          <div className="tile-note">{Math.round(total)} minutes in total</div>
+        <div className="card">
+          <div className="k">Calls shown</div>
+          <div className="v tnum">{rows.length}</div>
+          <div className="n">{Math.round(total)} minutes in total</div>
         </div>
-        <div className="panel">
-          <div className="tile-label">Longest call</div>
-          <div className="tile-value">
+        <div className="card">
+          <div className="k">Longest call</div>
+          <div className="v tnum">
             {rows.length ? duration(Math.max(...rows.map((r) => r.session_seconds || 0))) : '—'}
           </div>
-          <div className="tile-note">across the period shown</div>
+          <div className="n">across the period shown</div>
         </div>
       </div>
 
-      <div className="panel" style={{ marginBottom: 'var(--s6)' }}>
+      <div className="card" style={{ marginBottom: 'var(--s6)' }}>
         <h2 style={{ margin: '0 0 var(--s4)', fontSize: 17 }}>Processing mode</h2>
         <table>
           <thead><tr><th>Mode</th><th className="num">Calls</th><th className="num">Minutes</th><th className="num">Share</th></tr></thead>
           <tbody>
             {Object.entries(byMode).map(([mode, v]) => (
               <tr key={mode}>
-                <td><span className={`pill ${mode === 'local' ? 'local' : ''}`}>{mode}</span></td>
+                <td><span className="chip">{mode}</span></td>
                 <td className="num">{v.calls}</td>
                 <td className="num">{v.mins < 1 ? '<1' : Math.round(v.mins)}</td>
                 <td className="num">{total ? Math.round((v.mins / total) * 100) : 0}%</td>
@@ -130,7 +130,7 @@ export default function Usage() {
         </p>
       </div>
 
-      <div className="panel" style={{ marginBottom: 'var(--s6)' }}>
+      <div className="card" style={{ marginBottom: 'var(--s6)' }}>
         <h2 style={{ margin: '0 0 var(--s4)', fontSize: 17 }}>Languages</h2>
         <table>
           <thead><tr><th>Pair</th><th className="num">Calls</th><th className="num">Minutes</th></tr></thead>
@@ -147,7 +147,7 @@ export default function Usage() {
         </table>
       </div>
 
-      <div className="panel">
+      <div className="card">
         <div style={{ display: 'flex', alignItems: 'baseline', marginBottom: 'var(--s4)' }}>
           <h2 style={{ margin: 0, fontSize: 17 }}>Every call</h2>
           <span style={{ flex: 1 }} />
@@ -175,8 +175,8 @@ export default function Usage() {
                 <tr key={r.session_id}>
                   <td>{shortDate(r.started_at)}</td>
                   <td>{pair(r.source_lang, r.target_lang)}</td>
-                  <td><span className="pill">{r.direction}</span></td>
-                  <td><span className={`pill ${r.processing_mode === 'local' ? 'local' : ''}`}>
+                  <td><span className="chip">{r.direction}</span></td>
+                  <td><span className="chip">
                     {r.processing_mode || 'local'}</span></td>
                   <td className="num">{duration(r.session_seconds)}</td>
                   <td className="num">{(r.utterances_in || 0) + (r.utterances_out || 0)}</td>
