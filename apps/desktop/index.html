@@ -124,14 +124,21 @@
 
   /* Header icon buttons: view switch and New call. */
   header button, #strip button { white-space: nowrap; }
+  /* A true icon button: no border and no fill, or a rectangular glyph like the
+     panel icon renders as two nested boxes and reads as a broken image. */
   button.ico { display: inline-flex; align-items: center; justify-content: center;
-               width: 28px; height: 26px; padding: 0; color: var(--muted); }
+               width: 28px; height: 26px; padding: 0; color: var(--muted);
+               background: transparent; border-color: transparent; }
+  button.ico:hover:not(:disabled) { background: var(--input);
+                                    border-color: var(--line); }
   button.ico:hover:not(:disabled) { color: var(--fg); }
   #strip button.ico { color: var(--fg); opacity: .75; }
   #strip button.ico:hover { opacity: 1; }
   button.ico svg { width: var(--icon); height: var(--icon); }
 
   /* The detected output device, as an icon. Never a control. */
+  svg { flex: none; }
+  button.t, button.ico, .ep, .mi { flex: none; }
   .ep { display: inline-flex; align-items: center; color: var(--muted); }
   .ep svg { width: var(--icon); height: var(--icon); }
 

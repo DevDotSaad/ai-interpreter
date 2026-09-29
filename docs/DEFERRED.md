@@ -230,6 +230,36 @@ is possible because our side of this test is a file.
 
 ---
 
+## A faster transcription model does not exist for this machine
+
+- **Logged:** 2026-09-29 · **Status:** measured, closed
+
+Tested against the 2 s target: `small` int8, `base` with `beam_size 1`, and a
+French distil-whisper checkpoint. Nothing beat what we run.
+
+- `small` int8: RTF 1.47 against 0.43, and 15-16 of 20 sentences on the cable
+  against 20. Cannot keep up with real time.
+- `base` + `beam_size 1`: **already the configuration**; there was nothing to
+  change.
+- French distil (`large-v3` distillations, several exist in CTranslate2 form):
+  RTF 5.22 against 0.28, and `language: fr` only, so it cannot serve the English
+  direction that the same model has to transcribe.
+
+Whisper is 1.3-1.7 s of a ~2.9 s pipeline and the cable wait is 0 ms, so the
+remaining latency is transcription and nothing else. Every model tested that is
+more accurate is slower; the only faster one is `tiny`, which trades away
+accuracy this product cannot spare.
+
+Worth recording: the French distil model transcribed real French visibly better
+than `base` ("Le caractère sacro-saint de la vie" against "le caractère
+s'accrocent de la vie"). That is an argument for the PRD's Auto-mode cloud
+routing on weak devices (SS18-19), not for a local swap.
+
+**What would unpark it:** hardware with more than four cores, or the cloud
+routing path. See [../bench/RESULTS-whisper-models.md](../bench/RESULTS-whisper-models.md).
+
+---
+
 ## Audible latency on headphones is 3.1-3.3 s, target was 3 s
 
 - **Logged:** 2026-09-29 · **Status:** measured, bottleneck identified
