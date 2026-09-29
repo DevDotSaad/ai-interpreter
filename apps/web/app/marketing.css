@@ -57,6 +57,7 @@
   --mk-line: #DCE4EF;
   --mk-accent: #22D3EE;
   --mk-accent-ink: #0E7C92;       /* cyan that survives white backgrounds */
+  --mk-cyan-text: #0891B2;        /* the headline word: cyan, still legible */
   --mk-card: #FFFFFF;
 
   background: var(--mk-bg);
@@ -73,6 +74,7 @@
   --mk-muted: #8FA3C0;
   --mk-line: #27456B;
   --mk-accent-ink: #22D3EE;
+  --mk-cyan-text: #22D3EE;
   --mk-card: #132D50;
 }
 :root[data-theme="dark"] .mkCard { background: var(--mk-card); }
@@ -159,8 +161,19 @@
 }
 
 /* ------------------------------------------------------------------- hero */
-.mkHero { position: relative; padding: 96px 0 0; overflow: clip; }
-.mkHeroGrid { display: grid; grid-template-columns: minmax(0, 1fr); }
+.mkHero {
+  position: relative; overflow: clip;
+  /* One viewport, nav included. The stage used to sit below the fold, which
+     made the whole hero a scroll away from its own demo. */
+  min-height: calc(100vh - 62px);
+  display: grid; align-items: center;
+  padding: 40px 0;
+}
+.mkHeroGrid {
+  display: grid; align-items: center; gap: 48px;
+  grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+}
+.mkHeroCopy { max-width: 560px; }
 .mkH1 {
   font-family: var(--font-poppins); font-weight: 600; letter-spacing: -.03em;
   font-size: clamp(38px, 6.4vw, 92px); line-height: 1.02; margin: 0 0 24px;
@@ -168,20 +181,48 @@
 }
 /* The morphing word. Fixed on the baseline so the line above never reflows as
    the glyphs change width - an Arabic word is not the width of an English one. */
-.mkMorph { color: var(--mk-accent-ink); display: inline-block; white-space: nowrap; }
+/* Cyan at rest. #22D3EE itself is too light to read as text on #F7F9FC, so the
+   headline uses the darkest value that still reads as cyan rather than teal -
+   the contrast ratio is recorded in the commit. */
+.mkMorph {
+  color: var(--mk-cyan-text); display: inline-block; white-space: nowrap;
+  position: relative; text-align: left;
+}
+/* An invisible Latin word holds the line box open. Reserving the WIDTH was not
+   enough: Arabic and Devanagari are taller than Latin, so the headline's line
+   grew every time the word changed and shoved the whole hero up under the nav.
+   This keeps the height and the baseline fixed to the Latin metrics, and the
+   real word is laid over it. */
+.mkMorphRule { visibility: hidden; }
+.mkMorphInk, .mkMorphOut {
+  position: absolute; left: 0; top: 0; white-space: nowrap;
+}
+.mkMorphOut { pointer-events: none; }
 .mkMorph span { display: inline-block; will-change: transform, opacity; }
+/* The word being replaced stays put underneath until the new one has landed,
+   so the line never shows a hole mid-flip. */
+.mkMorphOut { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none; }
+.mkMorphDot { color: var(--mk-fg); }
+.mkMorphProbe {
+  position: absolute; visibility: hidden; white-space: nowrap;
+  pointer-events: none; left: 0; top: 0;
+}
 .mkSub { color: var(--mk-muted); font-size: 18.5px; line-height: 1.6; margin: 0 0 32px; max-width: 34em; }
 .mkHeroBtns { display: flex; gap: 12px; flex-wrap: wrap; }
 .mkNote { margin: 22px 0 0; font-size: 13.5px; color: var(--mk-muted); }
 
 /* The call window is a stage, not a card in a column: tilted in space, pushed
    past the right edge, and throwing a long cyan-tinted shadow onto the paper. */
+/* The stage overflows the RIGHT edge and nothing else. Flex-end plus a negative
+   margin rather than a translate, so the un-tilt animation only has rotation to
+   interpolate and does not have to preserve a centring transform. */
 .mkHeroStage {
-  position: relative; margin-top: 64px; height: 520px;
-  perspective: 1200px; perspective-origin: 70% 40%;
+  position: relative; display: flex; align-items: center; justify-content: flex-end;
+  perspective: 1200px; perspective-origin: 60% 50%;
 }
 .mkStageInner {
-  position: absolute; right: -15%; top: 0; width: min(880px, 92vw);
+  width: 520px; flex: none;
+  margin-right: max(-210px, calc(-50vw + 390px));
   transform: rotateY(-14deg) rotateX(6deg);
   transform-style: preserve-3d; will-change: transform;
 }
@@ -227,7 +268,12 @@
   position: fixed; top: 132px; z-index: 40;
   left: max(24px, calc(50vw - 590px));
   width: 190px; padding-right: 8px;
+  /* Hidden until the hero is gone. It was drawn over the headline, because a
+     fixed element does not care which section you are looking at. */
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .35s ease, visibility .35s ease;
 }
+.mkRail.on { opacity: 1; visibility: visible; }
 .mkRail ol { list-style: none; margin: 0; padding: 0; position: relative; }
 .mkRail li {
   position: relative; padding: 0 0 34px 26px; font-size: 13px; color: var(--mk-muted);
@@ -259,7 +305,7 @@
 
 .mkRailTop { display: none; }
 
-.mkWithRail { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 56px; }
+.mkWithRail { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 32px; }
 /* The rail is fixed, so its column is a reservation, not a container. */
 .mkRailSlot { min-height: 1px; }
 
@@ -270,7 +316,7 @@
    left padding moves the clip edge past the rail. */
 .mkBoothPin {
   height: 100vh; display: grid; place-items: center; overflow: hidden;
-  padding-left: 246px;                 /* rail 190 + the grid's 56 gap */
+  padding-left: 222px;                 /* rail 190 + 32 */
   padding-right: max(24px, calc(50vw - 590px));
 }
 .mkBooth { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; width: 100%; max-width: 940px; }
@@ -362,6 +408,17 @@
 .mkReveal { opacity: 0; transform: translateY(16px); }
 
 /* ------------------------------------------------------------ responsive */
+@media (max-width: 1100px) {
+  /* At this width the two columns stop working: the stage goes under the text,
+     full width, and un-tilts - a 14-degree rotation on a narrow card reads as a
+     mistake rather than as depth. */
+  .mkHero { min-height: 0; padding: 48px 0 64px; }
+  .mkHeroGrid { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .mkHeroCopy { max-width: none; }
+  .mkHeroStage { justify-content: stretch; perspective: none; margin-top: 8px; }
+  .mkStageInner { width: 100%; margin-right: 0; transform: none; }
+}
+
 @media (max-width: 1020px) {
   .mkGrid3 { grid-template-columns: 1fr; }
   .mkPlans { grid-template-columns: repeat(2, 1fr); }
@@ -400,6 +457,9 @@
    swaps the word instead of animating the glyphs. */
 @media (prefers-reduced-motion: reduce) {
   .mkReveal { opacity: 1 !important; transform: none !important; }
+  /* The rail is revealed by a ScrollTrigger, and no triggers run here - without
+     this it would stay hidden for the whole page. */
+  .mkRail { opacity: 1 !important; visibility: visible !important; }
   .mkStageInner { transform: none !important; right: 0 !important; position: relative; width: 100%; }
   .mkHeroStage { height: auto; perspective: none; }
   .mkCaret { animation: none; }

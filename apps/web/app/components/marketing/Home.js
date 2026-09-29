@@ -49,6 +49,7 @@ function Moment({ i, title, lead, children }) {
 
 export default function Home() {
   const stageRef = useRef(null);
+  const railRef = useRef(null);
   const railFillRef = useRef(null);
   const topFillRef = useRef(null);
   const boothPinRef = useRef(null);
@@ -57,7 +58,11 @@ export default function Home() {
   const [active, setActive] = useState(0);
 
   useEffect(() => {
-    if (reduced()) return;
+    if (reduced()) {
+      // No triggers will run, so the rail has to be shown outright.
+      railRef.current?.classList.add('on');
+      return;
+    }
     let lenis, ctx, raf = 0, killed = false;
 
     (async () => {
@@ -96,6 +101,17 @@ export default function Home() {
             scrollTrigger: {
               trigger: '.mkHero', start: 'bottom 90%', end: 'bottom 20%', scrub: 0.6,
             },
+          });
+        }
+
+        // The rail belongs to the call, not to the hero: it only appears once
+        // the hero has left. It was fixed from the first paint and drew itself
+        // straight across the headline.
+        if (railRef.current) {
+          ScrollTrigger.create({
+            trigger: '.mkHero', start: 'bottom 70%',
+            onEnter: () => railRef.current.classList.add('on'),
+            onLeaveBack: () => railRef.current.classList.remove('on'),
           });
         }
 
@@ -159,9 +175,10 @@ export default function Home() {
       {/* ------------------------------------------------------------ HERO */}
       <header className="mkHero">
         <div className="mkWrap mkHeroGrid">
+          <div className="mkHeroCopy">
           <h1 className="mkH1">
             Speak your language.<br />
-            Be heard in <MorphWord />.
+            Be heard in <MorphWord />
           </h1>
           <p className="mkSub">
             Live two-way translation on your Zoom, Meet and Teams calls. They
@@ -179,16 +196,17 @@ export default function Home() {
             Speech, translation and voice all run on this machine. Your call
             audio never leaves it.
           </p>
-        </div>
-        <div className="mkWrap mkHeroStage">
-          <div className="mkStageInner" ref={stageRef}>
-            <CallWindow mode="loop" />
+          </div>
+          <div className="mkHeroStage">
+            <div className="mkStageInner" ref={stageRef}>
+              <CallWindow />
+            </div>
           </div>
         </div>
       </header>
 
       {/* Fixed, and rendered once: it is the clock for the whole page. */}
-      <aside className="mkRail" aria-label="Where you are in the call">
+      <aside className="mkRail" ref={railRef} aria-label="Where you are in the call">
         <ol>
           <span className="mkRailFill" ref={railFillRef} aria-hidden="true" />
           {MOMENTS.map((m, i) => (
