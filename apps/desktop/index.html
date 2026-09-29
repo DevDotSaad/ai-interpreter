@@ -91,9 +91,39 @@
   #pairnote { grid-column: 1 / -1; font-size: 11px; }
   #pairnote.bad { color: var(--bad); }
   #pairnote.warn { color: var(--warn); }
-  #settings .toggles { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-  #settings label.t { display: flex; gap: 5px; align-items: center; color: var(--fg);
-                      white-space: nowrap; }
+  #settings .toggles { display: flex; gap: 6px; align-items: center; }
+  /* Icon toggles. "On" has to be unmistakable at a glance without a word next to
+     it, so it is a filled accent chip, not a tinted outline. */
+  button.t { display: inline-flex; align-items: center; justify-content: center;
+             width: 30px; height: 26px; padding: 0; border-radius: 6px;
+             border: 1px solid var(--line); background: transparent;
+             color: var(--muted); cursor: pointer; }
+  button.t:hover { border-color: var(--accent); color: var(--fg); }
+  button.t.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.t:disabled { opacity: .45; cursor: default; }
+  button.t svg { width: 15px; height: 15px; }
+
+  /* Header icon buttons: view switch and New call. */
+  header button, #strip button { white-space: nowrap; }
+  button.ico { display: inline-flex; align-items: center; justify-content: center;
+               width: 26px; height: 22px; padding: 0; color: var(--muted); }
+  button.ico:hover:not(:disabled) { color: var(--fg); }
+  #strip button.ico { color: var(--fg); opacity: .75; }
+  #strip button.ico:hover { opacity: 1; }
+  button.ico svg { width: 14px; height: 14px; }
+
+  /* The detected output device, as an icon. Never a control. */
+  .ep { display: inline-flex; align-items: center; color: var(--muted); }
+  .ep svg { width: 14px; height: 14px; }
+
+  .rdy { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
+  .rdy svg { width: 16px; height: 16px; }
+  .empty { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  #saved { color: var(--accent); white-space: nowrap; }
+  #saved a { color: var(--accent); }
+  #devices svg { width: 13px; height: 13px; vertical-align: -2px; }
+  #devices .dv { margin-left: 7px; color: var(--muted); }
+  #devices .dv.bad { color: var(--bad); }
   .meters { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px;
             padding: 6px 10px; font-size: 10px; color: var(--muted); align-items: center; }
   .bar { height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; }
@@ -103,9 +133,10 @@
               flex-direction: column; gap: 10px; }
   .caption { border-left: 2px solid var(--accent); padding-left: 9px; }
   .caption.outgoing { border-left-color: var(--muted); }
-  .who { font-size: 10px; letter-spacing: .04em; text-transform: uppercase;
+  .caption .who { font-size: 10px; letter-spacing: .04em; text-transform: uppercase;
          color: var(--accent); margin-bottom: 1px; }
   .caption.outgoing .who { color: var(--muted); }
+  #account .who { font-size: 11px; }
   /* The translation is the thing being read, mid-call, at a glance. The source
      is there to check against, so it stays quiet underneath. */
   .translated { font-size: 19px; font-weight: 600; line-height: 1.35;
@@ -128,9 +159,21 @@
      background, so what is left floats over Zoom rather than sitting in a box
      on top of it.
      ====================================================================== */
-  body.live { background: transparent; }
-  body.live #idle { display: none; }
+  /* TWO LIVE VIEWS, chosen by the user and remembered.
+     Float is the original: the panel disappears, a strip and cards float over
+     the call. Panel keeps the whole panel up and puts the captions in its body -
+     which is what you want on a second monitor, or while setting a call up, and
+     what a first-time user expects to happen when they press Start.
+     Panel is the default. Switching is CSS plus a window resize; the worker is
+     never told, so a switch mid-call cannot interrupt the session. */
+  body.live.vfloat { background: transparent; }
+  body.live.vfloat #idle { display: none; }
+  body.live.vpanel #strip, body.live.vpanel #stage { display: none; }
   body:not(.live) #strip, body:not(.live) #stage { display: none; }
+  /* In Panel view the meters and the transcript are the live surface; the
+     settings above them are not editable mid-call anyway, so they dim. */
+  body.live.vpanel #settings { opacity: .5; }
+  body.live.vpanel #captions { background: rgba(255,255,255,0.02); }
 
   /* Drag handle for the whole band: the user puts it where their call is not.
      cursor:move is the only affordance a frameless strip can offer. */
@@ -238,6 +281,10 @@
              gap: 6px; align-items: center; font-size: 11px; color: var(--muted); }
   #account input { flex: 1; min-width: 0; font-size: 11px; padding: 3px 6px; }
   #account button { font-size: 11px; padding: 3px 8px; }
+  #account .avatar { flex: none; width: 20px; height: 20px; border-radius: 50%;
+                     background: var(--accent); color: #fff; font-size: 9.5px;
+                     font-weight: 700; letter-spacing: .02em;
+                     display: inline-flex; align-items: center; justify-content: center; }
   #account .who { color: var(--fg); overflow: hidden; text-overflow: ellipsis;
                   white-space: nowrap; }
   #account .spacer { flex: 1; }
@@ -284,10 +331,11 @@
   <!-- Informational only. There is deliberately no control here: the product
        detects the output device and adapts, because a demo on a big screen with
        speakers has to work with nobody having set anything. -->
-  <span id="stripOut" title="Detected from your output device"></span>
+  <span id="stripOut" class="ep" title="Detected from your output device"></span>
   <span class="spacer"></span>
+  <button id="stripView" class="ico" title="Switch view"></button>
   <button id="stripPause" title="Stop transcribing and speaking until you resume">Pause</button>
-  <button id="stripStop">Stop</button>
+  <button id="stripStop">Stop &amp; save</button>
   <button id="stripMore" title="Settings">&#8943;</button>
 </div>
 
@@ -307,7 +355,10 @@
   <span id="dot"></span>
   <strong id="pair">French → English</strong>
   <span id="state">idle</span>
+  <span id="panelOut" class="ep" title="Detected from your output device"></span>
   <span class="spacer"></span>
+  <button id="panelNew" class="ico" title="New call — clear the transcript and the clock"></button>
+  <button id="panelView" class="ico" title="Switch view"></button>
   <button id="go">Start</button>
   <button id="min">–</button>
   <button id="x">×</button>
@@ -323,12 +374,17 @@
   <span>They speak</span><div class="combo" id="theirs"></div>
   <span>You speak</span><div class="combo" id="yours"></div>
   <span>Names</span>
-  <input id="glossary" placeholder="AWS, Azure, Kubernetes — acronyms that will come up">
+  <input id="glossary" placeholder="Names to keep: AWS, Azure…">
   <span></span>
+  <!-- Three icon toggles rather than three labelled checkboxes. The labels said
+       more than the icons do, and said it every second of every call. -->
   <div class="toggles">
-    <label class="t"><input type="checkbox" id="speak" checked> Speak aloud</label>
-    <label class="t"><input type="checkbox" id="mic" checked> Capture mic</label>
-    <label class="t"><input type="checkbox" id="monitor"> Monitor outgoing</label>
+    <button class="t on" id="speak" aria-pressed="true"
+            title="Speak the translation aloud to you"></button>
+    <button class="t on" id="mic" aria-pressed="true"
+            title="Capture your microphone"></button>
+    <button class="t" id="monitor" aria-pressed="false"
+            title="Monitor outgoing — hear what the far end is being sent"></button>
   </div>
   <div id="pairnote"></div>
 </div>
@@ -340,10 +396,20 @@
   <span>your mic</span><div class="bar"><div id="micfill"></div></div>
 </div>
 
-<div id="captions"><div class="empty" id="empty">Press Start, then play or join a call.
-  Their speech is captioned and spoken to you; yours is translated into the
-  virtual cable they hear as a microphone.</div></div>
-<footer><span id="stats">no segments yet</span><span class="spacer"></span><span id="devices"></span></footer>
+<!-- In Panel view the captions render here during the call, so this body is the
+     live surface rather than a placeholder to be replaced. -->
+<div id="captions"><div class="empty" id="empty">
+  <span class="rdy" id="readyIcons"></span>
+  <span>Ready</span>
+</div></div>
+<footer>
+  <span id="stats">no segments yet</span>
+  <span id="saved"></span>
+  <span class="spacer"></span>
+  <!-- Device names are long, change per machine, and matter only when something
+       is wrong. Icons by default, the full text on hover. -->
+  <span id="devices" title=""></span>
+</footer>
 </div><!-- /idle -->
 
 <script>
@@ -352,6 +418,36 @@ const api = window.interpreter;
 const SITE_URL = "https://interpreter.example";  // TODO: real site once STEP 4 is deployed          // absent when opened in a plain browser
 let running = false, segments = 0;
 let pairs = {}, langs = {}, direction = "incoming", theirLang = "fr", yourLang = "en";
+
+/* ------------------------------------------------------------------- icons
+   Lucide paths, inlined. Not loaded from a CDN: this is a fully-local product
+   and the overlay has to draw itself on a machine with no network. Lucide is
+   ISC-licensed, 24x24, stroke 2, round caps - kept verbatim so they stay
+   recognisable next to the same icons anywhere else. */
+const ICONS = {
+  mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>'
+     + '<path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>',
+  speaker: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>'
+         + '<path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+  headphones: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7'
+            + 'a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>'
+         + '<path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  panel: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/>',
+  float: '<path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/>'
+       + '<rect width="10" height="7" x="12" y="13" rx="2"/>',
+  monitor: '<path d="M4 12a1 1 0 0 1-1-1 9 9 0 0 1 18 0 1 1 0 0 1-1 1"/>'
+         + '<path d="M3 11v5a2 2 0 0 0 2 2h1a1 1 0 0 0 1-1v-4a1 1 0 0 0-1-1H3z"/>'
+         + '<path d="M21 11v5a2 2 0 0 1-2 2h-1a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h3z"/>',
+};
+
+function svg(name) {
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+       + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+       + (ICONS[name] || "") + '</svg>';
+}
+
+function setIcon(el, name) { if (el) el.innerHTML = svg(name); }
 
 function setState(text, cls) {
   $("state").textContent = text;
@@ -444,7 +540,8 @@ function addNotice(text, bad) {
 
 function setRunning(on) {
   running = on;
-  $("go").textContent = on ? "Stop" : "Start";
+  $("go").textContent = on ? "Stop & save" : "Start";
+  $("panelNew").disabled = on;      // a new call cannot start inside this one
   $("go").disabled = false;
   for (const el of [theirCombo.button, yourCombo.button, $("glossary"),
                     $("speak"), $("mic"), $("monitor"),
@@ -453,15 +550,148 @@ function setRunning(on) {
   }
 }
 
+/* ------------------------------------------------------------- icon toggles
+   Buttons rather than checkboxes, so state lives in aria-pressed. Persisted:
+   whether you want to hear the translation is a property of your desk. */
+const TOGGLES = { speak: "speaker", mic: "mic", monitor: "monitor" };
+
+function toggled(id) { return $(id).getAttribute("aria-pressed") === "true"; }
+
+function setToggle(id, on) {
+  const b = $(id);
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+  b.classList.toggle("on", !!on);
+  try { localStorage.setItem("tg." + id, on ? "1" : "0"); } catch (e) { /* private mode */ }
+}
+
+(function initToggles() {
+  const defaults = { speak: true, mic: true, monitor: false };
+  for (const [id, icon] of Object.entries(TOGGLES)) {
+    setIcon($(id), icon);
+    let on = defaults[id];
+    try {
+      const v = localStorage.getItem("tg." + id);
+      if (v !== null) on = v === "1";
+    } catch (e) { /* private mode */ }
+    setToggle(id, on);
+    $(id).onclick = () => { if (!$(id).disabled) setToggle(id, !toggled(id)); };
+  }
+})();
+
+/* --------------------------------------------------------------- stop & save */
+async function stopAndSave() {
+  $("go").disabled = true;
+  $("saved").textContent = "Saving…";
+  const elapsed = liveStartedAt ? Date.now() - liveStartedAt : 0;
+  const segs = segments;
+  const r = await api.stop();
+  if (!r || r.ok === false) {
+    $("saved").textContent = "";
+    addNotice((r && r.error) || "Could not stop the session.", true);
+    $("go").disabled = false;
+    return;
+  }
+  // The worker writes the usage record on its way out, so the sync can only run
+  // after stop() has returned - otherwise there is nothing on disk to send.
+  const mins = Math.max(1, Math.round(elapsed / 60000));
+  let line = `Saved · ${mins}m · ${segs} segment${segs === 1 ? "" : "s"}`;
+  try {
+    const s = await api.syncUsage();
+    const sent = (s.events || []).some((e) => e.state === "done");
+    $("saved").innerHTML = "";
+    if (s.ok && sent) {
+      $("saved").append(esc(line + " · "));
+      const a = document.createElement("a");
+      a.href = "#"; a.textContent = "view in dashboard";
+      a.onclick = (e) => { e.preventDefault(); api.openUrl(SITE_URL + "/history"); };
+      $("saved").append(a);
+    } else {
+      $("saved").textContent = "Saved on this computer, will sync";
+    }
+  } catch (e) {
+    $("saved").textContent = "Saved on this computer, will sync";
+  }
+  renderAccount();
+}
+
+/* ----------------------------------------------------------------- new call */
+function newCall() {
+  if (running) return;                       // never mid-call
+  segments = 0;
+  liveStartedAt = null;
+  $("captions").innerHTML =
+    '<div class="empty" id="empty"><span class="rdy" id="readyIcons"></span><span>Ready</span></div>';
+  paintReady();
+  $("cardsThem").innerHTML = "";
+  $("cardsYou").innerHTML = "";
+  $("stats").textContent = "no segments yet";
+  $("saved").textContent = "";
+  $("stripTime").textContent = "00:00";
+  $("notices") && ($("notices").innerHTML = "");
+  // Languages, direction and the toggles are deliberately untouched: the next
+  // call is almost always the same pair of people.
+}
+
+function paintReady() {
+  const host = $("readyIcons");
+  if (host) host.innerHTML = svg("mic") + svg("speaker");
+}
+
+/* ------------------------------------------------------------- output device
+   An icon, not a word, and in both views. Detected - there is no control here
+   and there must never be one. */
 function showEndpoint(ev) {
-  const el = $("stripOut");
-  if (!el) return;
-  el.textContent = ev.kind === "headphones" ? "headphones" : "speakers";
-  el.title = `Detected: ${ev.device} (${ev.form_factor}` +
-             `${ev.bluetooth ? ", Bluetooth" : ""}). ` +
-             (ev.kind === "headphones"
-               ? "The translation is not in the room, so your microphone hears only you."
-               : "The translation is in the room; its echo is cancelled off your microphone.");
+  const hp = ev.kind === "headphones";
+  const tip = `${ev.device} — ${ev.form_factor}${ev.bluetooth ? ", Bluetooth" : ""}. ` +
+    (hp ? "On your head, so your microphone hears only you."
+        : "In the room; its echo is cancelled off your microphone.");
+  for (const id of ["stripOut", "panelOut"]) {
+    const el = $(id);
+    if (!el) continue;
+    setIcon(el, hp ? "headphones" : "speaker");
+    el.title = tip;
+  }
+}
+
+/* --------------------------------------------------------------- view modes
+   Persisted per machine. Panel is the default: a first-time user pressing Start
+   expects the window they are looking at to start showing captions, not to
+   vanish and be replaced by something floating elsewhere on the screen. */
+const VIEWS = ["panel", "float"];
+let viewMode = "panel";
+
+function readViewMode() {
+  try {
+    const v = localStorage.getItem("viewMode");
+    if (VIEWS.includes(v)) return v;
+  } catch (e) { /* private mode */ }
+  return "panel";
+}
+
+async function applyViewMode(mode, { resize = true } = {}) {
+  viewMode = VIEWS.includes(mode) ? mode : "panel";
+  try { localStorage.setItem("viewMode", viewMode); } catch (e) { /* private mode */ }
+  document.body.classList.toggle("vpanel", viewMode === "panel");
+  document.body.classList.toggle("vfloat", viewMode === "float");
+  // The button offers the OTHER view, and says so.
+  for (const id of ["stripView", "panelView"]) {
+    const b = $(id);
+    if (!b) continue;
+    setIcon(b, viewMode === "panel" ? "float" : "panel");
+    b.title = viewMode === "panel"
+      ? "Switch to floating captions over the call"
+      : "Switch to the full panel";
+  }
+  if (!resize || !running) return;
+  // Only the window geometry changes. The worker is never told, so switching
+  // mid-call cannot end the session.
+  if (viewMode === "float") {
+    await api.liveMode({ live: true, both: direction === "both" });
+    api.clickThrough(true);
+  } else {
+    api.clickThrough(false);
+    await api.liveMode({ live: false });
+  }
 }
 
 function handle(ev) {
@@ -484,9 +714,9 @@ function handle(ev) {
         // the Windows default output, so this changes under you if the user
         // switches to a headset.
         const what = ev.state === "cable" ? "cable" : ev.component;
-        $("devices").textContent += ($("devices").textContent ? " · " : "") +
-          `${what}: ${ev.device}`;
+        addDevice(what, ev.device);
       }
+      else if (ev.state === "endpoint_error") { /* handled by the error branch */ }
       else if (ev.state === "model_loaded") setState(`${ev.component} ready (${Math.round(ev.ms)}ms)`);
       else if (ev.state === "starting") setState("starting…");
       else if (ev.state === "stopped" || ev.state === "exited") {
@@ -548,6 +778,30 @@ for (const b of $("dirseg").querySelectorAll("button")) {
   };
 }
 
+/* The status bar carried three long device names. They matter only when
+   something is wrong, so they are icons now and the names live in the tooltip
+   of the whole bar. */
+const DEVICE_ICONS = { system: "speaker", cable: "float", mic: "mic" };
+let deviceList = [];
+
+function clearDevices() {
+  deviceList = [];
+  $("devices").innerHTML = "";
+  $("devices").title = "";
+}
+
+function addDevice(role, name) {
+  deviceList.push(`${role}: ${name}`);
+  const el = document.createElement("span");
+  el.className = "dv";
+  el.innerHTML = svg(DEVICE_ICONS[role] || "speaker");
+  el.title = `${role}: ${name}`;
+  $("devices").append(el);
+  // String.fromCharCode(10), not an escape: a backslash-n written through a
+  // patch script has turned into a real newline in this repo five times now.
+  $("devices").title = deviceList.join(String.fromCharCode(10));
+}
+
 async function loadDevices() {
   const r = await api.devices();
   if (!r.ok) return addNotice(r.error, true);
@@ -556,7 +810,7 @@ async function loadDevices() {
     if (ev.type === "device") {
       const role = ev.role === "system_audio" ? "system"
                  : ev.role === "cable_out" ? "cable" : "mic";
-      seen.push(`${role}: ${ev.name}`);
+      seen.push([role, ev.name]);
     } else if (ev.type === "language_pair") {
       pairs[`${ev.from}|${ev.to}`] = ev;
       langs[ev.from] = ev.from_name;
@@ -565,23 +819,24 @@ async function loadDevices() {
       addNotice(`${ev.component}: ${ev.message}`, true);
     }
   }
-  $("devices").textContent = seen.join(" · ");
+  clearDevices();
+  for (const [role, name] of seen) addDevice(role, name);
   refresh();
 }
 
 $("go").onclick = async () => {
   if (!api) return addNotice("Not running inside the desktop app.", true);
   $("go").disabled = true;
-  if (running) { await api.stop(); return; }
+  if (running) { await stopAndSave(); return; }
   setState("starting…");
-  $("devices").textContent = "";
+  clearDevices();
   const r = await api.start({
     direction,
     from: theirLang, to: yourLang,          // incoming: them -> you
     outFrom: yourLang, outTo: theirLang,    // outgoing: you -> them
-    monitor: $("monitor").checked,
-    noSpeak: !$("speak").checked,
-    noMic: !$("mic").checked,
+    monitor: toggled("monitor"),
+    noSpeak: !toggled("speak"),
+    noMic: !toggled("mic"),
     glossary: $("glossary").value.trim(),
   });
   if (!r.ok) { setState("error", "error"); addNotice(r.error, true); $("go").disabled = false; }
@@ -589,9 +844,35 @@ $("go").onclick = async () => {
 };
 $("min").onclick = () => api?.minimize();
 $("x").onclick = () => (api ? api.close() : window.close());
+$("panelNew").onclick = () => newCall();
+$("panelView").onclick = () => applyViewMode(viewMode === "panel" ? "float" : "panel");
+$("stripView").onclick = () => applyViewMode(viewMode === "panel" ? "float" : "panel");
+
+(function initChrome() {
+  setIcon($("panelNew"), "refresh");
+  paintReady();
+  // No resize on load: nothing is running, so there is no window to move.
+  applyViewMode(readViewMode(), { resize: false });
+})();
 
 /* ------------------------------------------------------------------ account */
 function esc(t) { const d = document.createElement("span"); d.textContent = t; return d; }
+
+function initials(email) {
+  const local = String(email || "?").split("@")[0];
+  const parts = local.split(/[._-]+/).filter(Boolean);
+  const s = parts.length > 1 ? parts[0][0] + parts[1][0] : local.slice(0, 2);
+  return s.toUpperCase();
+}
+
+function shortEmail(email, max = 22) {
+  const e = String(email || "");
+  if (e.length <= max) return e;
+  const [local, domain] = e.split("@");
+  if (!domain) return e.slice(0, max - 1) + "…";
+  const keep = Math.max(1, max - domain.length - 2);
+  return local.slice(0, keep) + "…@" + domain;
+}
 
 /** The theme switch lives with the account, not with the call controls. */
 function themeSwitch() {
@@ -615,8 +896,16 @@ async function renderAccount() {
     return;
   }
   if (st.signedIn) {
-    const who = esc("signed in as " + st.email);
+    // Initials and a truncated address. "SIGNED IN AS you@example.com" spent a
+    // whole line telling the user something they already know.
+    const av = document.createElement("span");
+    av.className = "avatar";
+    av.textContent = initials(st.email);
+    av.title = st.email;
+    box.append(av);
+    const who = esc(shortEmail(st.email));
     who.className = "who";
+    who.title = st.email;
     box.append(who);
     const sp = document.createElement("span"); sp.className = "spacer"; box.append(sp);
     if (st.pending) {
@@ -716,6 +1005,7 @@ async function enterLive() {
   document.body.classList.toggle("both", both);
   document.body.classList.add("live");
   setPaused(false);
+  $("saved").textContent = "";
   $("cardsThem").innerHTML = "";
   $("cardsYou").innerHTML = "";
   const arrow = both ? "⇄" : "→";
@@ -728,8 +1018,11 @@ async function enterLive() {
   liveTimer = setInterval(() => {
     if (!paused) $("stripTime").textContent = fmtElapsed(Date.now() - liveStartedAt);
   }, 1000);
-  await api.liveMode({ live: true, both });
-  api.clickThrough(true);
+  // Float takes over the screen; Panel leaves the window exactly where it is.
+  if (viewMode === "float") {
+    await api.liveMode({ live: true, both });
+    api.clickThrough(true);
+  }
 }
 
 async function exitLive() {
@@ -744,7 +1037,9 @@ async function exitLive() {
 // wide band in live mode and most of it is empty; swallowing clicks meant for
 // the call underneath would make the overlay worse than useless.
 document.addEventListener("mousemove", (e) => {
-  if (!document.body.classList.contains("live")) return;
+  // Float only. In Panel view the window is an ordinary panel and every part of
+  // it is meant to be clickable.
+  if (!document.body.classList.contains("live") || viewMode !== "float") return;
   const el = document.elementFromPoint(e.clientX, e.clientY);
   api.clickThrough(!(el && el.closest("#strip, .card")));
 });
@@ -759,7 +1054,7 @@ $("stripPause").onclick = async () => {
   if (r && r.ok) setPaused(want);
   else addNotice(`Could not ${want ? "pause" : "resume"}: ${(r && r.error) || "no reply"}`, true);
 };
-$("stripStop").onclick = async () => { await api.stop(); };
+$("stripStop").onclick = () => stopAndSave();
 // Settings without ending the call: drop back to the panel, leave the worker
 // running. Start is already a Stop button while it runs.
 $("stripMore").onclick = async () => { await exitLive(); };
@@ -900,19 +1195,45 @@ async function initGate() {
   showForm();
 }
 
-if (api) {
+// --demo has to win over the bridge, not lose to it. Inside Electron `api` is
+// always defined, so the fixture branch below was unreachable there and the
+// documented "--demo on the command line" did nothing at all: the app just
+// started normally and waited for a worker.
+const DEMO = new URLSearchParams(location.search).has("demo");
+
+if (api && !DEMO) {
   api.onEvent((ev) => { if (ev.type === "usage") renderAccount(); });
   api.onEvent(handle);
   initGate();
   api.onLog((line) => console.log("[worker]", line));
   loadDevices();
-} else if (new URLSearchParams(location.search).has("demo")) {
+} else if (DEMO) {
   // FIXTURES. The only path in this window that shows text nobody said, and it
   // exists for screenshots: --demo on the command line, or ?demo=1 in a
   // browser. Without it an overlay with no worker shows an empty shell, which
   // is the truth.
-  setState("preview — not connected to the worker");
-  $("account").textContent = "account strip appears here when the app is running";
+  setState("preview");
+  // A realistic account strip, so a screenshot shows the avatar treatment rather
+  // than a sentence explaining that the strip is missing.
+  const q = new URLSearchParams(location.search);
+  (function fakeAccount() {
+    const box = $("account");
+    box.innerHTML = "";
+    const av = document.createElement("span");
+    av.className = "avatar";
+    av.textContent = initials("waseem.engetic@gmail.com");
+    box.append(av);
+    const who = esc(shortEmail("waseem.engetic@gmail.com"));
+    who.className = "who";
+    box.append(who);
+    const sp = document.createElement("span"); sp.className = "spacer"; box.append(sp);
+    box.append(themeSwitch());
+  })();
+  showEndpoint({ kind: q.get("ep") === "headphones" ? "headphones" : "speakers",
+                 device: q.get("ep") === "headphones"
+                   ? "Headphones (Realtek(R) Audio)" : "Speakers (Realtek(R) Audio)",
+                 form_factor: q.get("ep") === "headphones" ? "Headphones" : "Speakers",
+                 bluetooth: false });
   for (const [a, b, st, note] of [
     ["fr", "en", "ok", ""], ["en", "fr", "ok", ""], ["ar", "en", "ok", ""],
     ["en", "ar", "review", "English->Arabic needs the glossary."],
@@ -928,17 +1249,18 @@ if (api) {
                            status: st, note };
     langs[a] = names[a]; langs[b] = names[b];
   }
-  $("devices").textContent = "system: Speakers (Realtek(R) Audio) [Loopback] · "
-                           + "cable: CABLE Input (VB-Audio Virtual Cable)";
+  clearDevices();
+  addDevice("system", "Speakers (Realtek(R) Audio) [Loopback]");
+  addDevice("cable", "CABLE Input (VB-Audio Virtual Cable)");
   refresh();
-  addCaption({
+  if (!q.has("clean")) addCaption({
     direction: "incoming",
     translated_text: "The client said the deployment must be pushed to AWS by Friday.",
     source_text: "Le client a dit que le déploiement doit être poussé sur AWS d'ici vendredi.",
     audio_seconds: 4.7, timing_ms: { stt: 980, translate: 120, tts: 640 }, spoken: true,
     warnings: [],
   });
-  addCaption({
+  if (!q.has("clean")) addCaption({
     direction: "outgoing",
     translated_text: "Pouvons-nous passer la réunion à 3 heures demain après-midi ?",
     source_text: "Can we move the meeting to three o'clock tomorrow afternoon?",
@@ -946,6 +1268,38 @@ if (api) {
     warnings: [],
   });
   level("sysfill", -28); level("micfill", -41);
+  // ?live=panel or ?live=float paints a call in progress without a worker, so
+  // both views can be photographed in the state a user would actually see.
+  const live = q.get("live");
+  if (live === "panel" || live === "float") {
+    direction = "both";
+    document.body.classList.add("live", "both");
+    setRunning(true);
+    // Under Electron, let Float take the real band geometry: the point of the
+    // screenshot is the window shape as much as the contents.
+    applyViewMode(live, { resize: !!api });
+    $("stripPair").textContent = "FR ⇄ EN";
+    $("stripTime").textContent = "04:12";
+    $("stats").textContent = "6 segments · 38s of audio";
+    for (const ev of [
+      { direction: "incoming",
+        translated_text: "The client said the deployment must be pushed to AWS by Friday.",
+        source_text: "Le client a dit que le déploiement doit être poussé sur AWS d'ici vendredi." },
+      { direction: "outgoing",
+        translated_text: "Pouvons-nous passer la réunion à 3 heures demain après-midi ?",
+        source_text: "Can we move the meeting to three o'clock tomorrow afternoon?" },
+      { direction: "incoming",
+        translated_text: "That works. I will send the revised schedule this afternoon.",
+        source_text: "Cela fonctionne. J'enverrai le calendrier révisé cet après-midi." },
+    ]) addLiveCard(ev);
+  }
+  if (q.get("saved")) {
+    $("saved").innerHTML = "";
+    $("saved").append(esc("Saved · 12m · 34 segments · "));
+    const a = document.createElement("a");
+    a.href = "#"; a.textContent = "view in dashboard";
+    $("saved").append(a);
+  }
 } else {
   // No Electron bridge and no --demo: say what this is instead of rendering a
   // dead panel that looks like a bug.

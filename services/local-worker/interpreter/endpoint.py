@@ -81,28 +81,65 @@ class Endpoint:
                 and other.form_factor == self.form_factor)
 
 
+def _query() -> Endpoint:
+    from pycaw.pycaw import AudioUtilities
+    dev = AudioUtilities.GetSpeakers()
+    props = dev.properties or {}
+    ff = props.get(PK_FORM_FACTOR)
+    return Endpoint(name=str(dev.FriendlyName),
+                    form_factor=int(ff) if isinstance(ff, int) else None,
+                    enumerator=str(props.get(PK_ENUMERATOR) or ""))
+
+
 def read() -> Endpoint:
-    """Ask Core Audio. Never raises: a failure here must not stop a call."""
+    """Ask Core Audio. Never raises: a failure here must not stop a call.
+
+    Initialises COM and retries once if the calling thread has not done it. This
+    is not defensive padding - it is the bug that froze endpoint detection for a
+    whole session: every poll on the watcher thread failed with "CoInitialize has
+    not been called", and because a failed read looks like "form factor unknown",
+    which maps to speakers, unplugging a headset was never noticed.
+    """
     try:
-        from pycaw.pycaw import AudioUtilities
-        dev = AudioUtilities.GetSpeakers()
-        props = dev.properties or {}
-        ff = props.get(PK_FORM_FACTOR)
-        return Endpoint(name=str(dev.FriendlyName),
-                        form_factor=int(ff) if isinstance(ff, int) else None,
-                        enumerator=str(props.get(PK_ENUMERATOR) or ""))
+        return _query()
+    except OSError as e:
+        if "CoInitialize" not in str(e):
+            return Endpoint(error=f"{type(e).__name__}: {e}")
+        try:
+            import comtypes
+            comtypes.CoInitialize()
+            return _query()
+        except Exception as e2:
+            return Endpoint(error=f"{type(e2).__name__}: {e2}")
     except Exception as e:
         # Unknown means "assume the sound is in the room", which is the safe half.
         return Endpoint(error=f"{type(e).__name__}: {e}")
 
 
 class Watcher:
-    """Polls the default endpoint and calls back when it changes."""
+    """Polls the default endpoint and calls back when it changes.
 
-    def __init__(self, on_change, interval: float = 2.0):
+    COM must be initialised on THIS thread. Without it every poll failed with
+    "CoInitialize has not been called", `read()` caught it and returned an
+    endpoint with no form factor, and the detection simply froze at whatever the
+    main thread had read at startup - so plugging a headset in was noticed and
+    unplugging it never was. The failure was invisible because this loop used to
+    swallow exceptions without a word.
+
+    An errored read is now treated as "no news", not as a change. A COM hiccup
+    must not be able to flip the endpoint - and therefore the echo guard - to
+    its default. The error is reported once, so a silent freeze cannot happen
+    again.
+    """
+
+    def __init__(self, on_change, interval: float = 2.0, on_error=None):
         self.on_change = on_change
+        self.on_error = on_error
         self.interval = interval
         self.current = read()
+        self.reads = 0
+        self.failed_reads = 0
+        self._reported_error: str | None = None
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -111,17 +148,46 @@ class Watcher:
         self._thread.start()
 
     def _loop(self) -> None:
-        while not self._stop.wait(self.interval):
+        import comtypes
+        try:
+            comtypes.CoInitialize()
+        except Exception:
+            pass                               # already initialised is fine
+        try:
+            while not self._stop.wait(self.interval):
+                self._poll()
+        finally:
             try:
-                now = read()
+                comtypes.CoUninitialize()
             except Exception:
-                continue                       # never let this thread die
-            if now != self.current:
-                self.current = now
-                try:
-                    self.on_change(now)
-                except Exception:
-                    pass
+                pass
+
+    def _poll(self) -> None:
+        try:
+            now = read()
+        except Exception as e:                  # never let this thread die
+            self._fail(f"{type(e).__name__}: {e}")
+            return
+        self.reads += 1
+        if now.error:
+            self._fail(now.error)
+            return
+        if now != self.current:
+            self.current = now
+            try:
+                self.on_change(now)
+            except Exception:
+                pass
+
+    def _fail(self, message: str) -> None:
+        """A read we could not trust. Keep the last known good value."""
+        self.failed_reads += 1
+        if self.on_error is not None and message != self._reported_error:
+            self._reported_error = message
+            try:
+                self.on_error(message)
+            except Exception:
+                pass
 
     def stop(self) -> None:
         self._stop.set()

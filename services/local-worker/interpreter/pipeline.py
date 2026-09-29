@@ -233,7 +233,10 @@ class Pipeline:
             self.cleaner = MicCleaner(self.reference)
         self.emit(self.endpoint.as_event())
         if self.cfg.force_endpoint is None:
-            self._watcher = endpoint.Watcher(self._endpoint_changed)
+            self._watcher = endpoint.Watcher(
+                self._endpoint_changed,
+                on_error=lambda m: self.emit({"type": "error", "component": "endpoint",
+                                              "message": m}))
             self._watcher.start()
         # Outgoing needs the microphone whether or not the level meter was asked
         # for; incoming-only does not need to hold the loopback open.

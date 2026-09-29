@@ -22,6 +22,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 from interpreter import endpoint as ep                                # noqa: E402
 
+_orig_read = ep.read          # the monkeypatching below replaces it
+
 PASS = FAIL = 0
 
 
@@ -85,6 +87,52 @@ time.sleep(0.45)
 w.stop()
 check("one change reported, not two", len(seen), 1)
 check("and it is the headset", seen[0].kind if seen else None, "headphones")
+
+print("\nplug in, unplug, plug in again - the sequence that was broken")
+# Unplugging was never noticed. Every poll failed with "CoInitialize has not been
+# called" on the watcher's own thread, read() turned that into an endpoint with no
+# form factor, and no form factor means speakers - so the detection froze at
+# whatever the main thread had read at startup and never moved again.
+SPK = ep.Endpoint(name="Speakers (Realtek(R) Audio)", form_factor=1, enumerator="INTELAUDIO")
+HP = ep.Endpoint(name="Headphones (Realtek(R) Audio)", form_factor=3, enumerator="INTELAUDIO")
+script = [SPK, SPK, HP, HP, HP, SPK, SPK, HP, HP]
+ep.read = lambda: script.pop(0) if script else SPK
+moves = []
+w3 = ep.Watcher(on_change=lambda e: moves.append(e.kind), interval=0.02)
+w3.start()
+for _ in range(80):
+    if len(moves) >= 3 or not script:
+        break
+    time.sleep(0.02)
+time.sleep(0.15)
+w3.stop()
+check("three transitions seen, in order", moves[:3], ["headphones", "speakers", "headphones"])
+check("no read was rejected", w3.failed_reads, 0)
+
+print("\na read that FAILS must not be mistaken for a device change")
+# This is the actual defect: a failed read has no form factor, and no form factor
+# means speakers. Treating that as news would flip the echo guard on a COM hiccup.
+ep.read = lambda: ep.Endpoint(error="OSError: CoInitialize has not been called")
+flips, errs = [], []
+w4 = ep.Watcher(on_change=flips.append, on_error=errs.append, interval=0.02)
+w4.current = HP                                # we know we are on headphones
+w4.start()
+time.sleep(0.3)
+w4.stop()
+check("no change reported from failed reads", len(flips), 0)
+check("the last known good value is kept", w4.current.kind, "headphones")
+check("the failure is reported, once", len(errs), 1)
+check("and it says what went wrong", "CoInitialize" in (errs[0] if errs else ""), True)
+check("failures are counted", w4.failed_reads > 0, True)
+
+print("\nreading from a plain thread initialises COM rather than failing quietly")
+import threading as _th
+ep.read = _orig_read
+res = []
+t = _th.Thread(target=lambda: res.append(ep.read()))
+t.start(); t.join()
+check("a background-thread read succeeds", res[0].error, None)
+check("and returns a real form factor", isinstance(res[0].form_factor, int), True)
 
 print("\na callback that throws does not kill the watcher")
 ep.read = lambda: ep.Endpoint(name=f"dev{time.time():.2f}", form_factor=1)
