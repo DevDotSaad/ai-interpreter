@@ -1,6 +1,7 @@
 import './globals.css';
+import './marketing.css';
 import { Inter, Poppins, Source_Serif_4 } from 'next/font/google';
-import Rail from './components/Rail';
+import Shell from './components/Shell';
 
 // next/font downloads these at BUILD time and serves them from our own origin,
 // so a running page makes no request to Google. All three are SIL OFL.
@@ -28,10 +29,7 @@ export default function RootLayout({ children }) {
             so a first visit never flashes navy on its way to white. */}
         <script dangerouslySetInnerHTML={{ __html:
           `try{if(localStorage.getItem('web-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}` }} />
-        <div className="shell">
-          <Rail />
-          <div className="content"><main className="wrap">{children}</main></div>
-        </div>
+        <Shell>{children}</Shell>
       </body>
     </html>
   );

@@ -1013,7 +1013,7 @@ async function renderAccount() {
     out.onclick = async () => {
       await api.signOut();
       if (running) await api.stop();   // never keep listening for a signed-out user
-      setGateMode("in");
+      setGateMode();
       showGate(true);
     };
     box.append(sync, out, themeSwitch());
@@ -1024,20 +1024,18 @@ async function renderAccount() {
   const pw = document.createElement("input");
   pw.type = "password"; pw.placeholder = "password"; pw.id = "acctpw";
   const go = document.createElement("button"); go.textContent = "Sign in";
-  const up = document.createElement("button"); up.textContent = "Sign up";
-  const run = async (fn, label) => {
-    go.disabled = up.disabled = true;
-    const r = await fn({ email: email.value.trim(), password: pw.value });
-    go.disabled = up.disabled = false;
-    if (!r.ok) return addNotice(`${label} failed: ${r.error}`, true);
-    if (r.needsConfirmation) {
-      return addNotice(`Account created. Confirm ${r.email} from your inbox, ` +
-                       `then sign in — this project requires email confirmation.`);
-    }
+  // Creating an account is a website job now, here as in the gate.
+  const up = document.createElement("button"); up.textContent = "Create";
+  up.title = "Opens the website to create an account";
+  const run = async () => {
+    go.disabled = true;
+    const r = await api.signIn({ email: email.value.trim(), password: pw.value });
+    go.disabled = false;
+    if (!r.ok) return addNotice(`sign in failed: ${r.error}`, true);
     renderAccount();
   };
-  go.onclick = () => run(api.signIn, "sign in");
-  up.onclick = () => run(api.signUp, "sign up");
+  go.onclick = run;
+  up.onclick = () => api.openUrl(SITE_URL + "/signup");
   pw.onkeydown = (e) => { if (e.key === "Enter") go.click(); };
   box.append(email, pw, go, up, themeSwitch());
   if (st.pending) {
@@ -1177,13 +1175,14 @@ function applyTheme(t) {
 // Nothing else may run until there is a session: the worker, the sync and the
 // caption stream all assume one, and an app that fails once a call has started
 // is worse than one that refuses to open.
-// TODO (STEP 4, once the website exists): match SalesCoach — account creation
-// moves to the web and this overlay becomes sign-in only. "Create one" then
-// opens SITE_URL + "/signup" through openUrl (no href, same reason as
-// "Forgot password?": an href lets a middle-click open a second Electron
-// window with no preload, unprotected from screen sharing), and the in-gate
-// sign-up form, setGateMode("up") and the signUp IPC come out.
-let gateMode = "in";                       // "in" = sign in, "up" = sign up
+// SIGN-IN ONLY. Account creation lives on the website, as it does in the
+// shipped SalesCoach: "Create one" opens SITE_URL + "/signup" in the browser.
+// An installed app that can create accounts has to carry its own validation,
+// its own confirmation-email handling and its own error states for something a
+// person does exactly once - and it was a second place for that logic to drift.
+// No href on the link, same reason as "Forgot password?": an href lets a
+// middle-click open a second Electron window with no preload, unprotected from
+// screen sharing.
 
 function gateMsg(text, cls) {
   const m = $("gateMsg");
@@ -1196,24 +1195,15 @@ function showGate(on) {
   if (on) setTimeout(() => $("gateEmail").focus(), 120);
 }
 
-function setGateMode(mode) {
-  gateMode = mode;
-  const up = mode === "up";
-  $("gateTitle").textContent = up ? "Create an account" : "Sign in";
-  $("gateText").textContent = up
-    ? "Your usage is recorded against this account. Nothing you say is ever stored."
-    : "Use the same email and password as the website.";
-  $("gateGo").textContent = up ? "Create account" : "Sign in";
-  $("gatePassword").autocomplete = up ? "new-password" : "current-password";
-  $("gateAlt").innerHTML = up
-    ? 'Already have an account? <a id="gateSwap">Sign in</a>'
-    : 'No account? <a id="gateSwap">Create one</a> &middot; <a id="gateForgot">Forgot password?</a>';
-  $("gateSwap").onclick = () => { gateMsg(""); setGateMode(up ? "in" : "up"); };
-  // No href on purpose: with one, a middle-click opens a second Electron window
-  // - a copy of this page with no preload, and not hidden from screen sharing.
-  if ($("gateForgot")) {
-    $("gateForgot").onclick = () => api.openUrl(SITE_URL + "/forgot-password");
-  }
+function setGateMode() {
+  $("gateTitle").textContent = "Sign in";
+  $("gateText").textContent = "Use the same email and password as the website.";
+  $("gateGo").textContent = "Sign in";
+  $("gatePassword").autocomplete = "current-password";
+  $("gateAlt").innerHTML =
+    'No account? <a id="gateSwap">Create one</a> &middot; <a id="gateForgot">Forgot password?</a>';
+  $("gateSwap").onclick = () => api.openUrl(SITE_URL + "/signup");
+  $("gateForgot").onclick = () => api.openUrl(SITE_URL + "/forgot-password");
   gateMsg("");
 }
 
@@ -1222,17 +1212,10 @@ async function submitGate() {
   const password = $("gatePassword").value;
   if (!email || !password) return gateMsg("Enter an email and password.", "err");
   $("gateGo").disabled = true;
-  gateMsg(gateMode === "up" ? "Creating account…" : "Signing in…");
-  const r = gateMode === "up"
-    ? await api.signUp({ email, password })
-    : await api.signIn({ email, password });
+  gateMsg("Signing in…");
+  const r = await api.signIn({ email, password });
   $("gateGo").disabled = false;
   if (!r.ok) return gateMsg(r.error, "err");
-  // Kept for when email confirmation is turned back on before launch: with it
-  // off, sign-up returns a session and falls straight through to the app.
-  if (r.needsConfirmation) {
-    return gateMsg(`Account created. Confirm ${r.email} from your inbox, then sign in.`, "ok");
-  }
   $("gatePassword").value = "";
   showGate(false);
   await enterApp();
@@ -1271,11 +1254,10 @@ function showChecking() {
 
 function showForm() {
   $("gate").classList.remove("checking");
-  setGateMode(gateMode);
+  setGateMode();
 }
 
 async function initGate() {
-  gateMode = "in";
   showChecking();
   const st = await api.authStatus();
 

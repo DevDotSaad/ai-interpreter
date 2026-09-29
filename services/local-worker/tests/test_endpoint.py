@@ -27,6 +27,18 @@ _orig_read = ep.read          # the monkeypatching below replaces it
 PASS = FAIL = 0
 
 
+def wait_until(cond, timeout=5.0, step=0.02):
+    """Poll until cond() is true. Timing tests that sleep a fixed amount pass on
+    an idle machine and fail on a busy one, which wastes a real run chasing a
+    failure that is not in the product."""
+    end = time.time() + timeout
+    while time.time() < end:
+        if cond():
+            return True
+        time.sleep(step)
+    return False
+
+
 def check(label: str, got, want) -> None:
     global PASS, FAIL
     ok = got == want
@@ -117,7 +129,10 @@ flips, errs = [], []
 w4 = ep.Watcher(on_change=flips.append, on_error=errs.append, interval=0.02)
 w4.current = HP                                # we know we are on headphones
 w4.start()
-time.sleep(0.3)
+# Wait for the condition, not for a fixed duration. A flat sleep(0.3) passed on
+# an idle machine and failed on a busy one - two checks went red while a browser
+# and a dev server were running, which is a flaky test, not a finding.
+wait_until(lambda: w4.failed_reads > 0)
 w4.stop()
 check("no change reported from failed reads", len(flips), 0)
 check("the last known good value is kept", w4.current.kind, "headphones")
