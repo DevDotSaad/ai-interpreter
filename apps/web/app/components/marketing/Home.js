@@ -2,42 +2,62 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import {
-  Cpu, MessagesSquare, EyeOff, Download, ArrowRight, Check, Minus,
-} from 'lucide-react';
-import { Footer, Magnetic, Nav, SectionHead, reduced } from './Chrome';
+import { Cpu, MessagesSquare, EyeOff, Download, ArrowRight, Check, Minus } from 'lucide-react';
+import { Footer, Magnetic, Nav, reduced } from './Chrome';
 import CallWindow from './CallWindow';
-import Particles from './Particles';
-import PrivacyOrbit from './PrivacyOrbit';
+import MorphWord from './MorphWord';
+import Laptop from './Laptop';
 import { PLANS } from '../../../lib/plans';
 
-const STEPS = [
-  { n: 'STEP ONE', h: 'Install it',
-    p: 'One installer for Windows. It sets up the virtual microphone the call app reads, and downloads the models once.' },
-  { n: 'STEP TWO', h: 'Take the call',
-    p: 'Zoom, Meet, Teams, or a phone on speaker. It listens to the call audio on your machine — it does not join the meeting.' },
-  { n: 'STEP THREE', h: 'Read the next line',
-    p: 'Their speech arrives as a caption in your language, and yours goes out as a voice in theirs.' },
+/* The page is one call, and these are its timecodes. Every section is a moment
+   in that call rather than a feature block, so the eyebrow is the clock. */
+const MOMENTS = [
+  { tc: '00:00', what: 'Install' },
+  { tc: '00:14', what: 'They speak' },
+  { tc: '01:02', what: 'You answer' },
+  { tc: '02:30', what: 'On your machine' },
+  { tc: '03:45', what: 'End of call' },
 ];
 
 const LANGS = [
-  ['French → English', 'Verified', 'ok', 'Measured end to end on real French, both directions.'],
-  ['English → French', 'Verified', 'ok', 'Measured end to end; this is the pair the product was built against.'],
-  ['English → Spanish', 'Outgoing only', '', 'The Spanish → English model is defective and is not shipped.'],
-  ['Hindi ⇄ English', 'Unreviewed', '', 'Runs, but no native speaker has checked the output.'],
-  ['English → Arabic', 'Unreviewed', '', 'Runs with glossary protection; unverified by a native speaker.'],
+  ['French → English', 'Verified', 'ok', 'Measured end to end on real French speech, both directions.'],
+  ['English → French', 'Verified', 'ok', 'The pair the product was built and measured against.'],
+  ['English → Spanish', 'Outgoing only', '', 'Spanish → English is not shipped: that model is defective.'],
+  ['Hindi ⇄ English', 'Unreviewed', '', 'It runs. No native speaker has checked the output.'],
+  ['English → Arabic', 'Unreviewed', '', 'Runs with glossary protection. Unverified by a native speaker.'],
   ['Urdu', 'Deferred', '', 'Set aside deliberately. Benchmarked, not shipped.'],
 ];
 
+function Moment({ i, title, lead, children }) {
+  const m = MOMENTS[i];
+  return (
+    <section className="mkSection" data-moment={i}>
+      <div className="mkWrap">
+        <div className="mkWithRail">
+          <div />
+          <div>
+            <p className="mkEyebrow mkReveal"><span className="tc">{m.tc}</span> {m.what}</p>
+            <h2 className="mkTitle mkReveal">{title}</h2>
+            {lead ? <p className="mkLead mkReveal">{lead}</p> : null}
+            {children}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function Home() {
-  const pinRef = useRef(null);
-  const callRef = useRef(null);
-  const boothRef = useRef(null);
-  const [step, setStep] = useState(0);
-  const [fps, setFps] = useState(null);
+  const stageRef = useRef(null);
+  const railFillRef = useRef(null);
+  const topFillRef = useRef(null);
+  const boothPinRef = useRef(null);
+  const laneLRef = useRef(null);
+  const laneRRef = useRef(null);
+  const [active, setActive] = useState(0);
 
   useEffect(() => {
-    if (reduced()) return;                    // no pinning, no scrub, no smoothing
+    if (reduced()) return;
     let lenis, ctx, raf = 0, killed = false;
 
     (async () => {
@@ -55,55 +75,69 @@ export default function Home() {
       raf = requestAnimationFrame(loop);
 
       ctx = gsap.context(() => {
-        // Section reveals: 60ms stagger, nothing bounces.
         gsap.utils.toArray('.mkReveal').forEach((el) => {
           gsap.to(el, {
             opacity: 1, y: 0, duration: .7, ease: 'power2.out',
-            scrollTrigger: { trigger: el, start: 'top 86%' },
+            scrollTrigger: { trigger: el, start: 'top 88%' },
           });
         });
-        gsap.utils.toArray('[data-stagger]').forEach((group) => {
-          gsap.to(group.querySelectorAll('[data-stagger-item]'), {
+        gsap.utils.toArray('[data-stagger]').forEach((g) => {
+          gsap.to(g.querySelectorAll('[data-stagger-item]'), {
             opacity: 1, y: 0, duration: .6, ease: 'power2.out', stagger: 0.06,
-            scrollTrigger: { trigger: group, start: 'top 84%' },
+            scrollTrigger: { trigger: g, start: 'top 86%' },
           });
         });
 
-        // HOW IT WORKS: pin the call window, flatten and grow it to ~80vw while
-        // three steps morph inside it.
-        if (pinRef.current && callRef.current) {
-          const tl = gsap.timeline({
+        // The stage un-tilts to flat as you leave the hero and docks into the
+        // first moment of the call.
+        if (stageRef.current) {
+          gsap.to(stageRef.current, {
+            rotateY: 0, rotateX: 0, x: '-15%', ease: 'none',
             scrollTrigger: {
-              trigger: pinRef.current, start: 'top top', end: '+=2200',
-              pin: true, scrub: 0.6,
-              onUpdate: (self) => {
-                const p = self.progress;
-                setStep(p < 0.36 ? 0 : p < 0.7 ? 1 : 2);
-              },
+              trigger: '.mkHero', start: 'bottom 90%', end: 'bottom 20%', scrub: 0.6,
             },
           });
-          tl.fromTo(callRef.current,
-            { rotateX: 8, rotateY: -10, scale: .86 },
-            { rotateX: 0, rotateY: 0, scale: 1, width: 'min(80vw, 1100px)',
-              ease: 'none', duration: 1 });
         }
 
-        // BOTH DIRECTIONS: the window splits into the booth.
-        if (boothRef.current) {
-          gsap.from(boothRef.current, {
-            scale: .94, opacity: 0, duration: .8, ease: 'power2.out',
-            scrollTrigger: { trigger: boothRef.current, start: 'top 78%' },
+        // The playhead, and which moment is lit.
+        const marks = gsap.utils.toArray('[data-moment]');
+        ScrollTrigger.create({
+          trigger: 'body', start: 'top top', end: 'bottom bottom', scrub: true,
+          onUpdate: (self) => {
+            const p = Math.max(0, Math.min(1, self.progress));
+            if (railFillRef.current) railFillRef.current.style.height = `${p * 100}%`;
+            if (topFillRef.current) topFillRef.current.style.width = `${p * 100}%`;
+          },
+        });
+        marks.forEach((el, i) => {
+          ScrollTrigger.create({
+            trigger: el, start: 'top 60%', end: 'bottom 40%',
+            onToggle: (self) => { if (self.isActive) setActive(i); },
           });
+        });
+
+        // BOTH DIRECTIONS: the lanes come in from opposite sides and meet.
+        if (boothPinRef.current) {
+          gsap.timeline({
+            scrollTrigger: {
+              trigger: boothPinRef.current, start: 'top top', end: '+=1400',
+              pin: true, scrub: 0.6,
+            },
+          })
+            .fromTo(laneLRef.current, { xPercent: -120, opacity: 0 },
+                    { xPercent: 0, opacity: 1, ease: 'none' }, 0)
+            .fromTo(laneRRef.current, { xPercent: 120, opacity: 0 },
+                    { xPercent: 0, opacity: 1, ease: 'none' }, 0);
         }
 
-        // The "why it is different" icons line-draw on scroll.
-        gsap.utils.toArray('.mkGlass svg path, .mkGlass svg circle, .mkGlass svg rect')
+        // The 40px line icons draw themselves in.
+        gsap.utils.toArray('.mkFlat svg path, .mkFlat svg rect, .mkFlat svg circle, .mkFlat svg line')
           .forEach((p) => {
-            const len = typeof p.getTotalLength === 'function' ? p.getTotalLength() : 60;
+            const len = typeof p.getTotalLength === 'function' ? p.getTotalLength() : 80;
             gsap.fromTo(p,
               { strokeDasharray: len, strokeDashoffset: len },
-              { strokeDashoffset: 0, duration: 1.1, ease: 'power2.out',
-                scrollTrigger: { trigger: p.closest('.mkGlass'), start: 'top 82%' } });
+              { strokeDashoffset: 0, duration: 1.2, ease: 'power2.out',
+                scrollTrigger: { trigger: p.closest('.mkFlat'), start: 'top 84%' } });
           });
       });
     })();
@@ -118,196 +152,252 @@ export default function Home() {
 
   return (
     <div className="site">
+      <span className="mkBlob" aria-hidden="true" />
+      <div className="mkRailTop" aria-hidden="true"><i ref={topFillRef} /></div>
       <Nav />
 
-      {/* 1 ---------------------------------------------------------- HERO */}
-      <section className="mkHero">
-        <div className="mkAurora" aria-hidden="true" />
-        <Particles count={2000} onFps={setFps} />
+      {/* ------------------------------------------------------------ HERO */}
+      <header className="mkHero">
         <div className="mkWrap mkHeroGrid">
-          <div>
-            <h1 className="mkH1">
-              Speak your language.<br />Be heard in <em>theirs</em>.
-            </h1>
-            <p className="mkSub">
-              Live two-way translation on your Zoom, Meet and Teams calls. They
-              hear your voice in their language; you read theirs as it is said.
-            </p>
-            <div className="mkHeroBtns">
-              <Magnetic as={Link} href="/download" className="mkBtn lg">
-                <Download size={17} /> Download for Windows
-              </Magnetic>
-              <Link href="/how-it-works" className="mkBtn ghost lg">
-                See how it works <ArrowRight size={16} />
-              </Link>
-            </div>
-            <p className="mkNote">
-              Speech, translation and voice all run on this machine. Your call
-              audio never leaves it.
-            </p>
-          </div>
-          <div className="mkStage">
-            <CallWindow mode="loop" ref={null} />
-          </div>
-        </div>
-      </section>
-
-      {/* 2 -------------------------------------------------- HOW IT WORKS */}
-      <section className="mkSection" ref={pinRef}>
-        <div className="mkWrap">
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,320px) minmax(0,1fr)', gap: 48, alignItems: 'center' }}>
-            <div>
-              <p className="mkEyebrow">How it works</p>
-              <div className="mkSteps">
-                {STEPS.map((s, i) => (
-                  <div key={s.h} className={`mkStep${step === i ? ' on' : ''}`}>
-                    <div className="n">{s.n}</div>
-                    <h3>{s.h}</h3>
-                    <p>{s.p}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="mkStage" style={{ justifySelf: 'center' }}>
-              <div ref={callRef} style={{ width: 'min(520px, 100%)' }}>
-                <CallWindow mode="steps" step={step} tilt={false} />
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3 ----------------------------------------------- BOTH DIRECTIONS */}
-      <section className="mkSection">
-        <div className="mkWrap">
-          <SectionHead
-            eyebrow="Both directions"
-            title="They hear you in their language. You read them in yours."
-            lead="One call, two lanes. What they say arrives as a caption; what you say is spoken into the virtual microphone their call app is already listening to."
-          />
-          <div ref={boothRef} style={{ marginTop: 40 }}>
-            <CallWindow mode="booth" tilt={false} />
-          </div>
-        </div>
-      </section>
-
-      {/* 4 ------------------------------------------ WHY IT IS DIFFERENT */}
-      <section className="mkSection tight">
-        <div className="mkWrap">
-          <SectionHead eyebrow="Why it is different" title="Three things that are not usual." />
-          <div className="mkGrid3" style={{ marginTop: 36 }} data-stagger>
-            {[
-              [Cpu, 'Runs on your machine',
-               'Speech recognition, translation and the voice all run locally. There is no API key to paste and no audio to upload.'],
-              [MessagesSquare, 'Captions and voice, both ways',
-               'You read them and they hear you. Most tools do one direction, or captions without a voice.'],
-              [EyeOff, 'Invisible in screen-share',
-               'The overlay is excluded from capture, so what you are reading does not appear in the call you are on.'],
-            ].map(([Icon, h, p]) => (
-              <article className="mkGlass mkReveal" key={h} data-stagger-item>
-                <span className="ic"><Icon size={26} strokeWidth={1.8} /></span>
-                <h3>{h}</h3>
-                <p>{p}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 5 -------------------------------------------------------- PRIVACY */}
-      <section className="mkSection">
-        <div className="mkWrap" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 56, alignItems: 'center' }}>
-          <div className="mkLaptop mkReveal">
-            <PrivacyOrbit />
-            <div className="base" />
-          </div>
-          <div>
-            <SectionHead eyebrow="Privacy" title="Nothing leaves this machine." />
-            <div className="mkKV" style={{ marginTop: 24 }}>
-              <div><Check size={17} className="y" /><span>Stored on your computer: the models, your settings, and a usage record of how long each session ran.</span></div>
-              <div><Check size={17} className="y" /><span>Sent to our server: session length, language pair and a device name — so your minutes can be counted.</span></div>
-              <div><Minus size={17} className="n" /><span>Never sent: your call audio, your microphone, or the text of anything said.</span></div>
-              <div><Minus size={17} className="n" /><span>Transcripts are not stored anywhere by default.</span></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 6 ------------------------------------------------------ LANGUAGES */}
-      <section className="mkSection tight">
-        <div className="mkWrap">
-          <SectionHead
-            eyebrow="Languages"
-            title="Only what has been measured."
-            lead="This table is the measured status of each pair, not a list of what the models claim to support."
-          />
-          <table className="mkLangs mkReveal" style={{ marginTop: 32 }}>
-            <thead><tr><th>Pair</th><th>Status</th><th>What that means</th></tr></thead>
-            <tbody>
-              {LANGS.map(([pair, status, cls, note]) => (
-                <tr key={pair}>
-                  <td>{pair}</td>
-                  <td><span className={`mkTag ${cls}`}>{status}</span></td>
-                  <td style={{ color: 'var(--mk-muted)' }}>{note}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* 7 -------------------------------------------------------- PRICING */}
-      <section className="mkSection">
-        <div className="mkWrap">
-          <SectionHead
-            eyebrow="Pricing"
-            title="Pay for the minutes you route to the cloud."
-            lead="Local captions and translation cost nothing to run, so they are the generous part of every plan."
-          />
-          <div className="mkPlans" style={{ marginTop: 36 }} data-stagger>
-            {Object.entries(PLANS).map(([key, p]) => (
-              <article className="mkPlan" key={key} data-stagger-item>
-                <h3>{p.name}</h3>
-                <div className="price">{p.price}</div>
-                <div className="mins">{p.minutes.toLocaleString()} conversation minutes a month</div>
-                <p className="inc">{p.includes}</p>
-                {key === 'free'
-                  ? <Link href="/signup" className="mkBtn">Start free</Link>
-                  : <button className="mkBtn" disabled>Coming at launch</button>}
-              </article>
-            ))}
-          </div>
-          <div className="mkLater mkReveal">
-            <strong style={{ color: 'var(--mk-fg)' }}>Teams</strong>
-            <span>— later. Shared billing and per-seat minutes are not built yet.</span>
-          </div>
-          <p className="mkNote" style={{ marginTop: 16 }}>
-            Prices are provisional: the PRD sets them and requires real cost per
-            conversation minute to be calculated before launch.
+          <h1 className="mkH1">
+            Speak your language.<br />
+            Be heard in <MorphWord />.
+          </h1>
+          <p className="mkSub">
+            Live two-way translation on your Zoom, Meet and Teams calls. They
+            hear your voice in their language; you read theirs as it is said.
           </p>
-        </div>
-      </section>
-
-      {/* 8 --------------------------------------------- DOWNLOAD + CLOSING */}
-      <section className="mkSection">
-        <div className="mkWrap" style={{ textAlign: 'center' }}>
-          <h2 className="mkTitle mkReveal" style={{ marginInline: 'auto' }}>
-            Put it on the next call.
-          </h2>
-          <p className="mkLead mkReveal" style={{ marginInline: 'auto', maxWidth: 520 }}>
-            Windows 10 and 11. Roughly 1.4 GB once the models are downloaded.
-          </p>
-          <div className="mkReveal" style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 28, flexWrap: 'wrap' }}>
+          <div className="mkHeroBtns">
             <Magnetic as={Link} href="/download" className="mkBtn lg">
               <Download size={17} /> Download for Windows
             </Magnetic>
-            <button className="mkBtn ghost lg" disabled>macOS — coming</button>
+            <Link href="/how-it-works" className="mkBtn ghost lg">
+              See how it works <ArrowRight size={16} />
+            </Link>
+          </div>
+          <p className="mkNote">
+            Speech, translation and voice all run on this machine. Your call
+            audio never leaves it.
+          </p>
+        </div>
+        <div className="mkWrap mkHeroStage">
+          <div className="mkStageInner" ref={stageRef}>
+            <CallWindow mode="loop" />
+          </div>
+        </div>
+      </header>
+
+      {/* Fixed, and rendered once: it is the clock for the whole page. */}
+      <aside className="mkRail" aria-label="Where you are in the call">
+        <ol>
+          <span className="mkRailFill" ref={railFillRef} aria-hidden="true" />
+          {MOMENTS.map((m, i) => (
+            <li key={m.tc} className={i === active ? 'on' : ''}>
+              <span className="tc">{m.tc}</span>
+              <span className="what">{m.what}</span>
+            </li>
+          ))}
+        </ol>
+      </aside>
+
+      {/* 00:00 ------------------------------------------------- INSTALL */}
+      <Moment i={0}
+        title="One installer, then it is just there."
+        lead="It sets up the virtual microphone your call app reads as an input and downloads the models once. No keys to paste, no drivers to choose, and nothing to configure before the first call.">
+        <div className="mkReveal" style={{ marginTop: 28, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {['Zoom', 'Meet', 'Teams', 'A phone on speaker'].map((s) => (
+            <span key={s} className="mkTag">{s}</span>
+          ))}
+        </div>
+      </Moment>
+
+      {/* 00:14 --------------------------------------------- THEY SPEAK */}
+      <Moment i={1}
+        title="They speak. You read it."
+        lead="Their sentence arrives as a caption in your language a couple of seconds after they finish it — and is read aloud to you if you want it to be.">
+        <div className="mkCards mkReveal" style={{ marginTop: 32, maxWidth: 620 }}>
+          <div className="mkCard">
+            <div className="tr">The client said the deployment must be pushed to AWS by Friday.</div>
+            <div className="or">Le client a dit que le déploiement doit être poussé sur AWS d&apos;ici vendredi.</div>
+          </div>
+          <div className="mkCard">
+            <div className="tr">The pricing works for us, but the timeline is tight.</div>
+            <div className="or">Le prix nous convient, mais le calendrier est serré.</div>
+          </div>
+        </div>
+      </Moment>
+
+      {/* 01:02 ------------------------------------ YOU ANSWER (pinned) */}
+      <section className="mkSection" data-moment={2} style={{ paddingBottom: 0 }}>
+        <div className="mkWrap">
+          <div className="mkWithRail">
+            <div />
+            <div>
+              <p className="mkEyebrow mkReveal"><span className="tc">01:02</span> You answer</p>
+              <h2 className="mkTitle mkReveal">They hear you in their language. You read them in yours.</h2>
+              <p className="mkLead mkReveal">
+                One call, two lanes. What you say is spoken into the virtual
+                microphone their call app is already listening to.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div className="mkBoothPin" ref={boothPinRef}>
+        <div className="mkBooth">
+          <div className="mkLaneL" ref={laneLRef}>
+            <div className="mkColhead">Them</div>
+            <div className="mkCards">
+              <div className="mkCard">
+                <div className="tr">Could we move the delivery date to the end of the month?</div>
+                <div className="or">Pouvons-nous déplacer la date de livraison à la fin du mois ?</div>
+              </div>
+            </div>
+          </div>
+          <div className="mkLaneR" ref={laneRRef}>
+            <div className="mkColhead">You</div>
+            <div className="mkCards">
+              <div className="mkCard you">
+                <div className="tr">Je vous envoie le calendrier révisé cet après-midi.</div>
+                <div className="or">I will send you the revised schedule this afternoon.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ------------------------------------------------ WHY DIFFERENT */}
+      <section className="mkSection">
+        <div className="mkWrap">
+          <div className="mkWithRail">
+            <div />
+            <div>
+              <h2 className="mkTitle mkReveal">Three things that are not usual.</h2>
+              <div className="mkGrid3" style={{ marginTop: 36 }} data-stagger>
+                {[
+                  [Cpu, 'Runs on your machine',
+                   'Speech recognition, translation and the voice all run locally. There is no API key to paste and no audio to upload.'],
+                  [MessagesSquare, 'Captions and voice, both ways',
+                   'You read them and they hear you. Most tools do one direction, or captions without a voice.'],
+                  [EyeOff, 'Invisible in screen-share',
+                   'The overlay is excluded from capture, so what you are reading does not appear in the call you are on.'],
+                ].map(([Icon, h, p]) => (
+                  <article className="mkFlat" key={h} data-stagger-item>
+                    <span className="ic"><Icon size={40} strokeWidth={1.4} /></span>
+                    <h3>{h}</h3>
+                    <p>{p}</p>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 02:30 -------------------------------------------------- PRIVACY */}
+      <section className="mkSection" data-moment={3}>
+        <div className="mkWrap">
+          <div className="mkWithRail">
+            <div />
+            <div className="mkPrivacy">
+              <div className="mkReveal"><Laptop /></div>
+              <div>
+                <p className="mkEyebrow mkReveal"><span className="tc">02:30</span> On your machine</p>
+                <h2 className="mkTitle mkReveal">Nothing leaves this machine.</h2>
+                <div className="mkKV mkReveal">
+                  <div><Check size={18} className="y" /><span>Stored here: the models, your settings, and a record of how long each session ran.</span></div>
+                  <div><Check size={18} className="y" /><span>Sent to our server: session length, language pair and a device name — so your minutes can be counted.</span></div>
+                  <div><Minus size={18} className="n" /><span>Never sent: your call audio, your microphone, or the text of anything said.</span></div>
+                  <div><Minus size={18} className="n" /><span>Transcripts are not stored anywhere by default.</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------ LANGUAGES */}
+      <section className="mkSection">
+        <div className="mkWrap">
+          <div className="mkWithRail">
+            <div />
+            <div>
+              <h2 className="mkTitle mkReveal">Only what has been measured.</h2>
+              <p className="mkLead mkReveal">
+                The measured status of each pair — not a list of what the models claim to support.
+              </p>
+              <table className="mkLangs mkReveal" style={{ marginTop: 32 }}>
+                <thead><tr><th>Pair</th><th>Status</th><th>What that means</th></tr></thead>
+                <tbody>
+                  {LANGS.map(([pair, status, cls, note]) => (
+                    <tr key={pair}>
+                      <td>{pair}</td>
+                      <td><span className={`mkTag ${cls}`}>{status}</span></td>
+                      <td style={{ color: 'var(--mk-muted)' }}>{note}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 03:45 ------------------------------------- END OF CALL / PRICING */}
+      <section className="mkSection" data-moment={4}>
+        <div className="mkWrap">
+          <div className="mkWithRail">
+            <div />
+            <div>
+              <p className="mkEyebrow mkReveal"><span className="tc">03:45</span> End of call</p>
+              <h2 className="mkTitle mkReveal">Pay for the minutes you route to the cloud.</h2>
+              <p className="mkLead mkReveal">
+                Local captions and translation cost nothing to run, so they are
+                the generous part of every plan.
+              </p>
+              <div className="mkPlans" style={{ marginTop: 36 }} data-stagger>
+                {Object.entries(PLANS).map(([key, p]) => (
+                  <article className={`mkPlan${key === 'free' ? ' current' : ''}`} key={key} data-stagger-item>
+                    <div className="head">
+                      {key === 'free' ? <span className="now">Your plan</span> : null}
+                      <h3>{p.name}</h3>
+                    </div>
+                    <div className="body">
+                      <div className="price">{p.price}</div>
+                      <div className="mins">{p.minutes.toLocaleString()} conversation minutes a month</div>
+                      <p className="inc">{p.includes}</p>
+                      {key === 'free'
+                        ? <Link href="/signup" className="mkBtn">Start free</Link>
+                        : <button className="mkBtn" disabled>Coming at launch</button>}
+                    </div>
+                  </article>
+                ))}
+              </div>
+              <div className="mkLater mkReveal">
+                <strong style={{ color: 'var(--mk-fg)' }}>Teams</strong>
+                <span>— later. Shared billing and per-seat minutes are not built yet.</span>
+              </div>
+              <p className="mkNote mkReveal">
+                Prices are provisional: the PRD sets them and requires real cost
+                per conversation minute to be calculated before launch.
+              </p>
+
+              <div className="mkReveal" style={{ marginTop: 72 }}>
+                <h2 className="mkTitle">Put it on the next call.</h2>
+                <p className="mkLead">Windows 10 and 11. Roughly 1.4 GB once the models are downloaded.</p>
+                <div style={{ display: 'flex', gap: 12, marginTop: 24, flexWrap: 'wrap' }}>
+                  <Magnetic as={Link} href="/download" className="mkBtn lg">
+                    <Download size={17} /> Download for Windows
+                  </Magnetic>
+                  <button className="mkBtn ghost lg" disabled>macOS — coming</button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
       <Footer />
-      {fps != null ? <span data-fps={fps} hidden /> : null}
     </div>
   );
 }
