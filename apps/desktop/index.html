@@ -27,7 +27,14 @@
           --listening: #4ADE80;         /* green: the live dot and label ONLY */
           --warn: #d29922; --bad: #f85149;
           --on-accent: #04121C;   /* readable ON the accent, not on the page */
-          --them: var(--accent); }
+          --them: var(--accent);
+          /* One 4px spacing scale, three radii and one icon size. The radii are
+             three rather than one on purpose: a 6px corner on a 4px-tall meter
+             bar is not a rounded bar, it is a lozenge, and the floating live
+             surfaces want a softer corner than an input does. */
+          --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px;
+          --r-sm: 2px; --r: 6px; --r-lg: 12px;
+          --icon: 18px; }
   :root[data-theme="light"] { color-scheme: light;
           --bg: #FFFFFF; --panel: #F1F5FB; --input: #FFFFFF; --line: #D4DEEC;
           --fg: #132D50; --muted: #5B7597;
@@ -37,13 +44,22 @@
   body { margin: 0; font: 14px/1.5 Inter, system-ui, sans-serif; color: var(--fg);
          background: var(--bg); height: 100vh; display: flex; flex-direction: column; }
   #idle { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-  header { display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+  header { display: flex; align-items: center; gap: 8px; padding: var(--s2) var(--s3);
            border-bottom: 1px solid var(--line); -webkit-app-region: drag; }
   header .spacer, footer .spacer { flex: 1; }
   button, input { -webkit-app-region: no-drag; font: inherit; color: var(--fg);
            background: var(--input); border: 1px solid var(--line);
-           border-radius: 6px; padding: 4px 8px; }
+           border-radius: var(--r); padding: var(--s1) var(--s2); }
   button { cursor: pointer; }
+  /* Keyboard focus, on everything. :focus-visible so a mouse click does not
+     leave a ring behind, which is why the ring can afford to be obvious. */
+  button:focus-visible, input:focus-visible, .combo button:focus-visible,
+  .opt:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r); }
+  button:hover:not(:disabled), .seg button:hover:not(.on):not(:disabled) {
+    border-color: var(--accent); }
+  input:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
   button:hover { border-color: var(--accent); }
   button[disabled], input[disabled] { opacity: .45; cursor: default; }
   #dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
@@ -52,7 +68,7 @@
   #state.live { color: var(--listening); }
   #dot.error { background: var(--bad); }
   #state { color: var(--muted); font-size: 12px; }
-  #settings { padding: 8px 10px; border-bottom: 1px solid var(--line); display: grid;
+  #settings { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line); display: grid;
               grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center;
               font-size: 12px; color: var(--muted); }
   #settings input { width: 100%; font-size: 12px; }
@@ -61,10 +77,10 @@
      at once, because which way the interpreter is pointing is the single most
      important thing on this window. */
   .seg { display: flex; gap: 0; }
-  .seg button { border-radius: 0; flex: 1; font-size: 11px; padding: 4px 6px;
+  .seg button { border-radius: 0; flex: 1; font-size: 11px; padding: var(--s1);
                 border-right-width: 0; }
-  .seg button:first-child { border-radius: 6px 0 0 6px; }
-  .seg button:last-child { border-radius: 0 6px 6px 0; border-right-width: 1px; }
+  .seg button:first-child { border-radius: var(--r) 0 0 var(--r); }
+  .seg button:last-child { border-radius: 0 var(--r) var(--r) 0; border-right-width: 1px; }
   .seg button.on { background: color-mix(in srgb, var(--accent) 20%, transparent);
                  border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
 
@@ -80,11 +96,14 @@
   .menu { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 50;
           background: var(--panel);         /* opaque: the window is transparent */
           border: 1px solid rgba(255,255,255,0.16);
-          border-radius: 8px; box-shadow: 0 10px 28px rgba(0,0,0,0.55);
-          max-height: 244px; overflow-y: auto; padding: 4px; }
+          border-radius: var(--r-lg); box-shadow: 0 10px 28px rgba(0,0,0,0.55);
+          max-height: 244px; overflow-y: auto; padding: var(--s1); }
   .menu[hidden] { display: none; }
-  .opt { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px;
-         border-radius: 5px; cursor: pointer; font-size: 12px; }
+  .more { position: relative; }
+  .more .menu { left: auto; right: 0; width: 168px; }
+  .opt .tick { width: 12px; flex: none; color: var(--accent); }
+  .opt { display: flex; align-items: baseline; gap: 8px; padding: var(--s2);
+         border-radius: var(--r); cursor: pointer; font-size: 12px; }
   .opt:hover { background: rgba(255,255,255,0.10); }
   .opt .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .opt[aria-selected="true"] .name { font-weight: 600; }
@@ -95,41 +114,43 @@
   /* Icon toggles. "On" has to be unmistakable at a glance without a word next to
      it, so it is a filled accent chip, not a tinted outline. */
   button.t { display: inline-flex; align-items: center; justify-content: center;
-             width: 30px; height: 26px; padding: 0; border-radius: 6px;
+             width: 34px; height: 30px; padding: 0; border-radius: var(--r);
              border: 1px solid var(--line); background: transparent;
              color: var(--muted); cursor: pointer; }
   button.t:hover { border-color: var(--accent); color: var(--fg); }
   button.t.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   button.t:disabled { opacity: .45; cursor: default; }
-  button.t svg { width: 15px; height: 15px; }
+  button.t svg { width: var(--icon); height: var(--icon); }
 
   /* Header icon buttons: view switch and New call. */
   header button, #strip button { white-space: nowrap; }
   button.ico { display: inline-flex; align-items: center; justify-content: center;
-               width: 26px; height: 22px; padding: 0; color: var(--muted); }
+               width: 28px; height: 26px; padding: 0; color: var(--muted); }
   button.ico:hover:not(:disabled) { color: var(--fg); }
   #strip button.ico { color: var(--fg); opacity: .75; }
   #strip button.ico:hover { opacity: 1; }
-  button.ico svg { width: 14px; height: 14px; }
+  button.ico svg { width: var(--icon); height: var(--icon); }
 
   /* The detected output device, as an icon. Never a control. */
   .ep { display: inline-flex; align-items: center; color: var(--muted); }
-  .ep svg { width: 14px; height: 14px; }
+  .ep svg { width: var(--icon); height: var(--icon); }
 
   .rdy { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
-  .rdy svg { width: 16px; height: 16px; }
+  .rdy svg { width: var(--icon); height: var(--icon); }
   .empty { display: flex; flex-direction: column; gap: 8px; align-items: center; }
   #saved { color: var(--accent); white-space: nowrap; }
   #saved a { color: var(--accent); }
-  #devices svg { width: 13px; height: 13px; vertical-align: -2px; }
+  #devices svg { width: var(--icon); height: var(--icon); vertical-align: -4px; }
   #devices .dv { margin-left: 7px; color: var(--muted); }
   #devices .dv.bad { color: var(--bad); }
   .meters { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px;
-            padding: 6px 10px; font-size: 10px; color: var(--muted); align-items: center; }
-  .bar { height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; }
-  .bar > div { height: 100%; width: 0; border-radius: 2px; background: var(--accent);
+            padding: var(--s2) var(--s3); font-size: 10px; color: var(--muted); align-items: center; }
+  .mi { display: inline-flex; color: var(--muted); }
+  .mi svg { width: var(--icon); height: var(--icon); }
+  .bar { height: 4px; background: rgba(255,255,255,0.08); border-radius: var(--r-sm); }
+  .bar > div { height: 100%; width: 0; border-radius: var(--r-sm); background: var(--accent);
                transition: width .15s linear; }
-  #captions { flex: 1; overflow-y: auto; padding: 10px; display: flex;
+  #captions { flex: 1; overflow-y: auto; padding: var(--s3); display: flex;
               flex-direction: column; gap: 10px; }
   .caption { border-left: 2px solid var(--accent); padding-left: 9px; }
   .caption.outgoing { border-left-color: var(--muted); }
@@ -142,11 +163,15 @@
   .translated { font-size: 19px; font-weight: 600; line-height: 1.35;
                 letter-spacing: -0.01em; }
   .source { color: var(--muted); font-size: 11.5px; line-height: 1.4; margin-top: 3px; }
-  .meta { color: var(--muted); font-size: 10.5px; margin-top: 4px; opacity: .8; }
+  /* Developer information. A customer wants the translation and the original;
+     STT/MT/TTS milliseconds are for us. Off unless --demo or the debug toggle. */
+  .meta { color: var(--muted); font-size: 10.5px; margin-top: 4px; opacity: .8;
+          display: none; }
+  body.debug .meta { display: block; }
   .warn { color: var(--warn); font-size: 11px; margin-top: 3px; }
   .bad { color: var(--bad); }
   .empty { color: var(--muted); font-size: 13px; margin: auto; text-align: center; padding: 0 20px; }
-  footer { border-top: 1px solid var(--line); padding: 5px 10px; color: var(--muted);
+  footer { border-top: 1px solid var(--line); padding: var(--s1) var(--s3); color: var(--muted);
            font-size: 11px; display: flex; gap: 10px; }
   #stats { flex: none; white-space: nowrap; }
 
@@ -177,12 +202,12 @@
 
   /* Drag handle for the whole band: the user puts it where their call is not.
      cursor:move is the only affordance a frameless strip can offer. */
-  #strip { cursor: move; display: flex; align-items: center; gap: 10px; padding: 7px 12px;
+  #strip { cursor: move; display: flex; align-items: center; gap: 10px; padding: var(--s2) var(--s3);
            background: color-mix(in srgb, var(--panel) 92%, transparent);
-           border: 1px solid var(--line); border-radius: 11px; margin: 6px;
+           border: 1px solid var(--line); border-radius: var(--r-lg); margin: var(--s1);
            -webkit-app-region: drag; backdrop-filter: blur(9px); }
   #strip .spacer { flex: 1; }
-  #strip button { -webkit-app-region: no-drag; font-size: 11.5px; padding: 3px 10px; }
+  #strip button { -webkit-app-region: no-drag; font-size: 11.5px; padding: var(--s1) var(--s3); }
   #stripPair { font-family: Poppins, system-ui, sans-serif; font-weight: 600;
                font-size: 12.5px; letter-spacing: .02em; }
   #stripTime { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted); }
@@ -212,7 +237,7 @@
 
   .card { background: color-mix(in srgb, var(--panel) 90%, transparent);
           border: 1px solid var(--line); border-left: 3px solid var(--accent);
-          border-radius: 11px; padding: 9px 12px; backdrop-filter: blur(9px);
+          border-radius: var(--r-lg); padding: var(--s2) var(--s3); backdrop-filter: blur(9px);
           transition: opacity .45s ease, transform .45s ease; }
   .card .tr { font-size: 22px; line-height: 1.28; font-weight: 600;
               font-family: Poppins, system-ui, sans-serif; color: var(--accent); }
@@ -237,13 +262,13 @@
      that refuses to open. */
   .gate { position: fixed; inset: 0; z-index: 90; display: none;
           flex-direction: column; align-items: center; justify-content: center;
-          text-align: center; gap: 9px; padding: 26px 22px;
+          text-align: center; gap: 9px; padding: var(--s6) var(--s5);
           background: linear-gradient(180deg, var(--panel), var(--bg)); }
   .gate.on { display: flex; }
   /* The gate covers the title bar and its close button with it - without these
      the only way out of a sign-in screen is Alt+F4. */
   .gate-win { position: absolute; top: 8px; right: 9px; display: flex; gap: 2px; }
-  .gate-win button { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 7px;
+  .gate-win button { width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r);
                      background: transparent; color: var(--muted); font-size: 14px; line-height: 1; }
   .gate-win button:hover { background: rgba(255,255,255,0.10); color: var(--fg); }
   .gate-mark { color: var(--accent); font-family: Poppins, system-ui, sans-serif; font-weight: 600;
@@ -255,8 +280,8 @@
   .gate-form { display: flex; flex-direction: column; align-items: center;
                gap: 9px; width: 100%; }
   .gate input { width: 100%; max-width: 290px; margin-top: 4px; font-size: 13px;
-                padding: 7px 10px; background: var(--input);
-                border: 1px solid var(--line); border-radius: 8px; }
+                padding: var(--s2) var(--s3); background: var(--input);
+                border: 1px solid var(--line); border-radius: var(--r-lg); }
   .gate input:focus { outline: none; border-color: var(--accent); }
   .gate-show { display: flex; gap: 6px; align-items: center; font-size: 11.5px;
                color: var(--muted); }
@@ -277,10 +302,10 @@
   .gate.checking .gate-foot { display: none; }
   .gate-foot { font-size: 10.5px; color: var(--muted); opacity: .75; max-width: 36ch;
                line-height: 1.5; margin-top: 2px; }
-  #account { padding: 6px 10px; border-bottom: 1px solid var(--line); display: flex;
+  #account { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line); display: flex;
              gap: 6px; align-items: center; font-size: 11px; color: var(--muted); }
-  #account input { flex: 1; min-width: 0; font-size: 11px; padding: 3px 6px; }
-  #account button { font-size: 11px; padding: 3px 8px; }
+  #account input { flex: 1; min-width: 0; font-size: 11px; padding: var(--s1); }
+  #account button { font-size: 11px; padding: var(--s1) var(--s2); }
   #account .avatar { flex: none; width: 20px; height: 20px; border-radius: 50%;
                      background: var(--accent); color: #fff; font-size: 9.5px;
                      font-weight: 700; letter-spacing: .02em;
@@ -336,7 +361,15 @@
   <button id="stripView" class="ico" title="Switch view"></button>
   <button id="stripPause" title="Stop transcribing and speaking until you resume">Pause</button>
   <button id="stripStop">Stop &amp; save</button>
-  <button id="stripMore" title="Settings">&#8943;</button>
+  <div class="more">
+    <button id="stripMore" title="More">&#8943;</button>
+    <div class="menu" id="moreMenu" role="menu" hidden>
+      <div class="opt" id="mSetup" role="menuitem">Back to setup</div>
+      <div class="opt" id="mDebug" role="menuitemcheckbox" aria-checked="false">
+        <span class="tick"></span>Show timings
+      </div>
+    </div>
+  </div>
 </div>
 
 <div id="stage">
@@ -392,8 +425,10 @@
 <div id="account"><span>checking account…</span></div>
 
 <div class="meters">
-  <span>call audio</span><div class="bar"><div id="sysfill"></div></div>
-  <span>your mic</span><div class="bar"><div id="micfill"></div></div>
+  <span class="mi" id="miSys" title="Call audio — what the far end is saying"></span>
+  <div class="bar"><div id="sysfill"></div></div>
+  <span class="mi" id="miMic" title="Your microphone"></span>
+  <div class="bar"><div id="micfill"></div></div>
 </div>
 
 <!-- In Panel view the captions render here during the call, so this body is the
@@ -448,6 +483,18 @@ function svg(name) {
 }
 
 function setIcon(el, name) { if (el) el.innerHTML = svg(name); }
+
+/* The header title has one line to work with. Full language names fit while the
+   panel is idle; live, the panel is narrower than the names are long and
+   "French → English" wrapped onto a second row, so live gets the codes. */
+function setPairTitle() {
+  const live = document.body.classList.contains("live");
+  const arrow = direction === "both" ? "⇄" : "→";
+  const a = direction === "outgoing" ? yourLang : theirLang;
+  const b = direction === "outgoing" ? theirLang : yourLang;
+  const name = (c) => (live ? c.toUpperCase() : (langs[c] || c.toUpperCase()));
+  $("pair").textContent = `${name(a)} ${arrow} ${name(b)}`;
+}
 
 function setState(text, cls) {
   $("state").textContent = text;
@@ -637,6 +684,20 @@ function paintReady() {
   if (host) host.innerHTML = svg("mic") + svg("speaker");
 }
 
+/* Every state the transcript body can be in, as ONE line. A panel showing
+   nothing reads as broken, and a paragraph explaining the product reads as a
+   manual - neither is what someone wants to see mid-call. */
+function setEmpty(icons, line, bad) {
+  const box = $("captions");
+  if (box.querySelector(".caption")) return;      // real content wins
+  box.innerHTML = '<div class="empty" id="empty">'
+                + '<span class="rdy" id="readyIcons"></span><span></span></div>';
+  $("readyIcons").innerHTML = icons.map(svg).join("");
+  const label = box.querySelector(".empty span:last-child");
+  label.textContent = line;
+  label.className = bad ? "bad" : "";
+}
+
 /* ------------------------------------------------------------- output device
    An icon, not a word, and in both views. Detected - there is no control here
    and there must never be one. */
@@ -718,10 +779,18 @@ function handle(ev) {
       }
       else if (ev.state === "endpoint_error") { /* handled by the error branch */ }
       else if (ev.state === "model_loaded") setState(`${ev.component} ready (${Math.round(ev.ms)}ms)`);
-      else if (ev.state === "starting") setState("starting…");
+      else if (ev.state === "starting") {
+        setState("starting…");
+        setEmpty(["refresh"], "Starting…");
+      }
       else if (ev.state === "stopped" || ev.state === "exited") {
         setState("stopped"); setRunning(false); exitLive();
         level("sysfill", -120); level("micfill", -120);
+        setEmpty(["mic", "speaker"], "Ready");
+      }
+      else if (ev.state === "crashed") {
+        setState("stopped", "error"); setRunning(false); exitLive();
+        setEmpty(["refresh"], "The interpreter stopped unexpectedly. Press Start to try again.", true);
       }
       break;
     case "usage":
@@ -747,10 +816,7 @@ function refresh() {
   theirCombo.render(items);
   yourCombo.render(items);
 
-  const arrow = direction === "outgoing" ? "→" : direction === "both" ? "⇄" : "→";
-  $("pair").textContent = direction === "outgoing"
-    ? `${langs[yourLang]} ${arrow} ${langs[theirLang]}`
-    : `${langs[theirLang]} ${arrow} ${langs[yourLang]}`;
+  setPairTitle();
 
   const note = $("pairnote");
   const problems = [], warnings = [];
@@ -850,6 +916,14 @@ $("stripView").onclick = () => applyViewMode(viewMode === "panel" ? "float" : "p
 
 (function initChrome() {
   setIcon($("panelNew"), "refresh");
+  setIcon($("miSys"), "speaker");
+  setIcon($("miMic"), "mic");
+  let dbg = new URLSearchParams(location.search).has("demo");
+  try {
+    const v = localStorage.getItem("debug");
+    if (v !== null) dbg = v === "1";
+  } catch (e) { /* private mode */ }
+  setDebug(dbg);
   paintReady();
   // No resize on load: nothing is running, so there is no window to move.
   applyViewMode(readViewMode(), { resize: false });
@@ -1004,6 +1078,7 @@ async function enterLive() {
   const both = direction === "both";
   document.body.classList.toggle("both", both);
   document.body.classList.add("live");
+  setPairTitle();
   setPaused(false);
   $("saved").textContent = "";
   $("cardsThem").innerHTML = "";
@@ -1029,6 +1104,7 @@ async function exitLive() {
   clearInterval(liveTimer);
   liveTimer = null;
   document.body.classList.remove("live", "both", "paused");
+  setPairTitle();
   api.clickThrough(false);
   await api.liveMode({ live: false });
 }
@@ -1057,7 +1133,26 @@ $("stripPause").onclick = async () => {
 $("stripStop").onclick = () => stopAndSave();
 // Settings without ending the call: drop back to the panel, leave the worker
 // running. Start is already a Stop button while it runs.
-$("stripMore").onclick = async () => { await exitLive(); };
+/* The ... menu. Two things belong here and no more: getting back to the setup
+   panel without ending the call, and the timings, which are developer
+   information a customer on a call should never have to look at. */
+const moreMenu = $("moreMenu");
+$("stripMore").onclick = (e) => {
+  e.stopPropagation();
+  moreMenu.hidden = !moreMenu.hidden;
+};
+document.addEventListener("click", (e) => {
+  if (!moreMenu.hidden && !e.target.closest(".more")) moreMenu.hidden = true;
+});
+$("mSetup").onclick = async () => { moreMenu.hidden = true; await exitLive(); };
+$("mDebug").onclick = () => { setDebug(!document.body.classList.contains("debug")); };
+
+function setDebug(on) {
+  document.body.classList.toggle("debug", on);
+  $("mDebug").setAttribute("aria-checked", on ? "true" : "false");
+  $("mDebug").querySelector(".tick").textContent = on ? "✓" : "";
+  try { localStorage.setItem("debug", on ? "1" : "0"); } catch (e) { /* private mode */ }
+}
 
 /* --------------------------------------------------------------------- theme */
 // Dark on first launch. localStorage only - a per-machine preference, not
@@ -1278,6 +1373,7 @@ if (api && !DEMO) {
     // Under Electron, let Float take the real band geometry: the point of the
     // screenshot is the window shape as much as the contents.
     applyViewMode(live, { resize: !!api });
+    setPairTitle();          // refresh() painted it before "live" was set
     $("stripPair").textContent = "FR ⇄ EN";
     $("stripTime").textContent = "04:12";
     $("stats").textContent = "6 segments · 38s of audio";
@@ -1305,7 +1401,7 @@ if (api && !DEMO) {
   // dead panel that looks like a bug.
   setState("preview — not connected to the worker");
   $("account").textContent = "Run this through the desktop app to use it.";
-  addNotice("Opened outside the app. Add ?demo=1 to see sample captions.");
+  setEmpty(["refresh"], "Open this through the desktop app.");
 }
 </script>
 </body>
