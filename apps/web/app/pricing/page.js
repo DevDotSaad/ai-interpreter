@@ -12,7 +12,11 @@ export default function Page() {
         {Object.entries(PLANS).map(([key, p]) => (
           <article className="mkPlan" key={key}>
             <h3>{p.name}</h3>
-            <div className="price">{p.price}</div>
+            <div className="price">
+                        <span>{p.price.split('/')[0]}</span>
+                        {p.price.includes('/')
+                          ? <span className="per">/{p.price.split('/')[1]}</span> : null}
+                      </div>
             <div className="mins">{p.minutes.toLocaleString()} conversation minutes a month</div>
             <p className="inc">{p.includes}</p>
             {key === 'free'

@@ -221,8 +221,8 @@
   perspective: 1200px; perspective-origin: 60% 50%;
 }
 .mkStageInner {
-  width: 520px; flex: none;
-  margin-right: max(-210px, calc(-50vw + 390px));
+  width: 640px; flex: none;
+  margin-right: max(-150px, calc(-50vw + 430px));
   transform: rotateY(-14deg) rotateX(6deg);
   transform-style: preserve-3d; will-change: transform;
 }
@@ -658,4 +658,333 @@
   .mkFloat:nth-child(n+4) { display: none; }
   .mkEndCall, .mkSaved, .mkDash { opacity: 1 !important; transform: none !important; }
   .mkPress { transform: none !important; }
+}
+
+/* ======================================================================
+   THE HERO CALL - two 3D layers: the call, and the product above it
+   ====================================================================== */
+.mkCallStage { position: relative; transform-style: preserve-3d; }
+
+.mkVideoWin {
+  border-radius: 16px; overflow: hidden; background: #0E1A2B;
+  border: 1px solid #1E3A5F; transform: rotateY(-8deg) rotateX(4deg);
+  transform-style: preserve-3d; will-change: transform;
+  transition: transform .5s cubic-bezier(.22,1,.36,1);
+  box-shadow: 24px 30px 60px -40px rgba(19, 45, 80, .55);
+}
+.mkVideoBar {
+  display: flex; align-items: center; gap: 6px; padding: 10px 14px;
+  background: #0B1524; border-bottom: 1px solid #1E3A5F;
+}
+.mkVideoBar i { width: 8px; height: 8px; border-radius: 50%; }
+.mkVideoBar i { background: #2C4870; }
+.mkVideoBar .lbl { margin-left: 8px; font-size: 11px; color: #8FA3C0; letter-spacing: .04em; }
+
+.mkTiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; }
+.mkTile {
+  position: relative; border-radius: 10px; overflow: hidden; aspect-ratio: 4 / 3;
+  background: #132D50; outline: 2px solid transparent; outline-offset: -2px;
+  transition: outline-color .4s ease;
+}
+.mkTile img { width: 100%; height: 100%; object-fit: cover; display: block;
+              opacity: 0; transition: opacity .6s ease; }
+.mkTile img.loaded, .mkTile img[data-loaded="true"] { opacity: 1; }
+/* next/image sets its own loading; fade in whatever has decoded. */
+.mkTile img { animation: mkFadeIn .6s ease forwards; }
+@keyframes mkFadeIn { to { opacity: 1; } }
+/* The one who is speaking. Green, because that is what a call uses - the cyan
+   on this page means "the interpreter", and the two must not be confused. */
+.mkTile.talking { outline-color: #4ADE80; }
+.mkTile.talking .nm { color: #BBF7D0; }
+.mkTile .nm {
+  position: absolute; left: 7px; bottom: 7px; display: inline-flex; align-items: center;
+  gap: 4px; font-size: 10.5px; color: #E6EDF7; background: rgba(11, 21, 36, .86);
+  padding: 3px 7px; border-radius: 6px;
+}
+/* No backdrop-filter on these. There is one on every tile label, and on this
+   machine backdrop-filter is the single most expensive thing on the page - it
+   was measured as the whole cost of the last performance regression. A slightly
+   more opaque pill reads the same over a photograph and costs nothing. */
+.mkTile.you { display: grid; place-items: center; background: #16304F; }
+.mkTile.you .initials {
+  font-family: var(--font-poppins); font-size: 26px; font-weight: 600; color: #7FE6F6;
+  letter-spacing: .04em;
+}
+.mkVideoTools {
+  display: flex; justify-content: center; gap: 10px; padding: 10px;
+  background: #0B1524; border-top: 1px solid #1E3A5F;
+}
+.mkVideoTools span {
+  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  background: #16304F; color: #C7D6E8;
+}
+.mkVideoTools .leave { background: #B4232E; color: #fff; }
+
+/* ---- the product, floating above the call --------------------------- */
+.mkOverlayLayer {
+  position: absolute; left: -6%; bottom: -8%; width: 74%; z-index: 3;
+  transform: translateZ(60px); will-change: transform;
+  transition: transform .5s cubic-bezier(.22,1,.36,1);
+  animation: mkFloat 6s ease-in-out infinite;
+}
+@keyframes mkFloat {
+  0%, 100% { translate: 0 0; }
+  50%      { translate: 0 -6px; }
+}
+.mkGlowPool {
+  position: absolute; inset: -18% -12% -22%; pointer-events: none; z-index: -1;
+  background: radial-gradient(55% 55% at 50% 55%, rgba(34, 211, 238, .30),
+              rgba(34, 211, 238, .08) 55%, transparent 74%);
+}
+/* Sparkles belong to the overlay, not to the page: they stop at this box. */
+.mkGlowPool i {
+  position: absolute; width: 3px; height: 3px; border-radius: 50%;
+  background: #A5F3FC; opacity: 0; animation: mkTwinkle 3s ease-in-out infinite;
+}
+@keyframes mkTwinkle {
+  0%, 100% { opacity: 0; transform: scale(.6); }
+  50%      { opacity: .9; transform: scale(1); }
+}
+.mkOverlayLayer .mkStrip { margin-bottom: 8px; }
+.mkOverlayLayer .mkTyping { font-size: 13px; margin-bottom: 8px; }
+.mkSpokenRow { display: flex; align-items: center; margin-top: 8px; }
+
+/* ======================================================================
+   ECHO
+   ====================================================================== */
+.mkEcho { filter: drop-shadow(0 18px 34px rgba(34, 211, 238, .35)); }
+.mkEcho svg { display: block; overflow: visible; }
+
+/* ======================================================================
+   SEE IT LIVE
+   ====================================================================== */
+.mkDemo { margin-top: 8px; }
+.mkDemoFrame {
+  position: relative; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden;
+  border: 1px solid var(--mk-line); background: linear-gradient(160deg, #0E1A2B, #0B1524);
+  box-shadow: 0 34px 80px -46px rgba(19, 45, 80, .6);
+}
+.mkDemoPoster {
+  position: absolute; inset: 0; display: grid; place-items: center; align-content: center;
+  gap: 10px; border: 0; cursor: pointer; background: transparent; color: #E6EDF7;
+}
+.mkDemoPoster .play {
+  width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--mk-accent); color: #04121C;
+  box-shadow: 0 0 0 0 rgba(34, 211, 238, .45);
+  transition: transform .3s cubic-bezier(.22,1,.36,1), box-shadow .3s ease;
+}
+.mkDemoPoster:hover .play { transform: scale(1.06); box-shadow: 0 0 0 14px rgba(34, 211, 238, .14); }
+.mkDemoPoster .label { font-family: var(--font-poppins); font-size: 20px; font-weight: 600; }
+.mkDemoPoster .sub { font-size: 13.5px; color: #8FA3C0; }
+.mkDemoRun { position: absolute; inset: 0; display: grid; place-items: center; padding: 3%; }
+.mkDemoRun .mkCallStage { width: 100%; }
+.mkDemoRun .mkVideoWin { transform: none; }
+.mkDemoNote { margin: 12px 0 0; font-size: 13px; color: var(--mk-muted); }
+
+/* ======================================================================
+   SCENES
+   ====================================================================== */
+.mkDesk { position: relative; max-width: 560px; }
+.mkDeskLid {
+  border: 2px solid var(--mk-ink); border-radius: 14px 14px 4px 4px; padding: 12px;
+  background: var(--mk-ink);
+}
+.mkInstaller {
+  background: var(--mk-card); border-radius: 8px; padding: 18px; display: grid; gap: 14px;
+}
+.mkInstaller .row { display: flex; gap: 12px; align-items: center; }
+.mkInstaller .ico {
+  width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--mk-accent) 16%, transparent); color: var(--mk-accent-ink);
+  flex: none;
+}
+.mkInstaller b { display: block; font-size: 14px; }
+.mkInstaller span { font-size: 12px; color: var(--mk-muted); }
+.mkInstaller .bar { height: 6px; border-radius: 3px; background: var(--mk-line); overflow: hidden; }
+.mkInstaller .bar i {
+  display: block; height: 100%; width: 12%; border-radius: 3px; background: var(--mk-accent);
+  transition: width 1.3s cubic-bezier(.22,1,.36,1);
+}
+.mkInstaller .bar i.full { width: 100%; }
+.mkInstaller .state { font-size: 12.5px; color: var(--mk-muted); display: flex; gap: 6px; align-items: center; }
+.mkInstaller .state.ok { color: var(--mk-accent-ink); }
+.mkDeskBase {
+  height: 12px; margin: 0 -22px; border-radius: 0 0 12px 12px; background: var(--mk-ink);
+  display: grid; place-items: center;
+}
+.mkDeskBase span { width: 70px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.22); }
+.mkDeskShadow {
+  height: 26px; margin: 6px auto 0; width: 76%;
+  background: radial-gradient(50% 60% at 50% 0%, rgba(19,45,80,.28), transparent 70%);
+}
+
+.mkMini { max-width: 560px; }
+.mkMiniTiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mkMiniTiles .mkTile { border-radius: 12px; }
+
+.mkAnswer {
+  display: grid; grid-template-columns: minmax(0,160px) minmax(0,1fr) minmax(0,240px);
+  gap: 18px; align-items: center; max-width: 660px;
+}
+.mkYou { text-align: center; }
+.mkYou .cap { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--mk-muted); }
+.mkYou .sub { font-size: 12px; color: var(--mk-muted); }
+.mkYouWave {
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+  height: 46px; margin: 8px 0;
+}
+.mkYouWave i {
+  display: block; width: 4px; height: 34px; border-radius: 2px;
+  background: var(--mk-accent-ink); opacity: .85;
+}
+.mkCable { width: 100%; height: auto; }
+.mkThem .mkTile { border-radius: 12px; }
+
+/* ---- use cases ------------------------------------------------------- */
+.mkCases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.mkCase { margin: 0; }
+.mkCase .mkTile { border-radius: 12px; }
+.mkCase .pair {
+  position: absolute; right: 7px; top: 7px; font-size: 10px; letter-spacing: .06em;
+  background: rgba(11,21,36,.72); color: #A5F3FC; padding: 3px 7px; border-radius: 6px;
+}
+.mkCase figcaption {
+  margin: 10px 0 8px; font-family: var(--font-poppins); font-size: 13.5px; font-weight: 600;
+}
+.mkCase .mkCard .tr { font-size: 15px; }
+.mkCase .mkCard .or { font-size: 12px; }
+
+/* ======================================================================
+   THE NAVY BAND
+   ====================================================================== */
+.mkBand {
+  --mk-fg: #F2F6FC; --mk-muted: #9FB6C9; --mk-line: #27456B;
+  --mk-card: #132D50; --mk-accent-ink: #67E8F9; --mk-ink: #F2F6FC;
+  background: #0B1524; color: var(--mk-fg);
+  margin-block: 24px;
+}
+/* Full-bleed by margin, NOT by transform. `width:100vw; transform:translateX(-50%)`
+   promotes a viewport-wide element to its own composited layer that repaints on
+   every scroll, and it is the difference between 30 and 60fps on this laptop. */
+.mkBand { margin-inline: calc(50% - 50vw); width: auto; }
+.mkBand .mkWrap { width: min(1180px, 100% - 48px); }
+.mkBand .mkKV .y { color: #22D3EE; }
+/* The screenshot inside the laptop must be at full contrast in every state:
+   it was inheriting a reveal that left it part-way faded on mobile. */
+.mkBand .mkShot, .mkBand .mkLid, .mkBand .mkScreen { opacity: 1 !important; }
+.mkBand .mkLid { border-color: #2C5488; background: #16304F; }
+.mkBand .mkMachineCap { color: #F2F6FC; }
+
+/* ======================================================================
+   PRICING - the price must not overflow its card
+   ====================================================================== */
+.mkPlan .price {
+  display: flex; align-items: baseline; gap: 2px; flex-wrap: nowrap;
+  font-size: clamp(24px, 2.2vw, 30px); white-space: nowrap;
+}
+/* "/month" is not part of the number and must not be set like one: at 1024 the
+   four cards are 220px wide and "$29.99/month" at 30px ran straight out. */
+.mkPlan .per {
+  font-size: 13px; font-weight: 500; color: var(--mk-muted); letter-spacing: 0;
+}
+
+/* ======================================================================
+   MICRO-INTERACTIONS
+   ====================================================================== */
+/* A diagonal shine that crosses the button once on hover. */
+.mkBtn { position: relative; overflow: hidden; }
+.mkBtn::after {
+  content: ""; position: absolute; top: -60%; bottom: -60%; left: -40%; width: 28%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.34), transparent);
+  transform: translateX(-220%) skewX(-18deg); pointer-events: none;
+}
+.mkBtn:hover::after { transition: transform .75s cubic-bezier(.22,1,.36,1); transform: translateX(520%) skewX(-18deg); }
+.mkBtn.ghost::after { background: linear-gradient(100deg, transparent, rgba(34,211,238,.28), transparent); }
+.mkBtn:disabled::after { display: none; }
+
+/* A border that follows the cursor. Two layers with mask-composite make a 1px
+   ring; the ring is painted by a radial gradient centred on the pointer. */
+.mkFlat, .mkPlan, .mkCase .mkTile { position: relative; }
+.mkFlat::before, .mkPlan::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
+  background: radial-gradient(180px circle at var(--mx, -200px) var(--my, -200px),
+              rgba(34, 211, 238, .85), transparent 65%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: 0; transition: opacity .25s ease; pointer-events: none;
+}
+.mkFlat:hover::before, .mkPlan:hover::before { opacity: 1; }
+
+.mkNav { transition: background .3s ease, box-shadow .3s ease, border-color .3s ease; }
+.site.scrolled .mkNav {
+  background: color-mix(in srgb, var(--mk-bg) 72%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 30px -24px rgba(19, 45, 80, .5);
+}
+
+.mkTrust {
+  margin: 14px 0 0; font-size: 12.5px; color: var(--mk-muted); letter-spacing: .01em;
+}
+
+/* ---------------------------------------------------------- responsive */
+@media (max-width: 1100px) {
+  .mkOverlayLayer { position: relative; left: 0; bottom: 0; width: 100%; margin-top: 16px;
+                    transform: none !important; animation: none; }
+  .mkGlowPool { display: none; }
+  .mkVideoWin { transform: none !important; }
+}
+@media (max-width: 1020px) {
+  .mkCases { grid-template-columns: 1fr; }
+  .mkAnswer { grid-template-columns: 1fr; }
+  .mkCable { transform: rotate(90deg); max-width: 160px; margin: 0 auto; }
+}
+@media (max-width: 720px) {
+  .mkTiles { gap: 4px; padding: 4px; }
+  .mkTile .nm { font-size: 9px; padding: 2px 5px; }
+  .mkDemoPoster .play { width: 58px; height: 58px; }
+  .mkDemoPoster .label { font-size: 17px; }
+  .mkMiniTiles { grid-template-columns: 1fr 1fr; }
+  .mkPlan .price { font-size: 26px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mkOverlayLayer { animation: none; transform: translateZ(0) !important; }
+  .mkGlowPool i { animation: none; opacity: .5; }
+  .mkTile img { animation: none; opacity: 1; }
+  .mkBtn::after { display: none; }
+  .mkInstaller .bar i { transition: none; }
+}
+
+/* The letter flip, in CSS.
+   Driven by an animation rather than a tween because the tween belonged to
+   spans React rebuilt when the outgoing word was removed - the letters were set
+   to opacity 0 and never faded back in, so the headline read "Be heard in ."
+   An animation reattaches to whatever span exists. */
+.mkMorphInk span {
+  display: inline-block;
+  animation: mkFlipIn .42s cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes mkFlipIn {
+  from { opacity: 0; transform: rotateX(-90deg) translateY(.2em); }
+  to   { opacity: 1; transform: none; }
+}
+.mkMorphInk span:nth-child(1) { animation-delay: .00s }
+.mkMorphInk span:nth-child(2) { animation-delay: .03s }
+.mkMorphInk span:nth-child(3) { animation-delay: .06s }
+.mkMorphInk span:nth-child(4) { animation-delay: .09s }
+.mkMorphInk span:nth-child(5) { animation-delay: .12s }
+.mkMorphInk span:nth-child(6) { animation-delay: .15s }
+.mkMorphInk span:nth-child(7) { animation-delay: .18s }
+.mkMorphInk span:nth-child(8) { animation-delay: .21s }
+.mkMorphOut { animation: mkFadeOut .26s ease forwards; }
+@keyframes mkFadeOut { to { opacity: 0; } }
+
+/* The overlay belongs OVER the call, not beside it: it was sitting to the left
+   of the window entirely, floating on the page background. */
+.mkOverlayLayer { left: 6%; bottom: -12%; width: 66%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mkMorphInk span { animation: none; opacity: 1; transform: none; }
+  .mkMorphOut { display: none; }
 }

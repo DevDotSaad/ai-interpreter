@@ -1,36 +1,91 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import Image from 'next/image';
+import { useEffect, useRef, useState } from 'react';
+import { Mic, MicOff, Video, MonitorUp, PhoneOff } from 'lucide-react';
 import { reduced } from './Chrome';
 
-/* The four lines the hero loops. Real French, and the English the product would
-   put on screen - not invented copy pretending to be output. */
+/* Four lines of a real conversation, and which tile is speaking for each. The
+   French is real French and the English is what the product would put on
+   screen - not copy written to look like output. */
 export const LINES = [
-  { fr: "Le client a dit que le déploiement doit être poussé sur AWS d'ici vendredi.",
+  { tile: 0, fr: "Le client a dit que le déploiement doit être poussé sur AWS d'ici vendredi.",
     en: 'The client said the deployment must be pushed to AWS by Friday.' },
-  { fr: 'Le prix nous convient, mais le calendrier est serré.',
+  { tile: 2, fr: 'Le prix nous convient, mais le calendrier est serré.',
     en: 'The pricing works for us, but the timeline is tight.' },
-  { fr: 'Pouvons-nous déplacer la date de livraison à la fin du mois ?',
+  { tile: 1, fr: 'Pouvons-nous déplacer la date de livraison à la fin du mois ?',
     en: 'Could we move the delivery date to the end of the month?' },
-  { fr: "J'enverrai le calendrier révisé cet après-midi.",
+  { tile: 3, fr: "J'enverrai le calendrier révisé cet après-midi.",
     en: 'I will send the revised schedule this afternoon.' },
+];
+
+/* Unbranded on purpose: it should read as "a video call", not as a particular
+   company's product being impersonated. */
+const TILES = [
+  { src: '/people/tile-1.webp', name: 'Camille' },
+  { src: '/people/tile-2.webp', name: 'Mathis' },
+  { src: '/people/tile-3.webp', name: 'Aisha' },
+  { src: '/people/tile-4.webp', name: 'Léa' },
 ];
 
 const WAVE = [4, 9, 14, 7, 12, 5, 10, 6];
 
 /**
- * The call window: a French line types in, the English translation lands as a
- * caption card, the waveform pulses while it is spoken, then the next line.
+ * The hero: a mock call with the product's overlay floating over it.
  *
- * The caption cards are the product's own component (see marketing.css), mapped
- * to the light page. Under reduced motion it shows the finished state rather
- * than an empty frame.
+ * Two separate 3D layers on purpose. The call window is tilted into the page;
+ * the overlay sits 60px closer to the viewer on its own plane and drifts the
+ * OTHER way under the mouse. That opposition is what sells it as a thing
+ * hovering above the call rather than a sticker printed on it.
  */
-export default function CallWindow() {
+export default function CallWindow({ priority = false }) {
+  const stageRef = useRef(null);
+  const winRef = useRef(null);
+  const overlayRef = useRef(null);
+  const [i, setI] = useState(0);
   const [typed, setTyped] = useState('');
   const [cards, setCards] = useState([]);
   const [speaking, setSpeaking] = useState(false);
 
+  // ---- mouse parallax, opposed between the two layers --------------------
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || reduced()) return;
+    let raf = 0;
+    const onMove = (e) => {
+      const b = stage.getBoundingClientRect();
+      const x = (e.clientX - (b.left + b.width / 2)) / (b.width / 2);
+      const y = (e.clientY - (b.top + b.height / 2)) / (b.height / 2);
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const cx = Math.max(-1, Math.min(1, x));
+        const cy = Math.max(-1, Math.min(1, y));
+        if (winRef.current) {
+          winRef.current.style.transform =
+            `rotateY(${-8 + cx * 3}deg) rotateX(${4 - cy * 3}deg)`;
+        }
+        if (overlayRef.current) {
+          // Opposite direction, and further from the page.
+          overlayRef.current.style.transform =
+            `translateZ(60px) translate(${-cx * 14}px, ${-cy * 10}px) rotate(${-cx * 1}deg)`;
+        }
+      });
+    };
+    const onLeave = () => {
+      cancelAnimationFrame(raf);
+      if (winRef.current) winRef.current.style.transform = '';
+      if (overlayRef.current) overlayRef.current.style.transform = '';
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerleave', onLeave);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerleave', onLeave);
+    };
+  }, []);
+
+  // ---- the loop ----------------------------------------------------------
   useEffect(() => {
     let cancelled = false;
     const timers = [];
@@ -38,46 +93,88 @@ export default function CallWindow() {
 
     if (reduced()) {
       setTyped(LINES[1].fr);
-      setCards([{ ...LINES[0], id: 'static' }]);
+      setCards([{ ...LINES[0], id: 'a' }, { ...LINES[1], id: 'b' }]);
       return;
     }
 
     (async () => {
-      for (let i = 0; !cancelled; i = (i + 1) % LINES.length) {
-        const line = LINES[i];
+      for (let n = 0; !cancelled; n = (n + 1) % LINES.length) {
+        const line = LINES[n];
+        setI(n);
         setTyped('');
         setSpeaking(false);
+        await wait(520);                         // the tile takes the floor first
         for (let c = 1; c <= line.fr.length && !cancelled; c += 2) {
           setTyped(line.fr.slice(0, c));
-          await wait(18);
+          await wait(17);
         }
         if (cancelled) return;
+        await wait(340);
+        setCards((prev) => [...prev, { ...line, id: `${n}-${Date.now()}` }].slice(-2));
         await wait(380);
-        setCards((prev) => [...prev, { ...line, id: `${i}-${Date.now()}` }].slice(-2));
-        await wait(420);
         setSpeaking(true);
-        await wait(1500);
+        await wait(1400);
         setSpeaking(false);
-        await wait(900);
+        await wait(700);
       }
     })();
-
     return () => { cancelled = true; timers.forEach(clearTimeout); };
   }, []);
 
   return (
-    <div className="mkCall">
-      <div className="mkCallBar">
-        <i /><i /><i />
-        <span className="lbl">ZOOM · FR → EN</span>
-        <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+    <div className="mkCallStage" ref={stageRef}>
+      {/* ---------------------------------------------- the call itself */}
+      <div className="mkVideoWin" ref={winRef}>
+        <div className="mkVideoBar">
+          <i /><i /><i />
+          <span className="lbl">Weekly sync · 4 people</span>
+        </div>
+        <div className="mkTiles">
+          {TILES.map((t, n) => (
+            <div className={`mkTile${n === i ? ' talking' : ''}`} key={t.name}>
+              <Image src={t.src} alt="" width={480} height={360}
+                     sizes="(max-width: 720px) 45vw, 260px"
+                     priority={priority && n < 2} />
+              <span className="nm">
+                {n === i ? <Mic size={11} strokeWidth={2.4} /> : <MicOff size={11} strokeWidth={2.4} />}
+                {t.name}
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="mkVideoTools" aria-hidden="true">
+          <span><Mic size={15} /></span>
+          <span><Video size={15} /></span>
+          <span><MonitorUp size={15} /></span>
+          <span className="leave"><PhoneOff size={15} /></span>
+        </div>
+      </div>
+
+      {/* ------------------------------- the product, on its own layer */}
+      <div className="mkOverlayLayer" ref={overlayRef}>
+        <div className="mkGlowPool" aria-hidden="true">
+          {/* Sparkles live in this box, so they read as the overlay's own
+              atmosphere rather than as weather over the whole page. 20 rather
+              than 34: each one is an independently animated element, and the
+              difference is not visible while the cost is. */}
+          {Array.from({ length: 20 }).map((_, n) => (
+            <i key={n} style={{
+              left: `${(n * 37) % 100}%`, top: `${(n * 61) % 100}%`,
+              animationDelay: `${(n % 11) * 0.42}s`,
+              animationDuration: `${2.6 + (n % 5) * 0.55}s`,
+            }} />
+          ))}
+        </div>
+
+        <div className="mkStrip">
           <span className="mkDot" />
           <span className="mkState">Listening</span>
+          <span className="mkPair">FR → EN</span>
           <span className="mkTime">04:12</span>
-        </span>
-      </div>
-      <div className="mkCallBody">
+        </div>
+
         <div className="mkTyping"><b>{typed}</b><span className="mkCaret" /></div>
+
         <div className="mkCards">
           {cards.map((c) => (
             <div className="mkCard" key={c.id}>
@@ -86,9 +183,10 @@ export default function CallWindow() {
             </div>
           ))}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center' }}>
+
+        <div className="mkSpokenRow">
           <div className={`mkWave${speaking ? ' on' : ''}`} aria-hidden="true">
-            {WAVE.map((h, i) => <i key={i} style={{ height: speaking ? h + 4 : 4 }} />)}
+            {WAVE.map((h, n) => <i key={n} style={{ height: speaking ? h + 4 : 4 }} />)}
           </div>
           {speaking ? <span className="mkSpoken">spoken</span> : null}
         </div>

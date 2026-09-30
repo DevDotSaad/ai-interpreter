@@ -74,46 +74,19 @@ export default function MorphWord() {
     return () => clearInterval(t);
   }, []);
 
+  // The flip is a CSS animation, not a tween.
+  //
+  // With GSAP the letters were being set to opacity 0 and left there: removing
+  // the outgoing ghost changes this element's unkeyed children, React rebuilds
+  // the letter spans, and the tween that was going to fade them in belongs to
+  // the spans that no longer exist. The headline rendered as "Be heard in ."
+  // A CSS animation is attached to whatever span exists, so a rebuild restarts
+  // it instead of orphaning it.
   useEffect(() => {
-    const el = inRef.current;
-    if (!el) return;
-    if (reduced()) { setOutgoing(null); return; }
-    let killed = false;
-
-    (async () => {
-      const mod = await import('gsap');
-      if (killed) return;
-      const gsap = mod.gsap || mod.default;
-      const letters = el.querySelectorAll('span');
-      const ghost = el.parentElement.querySelector('.mkMorphOut');
-
-      // The two words are stacked in the same box, so they must not both be
-      // legible at once: two scripts at half opacity read as a rendering fault,
-      // which is what showed up when the outgoing word lingered for 0.3s. The
-      // old word leaves over 0.18s and the new one starts 0.14s in, so the
-      // overlap is a few frames and the box is never empty.
-      if (ghost) {
-        gsap.to(ghost, {
-          opacity: 0, duration: 0.18, ease: 'power2.in',
-          onComplete: () => setOutgoing(null),
-        });
-        // Belt and braces: if that tween is ever interrupted, the old word must
-        // not be left stacked behind the new one for the rest of the session.
-        clearTimeout(ghostTimer.current);
-        ghostTimer.current = setTimeout(() => setOutgoing(null), 500);
-      }
-      gsap.fromTo(letters,
-        { rotateX: -90, opacity: 0, y: '0.2em' },
-        {
-          rotateX: 0, opacity: 1, y: 0, duration: 0.4, ease: 'power3.out',
-          stagger: 0.03, delay: ghost ? 0.14 : 0,
-        });
-    })();
-
-    return () => { killed = true; clearTimeout(ghostTimer.current); };
-    // outgoing deliberately not a dependency: it is cleared by this effect.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [i]);
+    if (!outgoing) return;
+    const t = setTimeout(() => setOutgoing(null), 260);
+    return () => clearTimeout(t);
+  }, [outgoing]);
 
   const w = WORDS[i];
   return (

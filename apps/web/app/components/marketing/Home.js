@@ -7,7 +7,9 @@ import { Footer, Magnetic, Nav, reduced } from './Chrome';
 import CallWindow from './CallWindow';
 import MorphWord from './MorphWord';
 import Laptop from './Laptop';
-import Jarvis from './Jarvis';
+import EchoSection from './EchoSection';
+import SeeItLive from './SeeItLive';
+import { InstallScene, TheySpeakScene, AnswerScene, UseCases } from './Scenes';
 import EndOfCall from './EndOfCall';
 import { PLANS } from '../../../lib/plans';
 
@@ -58,6 +60,36 @@ export default function Home() {
   const laneLRef = useRef(null);
   const laneRRef = useRef(null);
   const [active, setActive] = useState(0);
+  const [stuck, setStuck] = useState(false);
+
+  // The nav is flat on the paper until the page moves under it.
+  useEffect(() => {
+    const onScroll = () => setStuck(window.scrollY > 40);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Cards light their border where the cursor is. One listener on the document
+  // rather than one per card: there are a dozen of them and they come and go
+  // with the reveals.
+  useEffect(() => {
+    if (reduced()) return;
+    let raf = 0;
+    const onMove = (e) => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const card = e.target instanceof Element
+          ? e.target.closest('.mkFlat, .mkPlan') : null;
+        if (!card) return;
+        const b = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${e.clientX - b.left}px`);
+        card.style.setProperty('--my', `${e.clientY - b.top}px`);
+      });
+    };
+    document.addEventListener('pointermove', onMove, { passive: true });
+    return () => { cancelAnimationFrame(raf); document.removeEventListener('pointermove', onMove); };
+  }, []);
 
   useEffect(() => {
     if (reduced()) {
@@ -250,7 +282,7 @@ export default function Home() {
   }, []);
 
   return (
-    <div className="site">
+    <div className={`site${stuck ? ' scrolled' : ''}`}>
       <span className="mkBlob" aria-hidden="true" />
       <div className="mkRailTop" aria-hidden="true"><i ref={topFillRef} /></div>
       <Nav />
@@ -279,6 +311,7 @@ export default function Home() {
             Speech, translation and voice all run on this machine. Your call
             audio never leaves it.
           </p>
+          <p className="mkTrust">Built by Thelaywala · Karachi · PSEB certified</p>
           </div>
           <div className="mkHeroStage">
             <div className="mkStageInner" ref={stageRef}>
@@ -288,7 +321,9 @@ export default function Home() {
         </div>
       </header>
 
-      <Jarvis />
+      <SeeItLive />
+
+      <EchoSection />
 
       {/* Fixed, and rendered once: it is the clock for the whole page. */}
       <aside className="mkRail" ref={railRef} aria-label="Where you are in the call">
@@ -312,22 +347,14 @@ export default function Home() {
             <span key={s} className="mkTag">{s}</span>
           ))}
         </div>
+        <div className="mkReveal" style={{ marginTop: 36 }}><InstallScene /></div>
       </Moment>
 
       {/* 00:14 --------------------------------------------- THEY SPEAK */}
       <Moment i={1}
         title="They speak. You read it."
         lead="Their sentence arrives as a caption in your language a couple of seconds after they finish it — and is read aloud to you if you want it to be.">
-        <div className="mkCards mkReveal" style={{ marginTop: 32, maxWidth: 620 }}>
-          <div className="mkCard">
-            <div className="tr">The client said the deployment must be pushed to AWS by Friday.</div>
-            <div className="or">Le client a dit que le déploiement doit être poussé sur AWS d&apos;ici vendredi.</div>
-          </div>
-          <div className="mkCard">
-            <div className="tr">The pricing works for us, but the timeline is tight.</div>
-            <div className="or">Le prix nous convient, mais le calendrier est serré.</div>
-          </div>
-        </div>
+        <div className="mkReveal" style={{ marginTop: 32 }}><TheySpeakScene /></div>
       </Moment>
 
       {/* 01:02 ------------------------------------ YOU ANSWER (pinned) */}
@@ -342,6 +369,7 @@ export default function Home() {
                 One call, two lanes. What you say is spoken into the virtual
                 microphone their call app is already listening to.
               </p>
+              <div className="mkReveal" style={{ marginTop: 36 }}><AnswerScene /></div>
             </div>
           </div>
         </div>
@@ -368,6 +396,23 @@ export default function Home() {
           </div>
         </div>
       </div>
+
+      {/* ------------------------------------------------- USE CASES */}
+      <section className="mkSection tight">
+        <div className="mkWrap">
+          <div className="mkWithRail">
+            <div />
+            <div>
+              <h2 className="mkTitle mkReveal">The same call, in three places.</h2>
+              <p className="mkLead mkReveal">
+                Illustrative. These are the kinds of call the language pairs
+                above were measured on.
+              </p>
+              <div className="mkReveal" style={{ marginTop: 32 }}><UseCases /></div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* ------------------------------------------------ WHY DIFFERENT */}
       <section className="mkSection">
@@ -398,7 +443,9 @@ export default function Home() {
       </section>
 
       {/* 02:30 -------------------------------------------------- PRIVACY */}
-      <section className="mkSection" data-moment={3}>
+      {/* Full-bleed navy: the one place the page goes dark, because this is the
+          one claim that is about the machine rather than the call. */}
+      <section className="mkSection mkBand" data-moment={3}>
         <div className="mkWrap">
           <div className="mkWithRail">
             <div />
@@ -475,7 +522,11 @@ export default function Home() {
                       <h3>{p.name}</h3>
                     </div>
                     <div className="body">
-                      <div className="price">{p.price}</div>
+                      <div className="price">
+                        <span>{p.price.split('/')[0]}</span>
+                        {p.price.includes('/')
+                          ? <span className="per">/{p.price.split('/')[1]}</span> : null}
+                      </div>
                       <div className="mins">{p.minutes.toLocaleString()} conversation minutes a month</div>
                       <p className="inc">{p.includes}</p>
                       {key === 'free'
