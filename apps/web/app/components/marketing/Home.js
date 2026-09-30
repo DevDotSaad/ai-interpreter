@@ -75,6 +75,11 @@ export default function Home() {
       gsap.registerPlugin(ScrollTrigger);
 
       lenis = new Lenis({ duration: 1.05, smoothWheel: true });
+      // Exposed outside production so a scroll-driven animation can be measured
+      // deterministically. window.scrollTo does not work while Lenis is running:
+      // it owns the scroll position and writes its own value back on the next
+      // frame, which made three capture runs disagree with each other.
+      if (process.env.NODE_ENV !== 'production') window.__lenis = lenis;
       lenis.on('scroll', ScrollTrigger.update);
       const loop = (t) => { lenis.raf(t); raf = requestAnimationFrame(loop); };
       raf = requestAnimationFrame(loop);
@@ -93,23 +98,73 @@ export default function Home() {
           });
         });
 
-        // The stage un-tilts to flat as you leave the hero and docks into the
-        // first moment of the call.
-        if (stageRef.current) {
-          gsap.to(stageRef.current, {
-            rotateY: 0, rotateX: 0, x: '-15%', ease: 'none',
+        // The stage travels to the centre of the content column as it flattens,
+        // and arrives as the window the first moment of the call is looking at.
+        // It used to only un-tilt, which left it parked against the right edge
+        // doing nothing while the page moved on without it.
+        //
+        // Only above 1100px: below that the stage is already full width under
+        // the text, so there is nowhere to travel to.
+        gsap.matchMedia().add('(min-width: 1101px)', () => {
+          const stage = stageRef.current;
+          if (!stage) return;
+
+          // Measured, not guessed: how far left the stage has to move for its
+          // centre to sit on the content column's centre. Read at refresh time
+          // and again on resize, because both rects depend on the viewport.
+          const travel = () => {
+            const wrap = document.querySelector('.mkHero .mkWrap');
+            const cell = stage.offsetParent;               // .mkHeroStage
+            if (!wrap || !cell) return 0;
+            // offsetLeft/offsetWidth, NOT getBoundingClientRect: the rect of a
+            // rotated element is its PROJECTED box, which is narrower than the
+            // real one, and measuring against it landed the stage 12px left of
+            // the column centre once it had flattened out.
+            const centreNow = cell.getBoundingClientRect().left
+                            + stage.offsetLeft + stage.offsetWidth / 2;
+            const w = wrap.getBoundingClientRect();
+            return (w.left + w.width / 2) - centreNow;
+          };
+
+          const travelTween = gsap.to(stage, {
+            rotateY: 0, rotateX: 0, scale: 1.06,
+            x: travel,
+            ease: 'power2.out',           // the last stretch settles, not snaps
             scrollTrigger: {
-              trigger: '.mkHero', start: 'bottom 90%', end: 'bottom 20%', scrub: 0.6,
+              trigger: '.mkHero', start: 'top top',
+              endTrigger: '[data-moment="0"]', end: 'top top',
+              scrub: 0.6, invalidateOnRefresh: true,
             },
           });
-        }
+          // Exposed outside production so the travel can be measured by driving
+          // the tween itself. Measuring it by scrolling was unreliable: Lenis
+          // owns the scroll position and writes its own value back, so three
+          // identical runs gave three different answers.
+          if (process.env.NODE_ENV !== 'production') window.__stageTween = travelTween;
+
+          // The shadow is long because the window is tilted away from the page.
+          // Flat on the paper, it should not still be throwing one.
+          gsap.to(stage.querySelector('.mkCall'), {
+            boxShadow: '0 18px 40px -28px rgba(34, 211, 238, .5), '
+                     + '0 10px 26px -20px rgba(19, 45, 80, .35)',
+            ease: 'power2.out',
+            scrollTrigger: {
+              trigger: '.mkHero', start: 'top top',
+              endTrigger: '[data-moment="0"]', end: 'top top', scrub: 0.6,
+            },
+          });
+        });
 
         // The rail belongs to the call, not to the hero: it only appears once
         // the hero has left. It was fixed from the first paint and drew itself
         // straight across the headline.
         if (railRef.current) {
           ScrollTrigger.create({
-            trigger: '.mkHero', start: 'bottom 70%',
+            // 'bottom top', not 'bottom 70%': the hero is nearly a full
+            // viewport tall, so 70% fired while its copy was still on screen
+            // and the rail drew straight over the sub-line and the buttons.
+            // The rail appears only once the hero is entirely above.
+            trigger: '.mkHero', start: 'bottom top',
             onEnter: () => railRef.current.classList.add('on'),
             onLeaveBack: () => railRef.current.classList.remove('on'),
           });
