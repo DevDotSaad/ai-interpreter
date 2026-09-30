@@ -70,214 +70,90 @@ export default function Home() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Cards light their border where the cursor is. One listener on the document
-  // rather than one per card: there are a dozen of them and they come and go
-  // with the reveals.
+  /* Reveals, and the icon draw, driven by what is actually on screen.
+   *
+   * Not a ScrollTrigger: those measure a start and an end once, and the nine
+   * photographs on this page change the layout after that measurement, so
+   * sections below the fold were left sitting at opacity 0.34 forever. An
+   * IntersectionObserver has nothing cached - it reports what the browser can
+   * see right now - and it sets a class, so "revealed" is exactly opacity 1
+   * rather than wherever a tween happened to stop.
+   */
   useEffect(() => {
-    if (reduced()) return;
-    let raf = 0;
-    const onMove = (e) => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const card = e.target instanceof Element
-          ? e.target.closest('.mkFlat, .mkPlan') : null;
-        if (!card) return;
-        const b = card.getBoundingClientRect();
-        card.style.setProperty('--mx', `${e.clientX - b.left}px`);
-        card.style.setProperty('--my', `${e.clientY - b.top}px`);
+    const items = Array.from(document.querySelectorAll('.mkReveal, [data-stagger-item]'));
+    if (!items.length) return;
+
+    // Stamp each stagger group's index for the CSS delay.
+    document.querySelectorAll('[data-stagger]').forEach((g) => {
+      g.querySelectorAll('[data-stagger-item]').forEach((el, n) => {
+        el.style.setProperty('--i', String(n));
       });
-    };
-    document.addEventListener('pointermove', onMove, { passive: true });
-    return () => { cancelAnimationFrame(raf); document.removeEventListener('pointermove', onMove); };
+    });
+    // Two things per shape, and they do different jobs: pathLength normalises
+    // every geometry to a dash length of 100 (getTotalLength() is not defined
+    // for rect, circle or line), and the class is what the CSS selects on.
+    // Selecting on [pathLength] did not work: Chrome reported the rule as
+    // matching while applying none of it. A class is not ambiguous.
+    document.querySelectorAll('.mkFlat svg').forEach((svg) => {
+      svg.querySelectorAll('path, circle, rect, line, polyline, polygon')
+         .forEach((el) => {
+           el.setAttribute('pathLength', '100');
+           el.classList.add('mkStroke');
+         });
+    });
+
+    if (reduced()) { items.forEach((el) => el.classList.add('in')); return; }
+
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.01 });
+    items.forEach((el) => io.observe(el));
+    return () => io.disconnect();
   }, []);
 
+  /* Cards light their border where the cursor is.
+   *
+   * The first version listened on the document and called
+   * getBoundingClientRect() inside a rAF on every single pointermove, then
+   * wrote a custom property. A trace put FunctionCall at 2530ms and
+   * UpdateLayoutTree at 1289ms over an 8s scroll, and this was a large part of
+   * both: reading a rect forces layout, and writing a custom property
+   * invalidates style for the subtree - on every move, over the whole page.
+   *
+   * Now the rect is measured ONCE when the pointer enters a card and reused
+   * until it leaves, and nothing runs at all while the pointer is between
+   * cards.
+   */
   useEffect(() => {
-    if (reduced()) {
-      // No triggers will run, so the rail has to be shown outright.
-      railRef.current?.classList.add('on');
-      return;
-    }
-    let lenis, ctx, raf = 0, killed = false;
+    if (reduced()) return;
+    let card = null, rect = null, raf = 0, x = 0, y = 0;
 
-    (async () => {
-      const [{ default: Lenis }, gsapMod, stMod] = await Promise.all([
-        import('lenis'), import('gsap'), import('gsap/ScrollTrigger'),
-      ]);
-      if (killed) return;
-      const gsap = gsapMod.gsap || gsapMod.default;
-      const ScrollTrigger = stMod.ScrollTrigger || stMod.default;
-      gsap.registerPlugin(ScrollTrigger);
-      // Outside production only: lets a capture refresh trigger positions
-      // after it has interfered with the page (destroying Lenis changes the
-      // scroll height, which invalidates every cached start/end).
-      if (process.env.NODE_ENV !== 'production') window.ScrollTrigger = ScrollTrigger;
+    const paint = () => {
+      raf = 0;
+      if (!card || !rect) return;
+      card.style.setProperty('--mx', `${x - rect.left}px`);
+      card.style.setProperty('--my', `${y - rect.top}px`);
+    };
+    const onOver = (e) => {
+      const el = e.target instanceof Element ? e.target.closest('.mkFlat, .mkPlan') : null;
+      if (el === card) return;
+      card = el;
+      rect = el ? el.getBoundingClientRect() : null;
+    };
+    const onMove = (e) => {
+      if (!card) return;
+      x = e.clientX; y = e.clientY;
+      if (!raf) raf = requestAnimationFrame(paint);
+    };
 
-      lenis = new Lenis({ duration: 1.05, smoothWheel: true });
-      // Exposed outside production so a scroll-driven animation can be measured
-      // deterministically. window.scrollTo does not work while Lenis is running:
-      // it owns the scroll position and writes its own value back on the next
-      // frame, which made three capture runs disagree with each other.
-      if (process.env.NODE_ENV !== 'production') window.__lenis = lenis;
-      lenis.on('scroll', ScrollTrigger.update);
-      const loop = (t) => { lenis.raf(t); raf = requestAnimationFrame(loop); };
-      raf = requestAnimationFrame(loop);
-
-      // The overlay screenshot in the privacy section decodes after this runs
-      // and changes the page height, which leaves every trigger measured
-      // against a layout that no longer exists. Without this the end-of-call
-      // stages fired at the wrong scroll positions on mobile.
-      if (document.readyState !== 'complete') {
-        window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
-      }
-      Promise.all(Array.from(document.images)
-        .filter((img) => !img.complete)
-        .map((img) => img.decode().catch(() => {})))
-        .then(() => ScrollTrigger.refresh());
-
-      ctx = gsap.context(() => {
-        gsap.utils.toArray('.mkReveal').forEach((el) => {
-          gsap.to(el, {
-            opacity: 1, y: 0, duration: .7, ease: 'power2.out',
-            scrollTrigger: { trigger: el, start: 'top 88%' },
-          });
-        });
-        gsap.utils.toArray('[data-stagger]').forEach((g) => {
-          gsap.to(g.querySelectorAll('[data-stagger-item]'), {
-            opacity: 1, y: 0, duration: .6, ease: 'power2.out', stagger: 0.06,
-            scrollTrigger: { trigger: g, start: 'top 86%' },
-          });
-        });
-
-        // The stage travels to the centre of the content column as it flattens,
-        // and arrives as the window the first moment of the call is looking at.
-        // It used to only un-tilt, which left it parked against the right edge
-        // doing nothing while the page moved on without it.
-        //
-        // Only above 1100px: below that the stage is already full width under
-        // the text, so there is nowhere to travel to.
-        gsap.matchMedia().add('(min-width: 1101px)', () => {
-          const stage = stageRef.current;
-          if (!stage) return;
-
-          // Measured, not guessed: how far left the stage has to move for its
-          // centre to sit on the content column's centre. Read at refresh time
-          // and again on resize, because both rects depend on the viewport.
-          const travel = () => {
-            const wrap = document.querySelector('.mkHero .mkWrap');
-            const cell = stage.offsetParent;               // .mkHeroStage
-            if (!wrap || !cell) return 0;
-            // offsetLeft/offsetWidth, NOT getBoundingClientRect: the rect of a
-            // rotated element is its PROJECTED box, which is narrower than the
-            // real one, and measuring against it landed the stage 12px left of
-            // the column centre once it had flattened out.
-            const centreNow = cell.getBoundingClientRect().left
-                            + stage.offsetLeft + stage.offsetWidth / 2;
-            const w = wrap.getBoundingClientRect();
-            return (w.left + w.width / 2) - centreNow;
-          };
-
-          const travelTween = gsap.to(stage, {
-            rotateY: 0, rotateX: 0, scale: 1.06,
-            x: travel,
-            ease: 'power2.out',           // the last stretch settles, not snaps
-            scrollTrigger: {
-              trigger: '.mkHero', start: 'top top',
-              endTrigger: '[data-moment="0"]', end: 'top top',
-              scrub: 0.6, invalidateOnRefresh: true,
-            },
-          });
-          // Exposed outside production so the travel can be measured by driving
-          // the tween itself. Measuring it by scrolling was unreliable: Lenis
-          // owns the scroll position and writes its own value back, so three
-          // identical runs gave three different answers.
-          if (process.env.NODE_ENV !== 'production') window.__stageTween = travelTween;
-
-          // The shadow is long because the window is tilted away from the page.
-          // Flat on the paper, it should not still be throwing one.
-          gsap.to(stage.querySelector('.mkCall'), {
-            boxShadow: '0 18px 40px -28px rgba(34, 211, 238, .5), '
-                     + '0 10px 26px -20px rgba(19, 45, 80, .35)',
-            ease: 'power2.out',
-            scrollTrigger: {
-              trigger: '.mkHero', start: 'top top',
-              endTrigger: '[data-moment="0"]', end: 'top top', scrub: 0.6,
-            },
-          });
-        });
-
-        // The rail belongs to the call, not to the hero: it only appears once
-        // the hero has left. It was fixed from the first paint and drew itself
-        // straight across the headline.
-        if (railRef.current) {
-          ScrollTrigger.create({
-            // Tied to the first timecode, not to the hero leaving. The rail
-            // is the CALL's clock, and the assistant section sits before the
-            // call starts - anchoring it to the hero put a fixed rail at x=130
-            // straight through the orb, which sits at 130-275.
-            trigger: '[data-moment="0"]', start: 'top 62%',
-            onEnter: () => railRef.current.classList.add('on'),
-            onLeaveBack: () => railRef.current.classList.remove('on'),
-          });
-        }
-
-        // The playhead, and which moment is lit.
-        const marks = gsap.utils.toArray('[data-moment]');
-        ScrollTrigger.create({
-          trigger: 'body', start: 'top top', end: 'bottom bottom', scrub: true,
-          onUpdate: (self) => {
-            const p = Math.max(0, Math.min(1, self.progress));
-            if (railFillRef.current) railFillRef.current.style.height = `${p * 100}%`;
-            if (topFillRef.current) topFillRef.current.style.width = `${p * 100}%`;
-          },
-        });
-        // One rule, evaluated on every update: the active moment is the LAST
-        // one whose top has passed the middle of the viewport. A trigger per
-        // section left two of them active at once on a tall section, and the
-        // last to fire won - which lit "03:45 End of call" while the reader was
-        // still on "02:30 On your machine".
-        ScrollTrigger.create({
-          trigger: 'body', start: 'top top', end: 'bottom bottom', scrub: true,
-          onUpdate: () => {
-            const mid = window.innerHeight * 0.5;
-            let i = 0;
-            marks.forEach((el, n) => {
-              if (el.getBoundingClientRect().top <= mid) i = n;
-            });
-            setActive(i);
-          },
-        });
-
-        // BOTH DIRECTIONS: the lanes come in from opposite sides and meet.
-        if (boothPinRef.current) {
-          gsap.timeline({
-            scrollTrigger: {
-              trigger: boothPinRef.current, start: 'top top', end: '+=1400',
-              pin: true, scrub: 0.6,
-            },
-          })
-            .fromTo(laneLRef.current, { xPercent: -120, opacity: 0 },
-                    { xPercent: 0, opacity: 1, ease: 'none' }, 0)
-            .fromTo(laneRRef.current, { xPercent: 120, opacity: 0 },
-                    { xPercent: 0, opacity: 1, ease: 'none' }, 0);
-        }
-
-        // The 40px line icons draw themselves in.
-        gsap.utils.toArray('.mkFlat svg path, .mkFlat svg rect, .mkFlat svg circle, .mkFlat svg line')
-          .forEach((p) => {
-            const len = typeof p.getTotalLength === 'function' ? p.getTotalLength() : 80;
-            gsap.fromTo(p,
-              { strokeDasharray: len, strokeDashoffset: len },
-              { strokeDashoffset: 0, duration: 1.2, ease: 'power2.out',
-                scrollTrigger: { trigger: p.closest('.mkFlat'), start: 'top 84%' } });
-          });
-      });
-    })();
-
+    document.addEventListener('pointerover', onOver, { passive: true });
+    document.addEventListener('pointermove', onMove, { passive: true });
     return () => {
-      killed = true;
       cancelAnimationFrame(raf);
-      ctx?.revert();
-      lenis?.destroy();
+      document.removeEventListener('pointerover', onOver);
+      document.removeEventListener('pointermove', onMove);
     };
   }, []);
 
@@ -404,10 +280,7 @@ export default function Home() {
             <div />
             <div>
               <h2 className="mkTitle mkReveal">The same call, in three places.</h2>
-              <p className="mkLead mkReveal">
-                Illustrative. These are the kinds of call the language pairs
-                above were measured on.
-              </p>
+              <p className="mkLead mkReveal">Illustrative examples.</p>
               <div className="mkReveal" style={{ marginTop: 32 }}><UseCases /></div>
             </div>
           </div>

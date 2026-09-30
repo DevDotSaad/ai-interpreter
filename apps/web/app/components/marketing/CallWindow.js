@@ -52,8 +52,22 @@ export default function CallWindow({ priority = false }) {
     const stage = stageRef.current;
     if (!stage || reduced()) return;
     let raf = 0;
+    // Measured once and on resize, not on every pointermove: reading a rect
+    // forces layout, and this handler fires hundreds of times a second.
+    let b = stage.getBoundingClientRect();
+    let onScreen = true;
+    const remeasure = () => { b = stage.getBoundingClientRect(); };
+    const io = new IntersectionObserver(([e]) => {
+      onScreen = e.isIntersecting;
+      if (onScreen) remeasure();
+    }, { threshold: 0 });
+    io.observe(stage);
+    window.addEventListener('resize', remeasure);
+    window.addEventListener('scroll', remeasure, { passive: true });
+
     const onMove = (e) => {
-      const b = stage.getBoundingClientRect();
+      // Nothing to parallax when the hero has scrolled away.
+      if (!onScreen) return;
       const x = (e.clientX - (b.left + b.width / 2)) / (b.width / 2);
       const y = (e.clientY - (b.top + b.height / 2)) / (b.height / 2);
       cancelAnimationFrame(raf);
@@ -80,6 +94,9 @@ export default function CallWindow({ priority = false }) {
     window.addEventListener('pointerleave', onLeave);
     return () => {
       cancelAnimationFrame(raf);
+      io.disconnect();
+      window.removeEventListener('resize', remeasure);
+      window.removeEventListener('scroll', remeasure);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerleave', onLeave);
     };
