@@ -99,30 +99,40 @@ export function Nav() {
 export function Footer() {
   return (
     <footer className="mkFoot">
-      <div className="mkWrap cols">
-        <div>
-          <h4>Product</h4>
-          <Link href="/how-it-works">How it works</Link>
-          <Link href="/languages">Languages</Link>
-          <Link href="/download">Download</Link>
+      <div className="mkWrap">
+        <div className="cols">
+          <div className="col">
+            <h4>Product</h4>
+            <Link href="/how-it-works">How it works</Link>
+            <Link href="/languages">Languages</Link>
+            <Link href="/pricing">Pricing</Link>
+            <Link href="/download">Download</Link>
+          </div>
+          <div className="col">
+            <h4>Company</h4>
+            <a href="https://thelaywala.com" target="_blank" rel="noreferrer">Thelaywala</a>
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/faq">FAQ</Link>
+          </div>
+          <div className="col">
+            <h4>Account</h4>
+            <Link href="/login">Sign in</Link>
+            <Link href="/signup">Sign up</Link>
+          </div>
+          <div className="col brand">
+            <Link href="/" className="wordmark">
+              <span className="glyph"><Languages size={15} strokeWidth={2.4} /></span>
+              AI Interpreter
+            </Link>
+            <p>Real-time interpreting for online calls, processed on your own machine.</p>
+            <p className="by">Built by Thelaywala · Karachi</p>
+          </div>
         </div>
-        <div>
-          <h4>Account</h4>
-          <Link href="/pricing">Pricing</Link>
-          <Link href="/login">Sign in</Link>
-          <Link href="/signup">Create an account</Link>
-        </div>
-        <div>
-          <h4>More</h4>
+        <div className="bar">
+          <span>© {new Date().getFullYear()} Thelaywala</span>
+          <span className="spacer" />
           <Link href="/privacy">Privacy</Link>
-          <Link href="/faq">FAQ</Link>
-        </div>
-        <div style={{ marginLeft: 'auto', maxWidth: 260 }}>
-          <h4>AI Interpreter</h4>
-          <p style={{ margin: 0, lineHeight: 1.6 }}>
-            Real-time interpreting for online calls. Speech, translation and voice
-            all run on your own machine.
-          </p>
+          <Link href="/terms">Terms</Link>
         </div>
       </div>
     </footer>

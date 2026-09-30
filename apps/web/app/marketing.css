@@ -469,3 +469,193 @@
   .mkLaneL, .mkLaneR { transform: none !important; }
   * { scroll-behavior: auto !important; }
 }
+
+/* ======================================================================
+   JARVIS - the assistant that says what it does
+   ====================================================================== */
+.mkJarvis { padding: 88px 0; }
+.mkJarvisGrid {
+  display: grid; grid-template-columns: 160px minmax(0, 1fr);
+  gap: 48px; align-items: center;
+}
+.mkOrb { width: 160px; height: 160px; flex: none; }
+.mkSays { min-width: 0; }
+/* A speech bubble, not a pull quote: it is the product talking, and the tail
+   is what says so. */
+.mkBubble {
+  position: relative; margin: 0 0 20px;
+  font-family: var(--font-poppins), system-ui, sans-serif;
+  font-size: clamp(20px, 2.3vw, 30px); font-weight: 600; letter-spacing: -.018em;
+  line-height: 1.24; min-height: 2.5em;
+  background: var(--mk-card); border: 1px solid var(--mk-line);
+  border-radius: 16px; padding: 20px 24px;
+  box-shadow: 0 12px 32px -22px rgba(19, 45, 80, .5);
+}
+.mkBubble::before {
+  content: ""; position: absolute; left: -9px; top: 32px; width: 16px; height: 16px;
+  background: var(--mk-card); border-left: 1px solid var(--mk-line);
+  border-bottom: 1px solid var(--mk-line); transform: rotate(45deg);
+}
+.mkChips { display: flex; flex-wrap: wrap; gap: 8px; }
+.mkChip {
+  display: inline-flex; align-items: center; gap: 8px;
+  font: 500 13px/1 var(--font-inter), system-ui, sans-serif;
+  padding: 10px 14px; border-radius: 999px; cursor: pointer;
+  background: transparent; border: 1px solid var(--mk-line); color: var(--mk-muted);
+  transition: color .25s ease, border-color .25s ease, background .25s ease,
+              box-shadow .25s ease;
+}
+.mkChip svg { color: currentColor; }
+.mkChip:hover { color: var(--mk-fg); border-color: var(--mk-accent); }
+.mkChip:focus-visible { outline: 2px solid var(--mk-accent-ink); outline-offset: 2px; }
+.mkChip.on {
+  color: var(--mk-accent-ink); border-color: var(--mk-accent);
+  background: color-mix(in srgb, var(--mk-accent) 10%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--mk-accent) 14%, transparent);
+}
+
+/* ======================================================================
+   THE MACHINE - the product inside a laptop, and captions that stay in it
+   ====================================================================== */
+.mkMachine { margin: 0; }
+.mkLid {
+  border: 2px solid var(--mk-ink); border-radius: 14px; padding: 10px;
+  background: var(--mk-ink);
+}
+.mkScreen {
+  position: relative; border-radius: 6px; overflow: hidden;
+  aspect-ratio: 46 / 40; background: #0B1524;
+}
+.mkShot {
+  width: 100%; height: auto; display: block;
+  /* The panel is taller than the frame; show its top, where the captions are. */
+  object-fit: cover; object-position: top center;
+}
+.mkBase {
+  height: 12px; margin: 0 -26px; border-radius: 0 0 12px 12px;
+  background: var(--mk-ink); display: grid; place-items: center;
+}
+.mkBase span { width: 74px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.22); }
+.mkMachineCap {
+  margin-top: 22px; font-family: var(--font-poppins), system-ui, sans-serif;
+  font-size: clamp(20px, 2.2vw, 26px); font-weight: 600; letter-spacing: -.02em;
+}
+/* The bubbles are children of the SCREEN, so they cannot paint outside it even
+   if a later change to the keyframes tried to send them there. The boundary is
+   the argument this section is making. */
+.mkBubbles { position: absolute; inset: 0; pointer-events: none; }
+.mkFloat {
+  position: absolute; max-width: 62%;
+  background: rgba(255, 255, 255, .95); border-radius: 10px;
+  padding: 7px 10px; box-shadow: 0 8px 24px -12px rgba(0, 0, 0, .55);
+  display: grid; gap: 1px;
+}
+.mkFloat .or { font-size: 9.5px; color: #5B7597; line-height: 1.25; }
+.mkFloat .tr { font-size: 11.5px; font-weight: 600; color: #0E7C92; line-height: 1.25; }
+
+/* ======================================================================
+   END OF CALL - pressed, saved, filed
+   ====================================================================== */
+.mkEnd { position: relative; margin-top: 36px; }
+.mkEndCall, .mkSaved, .mkDash {
+  transition: opacity .5s ease, transform .5s cubic-bezier(.22,1,.36,1);
+}
+.mkEndCall { max-width: 560px; opacity: .35; transform: scale(.985); }
+.mkEndCall.on { opacity: 1; transform: none; }
+.mkPress {
+  display: inline-flex; align-items: center; border-radius: 10px;
+  background: var(--mk-ink); color: #fff;
+  font: 600 13px/1 var(--font-inter), system-ui, sans-serif;
+  padding: 10px 14px; transition: transform .18s ease, box-shadow .18s ease;
+}
+.mkPress.down {
+  transform: scale(.96);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--mk-accent) 30%, transparent);
+}
+.mkSaved {
+  display: flex; align-items: center; gap: 10px; margin-top: 20px;
+  padding: 14px 18px; border-radius: 12px; max-width: 560px;
+  background: color-mix(in srgb, var(--mk-accent) 9%, var(--mk-card));
+  border: 1px solid var(--mk-accent); color: var(--mk-fg); font-size: 14.5px;
+  opacity: 0; transform: translateY(10px);
+}
+.mkSaved.on { opacity: 1; transform: none; }
+.mkSaved svg { color: var(--mk-accent-ink); flex: none; }
+.mkSaved a { color: var(--mk-accent-ink); }
+
+.mkDash {
+  margin-top: 20px; max-width: 560px; border-radius: 14px; overflow: hidden;
+  border: 1px solid var(--mk-line); background: var(--mk-card);
+  opacity: 0; transform: translateY(14px);
+  box-shadow: 0 24px 60px -34px rgba(19, 45, 80, .6);
+}
+.mkDash.on { opacity: 1; transform: none; }
+.mkDashHead {
+  display: flex; align-items: center; gap: 8px; padding: 12px 18px;
+  border-bottom: 1px solid var(--mk-line); font-size: 13px;
+}
+.mkDashDot { width: 8px; height: 8px; border-radius: 50%; background: var(--mk-accent); }
+.mkDashBody { display: flex; gap: 24px; align-items: center; padding: 20px 18px; }
+.mkRing { position: relative; flex: none; display: grid; place-items: center; }
+.mkRingLabel { position: absolute; display: grid; justify-items: center; line-height: 1.1; }
+.mkRingLabel b { font-family: var(--font-poppins); font-size: 20px; }
+.mkRingLabel span { font-size: 9.5px; color: var(--mk-muted); }
+.mkDashTable { width: 100%; border-collapse: collapse; font-size: 13px; }
+.mkDashTable th {
+  text-align: left; font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--mk-muted); font-weight: 600; padding-bottom: 8px;
+}
+.mkDashTable td { padding: 6px 0; border-top: 1px solid var(--mk-line); }
+.mkDashTable .num { text-align: right; font-variant-numeric: tabular-nums; }
+.mkDashLink {
+  display: flex; align-items: center; gap: 6px; padding: 12px 18px;
+  border-top: 1px solid var(--mk-line); font-size: 13px;
+  color: var(--mk-accent-ink); text-decoration: none;
+}
+
+/* ======================================================================
+   FOOTER
+   ====================================================================== */
+.mkFoot .cols {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 150px)) minmax(0, 1fr);
+  gap: 32px; padding-bottom: 32px;
+}
+.mkFoot .col.brand { max-width: 300px; justify-self: end; }
+.mkFoot .wordmark {
+  display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
+  font-family: var(--font-poppins); font-weight: 600; font-size: 14px;
+  color: var(--mk-fg); margin-bottom: 12px;
+}
+.mkFoot .wordmark .glyph {
+  width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center;
+  background: var(--mk-ink); color: #fff;
+}
+.mkFoot .col.brand p { margin: 0 0 8px; line-height: 1.6; }
+.mkFoot .col.brand .by { color: var(--mk-muted); }
+.mkFoot .bar {
+  display: flex; align-items: center; gap: 20px;
+  border-top: 1px solid var(--mk-line); padding-top: 20px; font-size: 13px;
+}
+.mkFoot .bar .spacer { flex: 1; }
+.mkFoot .bar a { display: inline; padding: 0; }
+
+@media (max-width: 1020px) {
+  .mkJarvisGrid { grid-template-columns: 1fr; gap: 28px; justify-items: start; }
+  .mkFoot .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+  .mkFoot .col.brand { justify-self: start; grid-column: 1 / -1; max-width: none; }
+}
+@media (max-width: 720px) {
+  .mkJarvis { padding: 56px 0; }
+  .mkBubble { font-size: 19px; padding: 16px 18px; }
+  .mkDashBody { flex-direction: column; align-items: flex-start; gap: 16px; }
+  .mkFoot .cols { grid-template-columns: 1fr; gap: 24px; }
+  .mkFoot .bar { flex-wrap: wrap; gap: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Static rings, three still bubbles, and the outcome rather than the trick. */
+  .mkFloat { opacity: 1 !important; transform: none !important; }
+  .mkFloat:nth-child(n+4) { display: none; }
+  .mkEndCall, .mkSaved, .mkDash { opacity: 1 !important; transform: none !important; }
+  .mkPress { transform: none !important; }
+}

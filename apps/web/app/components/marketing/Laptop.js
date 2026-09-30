@@ -1,42 +1,33 @@
 'use client';
 
+import Image from 'next/image';
 import { useEffect, useRef } from 'react';
 import { reduced } from './Chrome';
 
+/* Real caption pairs, the same ones the product produces elsewhere on the page. */
+const BUBBLES = [
+  { en: 'The deployment must be pushed by Friday.', fr: "Le déploiement doit être poussé d'ici vendredi." },
+  { en: 'The pricing works for us.', fr: 'Le prix nous convient.' },
+  { en: 'Can we move the delivery date?', fr: 'Pouvons-nous déplacer la date de livraison ?' },
+  { en: 'I will send the revised schedule.', fr: "J'enverrai le calendrier révisé." },
+];
+
 /**
- * A laptop outline with dots orbiting inside it, none of which cross the screen.
+ * A laptop with the product actually inside it, and captions rising off the
+ * screen that never reach the edge of the machine.
  *
- * SVG and GSAP, no canvas and no WebGL: it is a few dozen dots and an outline,
- * and a second GPU context near the bottom of a long page costs more than it
- * shows.
- *
- * The containment is enforced by the geometry, not drawn to look that way: every
- * dot is placed on an ellipse strictly inside the screen rect, so no seed or
- * timing can put one outside the boundary and quietly contradict the caption
- * next to it.
+ * The containment is the whole argument of this section, so it is enforced by
+ * the animation's own numbers rather than by a mask that might be got wrong:
+ * every bubble starts inside the screen and its opacity reaches zero while it
+ * is still over the screen area. A bubble crossing the laptop's outline would
+ * say the opposite of the sentence underneath it.
  */
-const W = 520, H = 340;
-const SCREEN = { x: 60, y: 28, w: 400, h: 250, r: 10 };
-
-const DOTS = Array.from({ length: 42 }, (_, i) => {
-  // Deterministic: a hydration mismatch between server and client markup is not
-  // worth a random number here.
-  const g = (n, m) => ((Math.sin(i * n) + 1) / 2) * m;
-  return {
-    k: 0.20 + g(12.9898, 0.58),          // radius as a fraction of the half-axis
-    a0: g(78.233, Math.PI * 2),          // starting angle
-    dur: 14 + g(43.7585, 16),            // seconds per revolution
-    r: 1.4 + g(7.13, 1.5),
-    dir: i % 2 ? 1 : -1,
-  };
-});
-
 export default function Laptop() {
-  const ref = useRef(null);
+  const hostRef = useRef(null);
 
   useEffect(() => {
-    const svg = ref.current;
-    if (!svg || reduced()) return;
+    const host = hostRef.current;
+    if (!host || reduced()) return;
     let killed = false, ctx;
 
     (async () => {
@@ -44,50 +35,44 @@ export default function Laptop() {
       if (killed) return;
       const gsap = mod.gsap || mod.default;
       ctx = gsap.context(() => {
-        svg.querySelectorAll('[data-orbit]').forEach((g, i) => {
-          const d = DOTS[i];
-          gsap.to(g, {
-            rotation: 360 * d.dir, duration: d.dur, repeat: -1, ease: 'none',
-            svgOrigin: `${SCREEN.x + SCREEN.w / 2} ${SCREEN.y + SCREEN.h / 2}`,
-          });
-          gsap.to(g.querySelector('circle'), {
-            opacity: 0.25, duration: 1.6 + (i % 5) * 0.4, repeat: -1, yoyo: true,
-            ease: 'sine.inOut',
+        gsap.utils.toArray('[data-bubble]').forEach((b, n) => {
+          gsap.set(b, { opacity: 0, y: 0, x: 0 });
+          gsap.to(b, {
+            keyframes: [
+              { opacity: 0, duration: 0 },
+              { opacity: 1, duration: 0.5 },
+              // 40px of drift, and gone before it can reach the frame.
+              { opacity: 0, y: -40, x: n % 2 ? 16 : -16, duration: 2.1, ease: 'sine.out' },
+            ],
+            repeat: -1, repeatDelay: 1.2, delay: n * 1.35,
           });
         });
-      }, svg);
+      }, host);
     })();
 
     return () => { killed = true; ctx?.revert(); };
   }, []);
 
-  const cx = SCREEN.x + SCREEN.w / 2;
-  const cy = SCREEN.y + SCREEN.h / 2;
-  // 0.86 of the half-axis: strictly inside, with room for the dot's own radius.
-  const rx = (SCREEN.w / 2) * 0.86;
-  const ry = (SCREEN.h / 2) * 0.86;
-
   return (
-    <svg ref={ref} className="mkLaptop" viewBox={`0 0 ${W} ${H}`} role="img"
-         aria-label="A laptop outline with points moving inside the screen, none of them crossing its edge.">
-      <rect x={SCREEN.x} y={SCREEN.y} width={SCREEN.w} height={SCREEN.h} rx={SCREEN.r}
-            fill="none" stroke="var(--mk-ink)" strokeWidth="2" />
-      {/* base and foot */}
-      <path d={`M ${SCREEN.x - 42} ${SCREEN.y + SCREEN.h + 26}
-                H ${SCREEN.x + SCREEN.w + 42}
-                a 6 6 0 0 0 5 -8 l -6 -14 H ${SCREEN.x - 1} l -6 14 a 6 6 0 0 0 5 8 Z`}
-            fill="none" stroke="var(--mk-ink)" strokeWidth="2" strokeLinejoin="round" />
-      <line x1={cx - 34} y1={SCREEN.y + SCREEN.h + 12} x2={cx + 34} y2={SCREEN.y + SCREEN.h + 12}
-            stroke="var(--mk-line)" strokeWidth="3" strokeLinecap="round" />
-      {DOTS.map((d, i) => {
-        const x = cx + Math.cos(d.a0) * rx * d.k;
-        const y = cy + Math.sin(d.a0) * ry * d.k;
-        return (
-          <g key={i} data-orbit>
-            <circle cx={x} cy={y} r={d.r} fill="var(--mk-accent)" opacity="0.75" />
-          </g>
-        );
-      })}
-    </svg>
+    <figure className="mkMachine" ref={hostRef}>
+      <div className="mkLid">
+        <div className="mkScreen">
+          <Image src="/shots/overlay-panel.png" alt="The interpreter overlay during a call, showing captions in both directions."
+                 width={920} height={1280} className="mkShot" priority={false} />
+          {/* The bubbles live INSIDE the screen and fade out inside it too. */}
+          <div className="mkBubbles" aria-hidden="true">
+            {BUBBLES.map((b, n) => (
+              <div className="mkFloat" data-bubble key={b.en}
+                   style={{ left: `${8 + (n % 2) * 34}%`, bottom: `${16 + n * 13}%` }}>
+                <span className="or">{b.fr}</span>
+                <span className="tr">{b.en}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="mkBase"><span /></div>
+      <figcaption className="mkMachineCap">Nothing leaves this machine.</figcaption>
+    </figure>
   );
 }

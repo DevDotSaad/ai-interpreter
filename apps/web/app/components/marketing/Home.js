@@ -7,6 +7,8 @@ import { Footer, Magnetic, Nav, reduced } from './Chrome';
 import CallWindow from './CallWindow';
 import MorphWord from './MorphWord';
 import Laptop from './Laptop';
+import Jarvis from './Jarvis';
+import EndOfCall from './EndOfCall';
 import { PLANS } from '../../../lib/plans';
 
 /* The page is one call, and these are its timecodes. Every section is a moment
@@ -73,6 +75,10 @@ export default function Home() {
       const gsap = gsapMod.gsap || gsapMod.default;
       const ScrollTrigger = stMod.ScrollTrigger || stMod.default;
       gsap.registerPlugin(ScrollTrigger);
+      // Outside production only: lets a capture refresh trigger positions
+      // after it has interfered with the page (destroying Lenis changes the
+      // scroll height, which invalidates every cached start/end).
+      if (process.env.NODE_ENV !== 'production') window.ScrollTrigger = ScrollTrigger;
 
       lenis = new Lenis({ duration: 1.05, smoothWheel: true });
       // Exposed outside production so a scroll-driven animation can be measured
@@ -83,6 +89,18 @@ export default function Home() {
       lenis.on('scroll', ScrollTrigger.update);
       const loop = (t) => { lenis.raf(t); raf = requestAnimationFrame(loop); };
       raf = requestAnimationFrame(loop);
+
+      // The overlay screenshot in the privacy section decodes after this runs
+      // and changes the page height, which leaves every trigger measured
+      // against a layout that no longer exists. Without this the end-of-call
+      // stages fired at the wrong scroll positions on mobile.
+      if (document.readyState !== 'complete') {
+        window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
+      }
+      Promise.all(Array.from(document.images)
+        .filter((img) => !img.complete)
+        .map((img) => img.decode().catch(() => {})))
+        .then(() => ScrollTrigger.refresh());
 
       ctx = gsap.context(() => {
         gsap.utils.toArray('.mkReveal').forEach((el) => {
@@ -160,11 +178,11 @@ export default function Home() {
         // straight across the headline.
         if (railRef.current) {
           ScrollTrigger.create({
-            // 'bottom top', not 'bottom 70%': the hero is nearly a full
-            // viewport tall, so 70% fired while its copy was still on screen
-            // and the rail drew straight over the sub-line and the buttons.
-            // The rail appears only once the hero is entirely above.
-            trigger: '.mkHero', start: 'bottom top',
+            // Tied to the first timecode, not to the hero leaving. The rail
+            // is the CALL's clock, and the assistant section sits before the
+            // call starts - anchoring it to the hero put a fixed rail at x=130
+            // straight through the orb, which sits at 130-275.
+            trigger: '[data-moment="0"]', start: 'top 62%',
             onEnter: () => railRef.current.classList.add('on'),
             onLeaveBack: () => railRef.current.classList.remove('on'),
           });
@@ -180,11 +198,21 @@ export default function Home() {
             if (topFillRef.current) topFillRef.current.style.width = `${p * 100}%`;
           },
         });
-        marks.forEach((el, i) => {
-          ScrollTrigger.create({
-            trigger: el, start: 'top 60%', end: 'bottom 40%',
-            onToggle: (self) => { if (self.isActive) setActive(i); },
-          });
+        // One rule, evaluated on every update: the active moment is the LAST
+        // one whose top has passed the middle of the viewport. A trigger per
+        // section left two of them active at once on a tall section, and the
+        // last to fire won - which lit "03:45 End of call" while the reader was
+        // still on "02:30 On your machine".
+        ScrollTrigger.create({
+          trigger: 'body', start: 'top top', end: 'bottom bottom', scrub: true,
+          onUpdate: () => {
+            const mid = window.innerHeight * 0.5;
+            let i = 0;
+            marks.forEach((el, n) => {
+              if (el.getBoundingClientRect().top <= mid) i = n;
+            });
+            setActive(i);
+          },
         });
 
         // BOTH DIRECTIONS: the lanes come in from opposite sides and meet.
@@ -259,6 +287,8 @@ export default function Home() {
           </div>
         </div>
       </header>
+
+      <Jarvis />
 
       {/* Fixed, and rendered once: it is the clock for the whole page. */}
       <aside className="mkRail" ref={railRef} aria-label="Where you are in the call">
@@ -376,7 +406,7 @@ export default function Home() {
               <div className="mkReveal"><Laptop /></div>
               <div>
                 <p className="mkEyebrow mkReveal"><span className="tc">02:30</span> On your machine</p>
-                <h2 className="mkTitle mkReveal">Nothing leaves this machine.</h2>
+                <h2 className="mkTitle mkReveal">Your machine is where it all happens.</h2>
                 <div className="mkKV mkReveal">
                   <div><Check size={18} className="y" /><span>Stored here: the models, your settings, and a record of how long each session ran.</span></div>
                   <div><Check size={18} className="y" /><span>Sent to our server: session length, language pair and a device name — so your minutes can be counted.</span></div>
@@ -423,7 +453,16 @@ export default function Home() {
             <div />
             <div>
               <p className="mkEyebrow mkReveal"><span className="tc">03:45</span> End of call</p>
-              <h2 className="mkTitle mkReveal">Pay for the minutes you route to the cloud.</h2>
+              <h2 className="mkTitle mkReveal">When the call ends, it&rsquo;s saved. What was said is not.</h2>
+              <p className="mkLead mkReveal">
+                The session is written down as a length and a language pair. The
+                words themselves are never stored, here or anywhere.
+              </p>
+              <EndOfCall />
+
+              <h2 className="mkTitle mkReveal" style={{ marginTop: 96 }}>
+                Pay for the minutes you route to the cloud.
+              </h2>
               <p className="mkLead mkReveal">
                 Local captions and translation cost nothing to run, so they are
                 the generous part of every plan.
