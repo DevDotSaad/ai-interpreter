@@ -40,6 +40,7 @@ const WAVE = [4, 9, 14, 7, 12, 5, 10, 6];
  */
 export default function CallWindow({ priority = false }) {
   const stageRef = useRef(null);
+  const crossRef = useRef(null);
   const winRef = useRef(null);
   const overlayRef = useRef(null);
   const [i, setI] = useState(0);
@@ -104,6 +105,20 @@ export default function CallWindow({ priority = false }) {
     };
   }, []);
 
+  /* Replay the crossing line without rebuilding it.
+   *
+   * It used to be keyed on the counter, which tore down the whole SVG - defs,
+   * gradient and all - and built it again for every sentence. That showed up as
+   * a 100ms frame in the middle of a scroll; dropping the element and
+   * restarting the animation instead takes it to 17ms. */
+  useEffect(() => {
+    const path = crossRef.current?.querySelector('path');
+    if (!path || !wave || reduced()) return;
+    path.style.animation = 'none';
+    void path.getBoundingClientRect();      // one reflow, so it can start again
+    path.style.animation = '';
+  }, [wave]);
+
   // ---- the loop ----------------------------------------------------------
   useEffect(() => {
     let cancelled = false;
@@ -167,7 +182,7 @@ export default function CallWindow({ priority = false }) {
             been through the thing in the middle. Above the tiles, below the
             overlay's cards. */}
         <svg className="mkCross" viewBox="0 0 600 300" preserveAspectRatio="none"
-             aria-hidden="true" key={wave}>
+             aria-hidden="true" ref={crossRef}>
           <defs>
             <linearGradient id="mkCrossGrad" x1="0" y1="0" x2="1" y2="0">
               <stop offset="0%" stopColor="#1E3A5F" />
