@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Volume2 } from 'lucide-react';
 import { reduced } from './Chrome';
+import { CAPTION_PAIRS as PAIRS } from '../../../lib/content';
 
 /**
  * TRY A LINE - the one interactive thing on the page that is not a mock.
@@ -22,20 +23,6 @@ import { reduced } from './Chrome';
  *    has no French voice it says so rather than reading French in an English
  *    accent.
  */
-const PAIRS = [
-  ['Could we move the delivery date to the end of the month?',
-   'Pourrions-nous reporter la date de livraison à la fin du mois ?'],
-  ['The pricing works for us, but the timeline is tight.',
-   'Le prix nous convient, mais le calendrier est serré.'],
-  ['I will send the revised schedule this afternoon.',
-   'Je vous enverrai le calendrier révisé cet après-midi.'],
-  ['Can you share the order number?',
-   'Pouvez-vous me communiquer le numéro de commande ?'],
-  ['We are happy to proceed once the schedule is agreed.',
-   'Nous sommes prêts à avancer dès que le calendrier sera validé.'],
-  ['Thanks for making the time today.',
-   "Merci d'avoir pris le temps aujourd'hui."],
-];
 
 const WAVE = [4, 9, 14, 7, 12, 5, 10, 6, 11, 8];
 const MAX_FREE = 80;

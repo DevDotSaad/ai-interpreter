@@ -1120,6 +1120,171 @@
 [id] { scroll-margin-top: 110px; }
 
 /* ======================================================================
+   INSIDE ONE SENTENCE - the pipeline schematic
+   A control-room read-out: navy tiles, cyan pulse, corner brackets. The tiles
+   stay dark in both themes because this is the product's own surface - the same
+   decision the overlay strip makes.
+   ====================================================================== */
+.mkHud {
+  position: relative; margin-top: 32px; padding: 26px 22px 22px;
+  border-radius: 20px; background: #0B1524; border: 1px solid #1E3A5F;
+  box-shadow: 0 30px 80px -52px rgba(19, 45, 80, .75);
+}
+/* Corner brackets, drawn rather than imaged. */
+.mkHud::before, .mkHud::after {
+  content: ""; position: absolute; width: 26px; height: 26px; pointer-events: none;
+  border: 2px solid var(--mk-accent); opacity: .55; border-radius: 4px;
+}
+.mkHud::before { top: 10px; left: 10px; border-right: 0; border-bottom: 0; }
+.mkHud::after { bottom: 10px; right: 10px; border-left: 0; border-top: 0; }
+
+.mkHudBadges { display: flex; gap: 10px; margin-bottom: 18px; }
+.mkHudBadges .b {
+  display: inline-flex; align-items: center; gap: 7px;
+  font: 600 10.5px/1 var(--font-poppins), system-ui, sans-serif; letter-spacing: .14em;
+  padding: 6px 10px; border-radius: 999px; color: #8FA3C0;
+  border: 1px solid #27456B; background: #0E1A2B;
+}
+.mkHudBadges .b.on { color: #67E8F9; border-color: #1E5A72; }
+.mkHudBadges .b i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.mkHudBadges .b i.dot { background: #4ADE80; animation: mkLive 2.4s ease-out infinite; }
+
+.mkHudBody { display: grid; grid-template-columns: 1fr; gap: 20px; }
+.mkHud.withEcho .mkHudBody { grid-template-columns: 190px minmax(0, 1fr); align-items: center; }
+
+.mkHudEcho { display: grid; justify-items: center; gap: 10px; }
+.mkHudBubble {
+  margin: 0; font-size: 13px; line-height: 1.5; color: #E6EDF7; text-align: center;
+  background: #132D50; border: 1px solid #27456B; border-radius: 12px; padding: 10px 12px;
+  /* Swapped, never typed: a typing animation would lag the pulse it narrates. */
+  animation: mkBubbleIn .15s ease both;
+}
+@keyframes mkBubbleIn { from { opacity: 0; } to { opacity: 1; } }
+
+.mkHudTracks { min-width: 0; }
+.mkHudTrack {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.mkNode {
+  position: relative; min-width: 0; padding: 12px 12px 14px; margin-right: 26px;
+  border-radius: 14px; background: #0E1A2B; border: 1px solid #1E3A5F; color: #8FA3C0;
+  opacity: 0; transform: translateY(14px);
+  transition: opacity .5s ease, transform .5s cubic-bezier(.22, 1, .36, 1),
+              border-color .3s ease, box-shadow .3s ease, color .3s ease;
+}
+.mkHudSection.in .mkNode { opacity: 1; transform: none; transition-delay: calc(var(--i) * 60ms); }
+.mkHud.still .mkNode { opacity: 1; transform: none; }
+.mkNode:last-child { margin-right: 0; }
+.mkNode.on {
+  color: #E6EDF7; border-color: #1E5A72;
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, .35), 0 16px 40px -28px rgba(34, 211, 238, .8);
+}
+.mkNode.big { transform: translateY(-4px) scale(1.04); z-index: 3; }
+.mkNode:focus-visible { outline: 2px solid var(--mk-accent); outline-offset: 2px; }
+
+.mkNode .ic { display: block; color: #67E8F9; opacity: .75; }
+.mkNode.on .ic { opacity: 1; }
+.mkNode .lbl {
+  display: block; margin-top: 8px;
+  font: 600 11px/1.2 var(--font-poppins), system-ui, sans-serif;
+  letter-spacing: .1em; text-transform: uppercase; color: #CBDAEE;
+}
+.mkNode .read {
+  display: block; margin-top: 6px; font-size: 11.5px; line-height: 1.45;
+  min-height: 32px; overflow: hidden;
+}
+.mkNode .read .fr { color: #9FB6C9; font-weight: 400; }
+.mkNode .read .en { color: #67E8F9; font-weight: 500; }
+
+.mkNode .bars, .mkNode .vad {
+  display: flex; align-items: flex-end; gap: 3px; height: 16px; margin-top: 8px;
+}
+.mkNode .bars i { width: 3px; height: 4px; border-radius: 2px; background: #67E8F9; opacity: .35; }
+.mkNode .bars.go i {
+  animation: mkBar .7s ease-in-out infinite alternate; animation-delay: var(--d); opacity: .95;
+}
+@keyframes mkBar { from { height: 4px; } to { height: var(--h); } }
+.mkNode .vad i { width: 4px; height: 10px; border-radius: 2px; background: #27456B; }
+.mkNode .vad.go i {
+  background: #4ADE80; animation: mkVad .9s ease-in-out infinite; animation-delay: var(--d);
+}
+@keyframes mkVad { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+.mkNode .tile {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-top: 8px; height: 16px;
+}
+.mkNode .tile b { background: #27456B; border-radius: 3px; }
+.mkNode .tile.go b { background: #1E5A72; }
+.mkNode .tile.go b:first-child { background: #67E8F9; }
+
+.mkNode .wire {
+  position: absolute; right: -26px; top: 50%; width: 26px; height: 2px;
+  background: #1E3A5F;
+  transform: scaleX(0); transform-origin: left center;
+  transition: transform .45s cubic-bezier(.22, 1, .36, 1);
+}
+.mkHudSection.in .mkNode .wire { transform: scaleX(1); transition-delay: calc(var(--i) * 60ms + 240ms); }
+.mkHud.still .mkNode .wire { transform: scaleX(1); }
+.mkNode .wire i {
+  position: absolute; top: 50%; left: 0; width: 7px; height: 7px; margin-top: -3.5px;
+  border-radius: 50%; background: var(--mk-accent); opacity: 0;
+  box-shadow: 0 0 10px rgba(34, 211, 238, .9);
+}
+.mkNode .wire.fire i { animation: mkPulse .26s linear forwards; }
+@keyframes mkPulse {
+  from { left: 0; opacity: 1; }
+  to { left: calc(100% - 7px); opacity: 1; }
+}
+
+.mkNode .tip {
+  position: absolute; left: 50%; bottom: calc(100% + 10px); width: 230px;
+  transform: translateX(-50%); z-index: 5;
+  font-size: 12.5px; line-height: 1.5; color: #E6EDF7; text-align: left;
+  background: #132D50; border: 1px solid #27456B; border-radius: 10px; padding: 10px 12px;
+  box-shadow: 0 18px 40px -24px rgba(0, 0, 0, .8);
+}
+
+/* The other direction: the same stages, quieter, and not narrated. */
+.mkHudTrack.back { margin-top: 14px; opacity: .45; }
+.mkHudTrack.back .mkNode {
+  padding: 8px 10px; background: transparent; border-style: dashed; box-shadow: none;
+}
+.mkHudTrack.back .mkNode .lbl { font-size: 9.5px; color: #8FA3C0; margin-top: 0; }
+.mkHudTrack.back .wire i { background: #4ADE80; box-shadow: 0 0 8px rgba(74, 222, 128, .8); }
+.mkHudWay {
+  display: flex; justify-content: space-between; margin: 10px 2px 0;
+  font: 600 10px/1 var(--font-poppins), system-ui, sans-serif;
+  letter-spacing: .16em; text-transform: uppercase; color: #6F86A6;
+}
+
+.mkHudNote { margin: 14px 0 0; font-size: 13px; color: var(--mk-muted); }
+.mkHudAsk { margin-top: 16px; }
+
+@media (max-width: 980px) {
+  /* Six tiles in a row stop being readable below this; the track goes vertical. */
+  .mkHud.withEcho .mkHudBody { grid-template-columns: 1fr; }
+  .mkHudTrack { grid-template-columns: 1fr; gap: 26px; }
+  .mkNode { margin-right: 0; }
+  .mkNode .wire {
+    right: auto; left: 50%; top: auto; bottom: -26px; width: 2px; height: 26px;
+    transform: scaleY(0); transform-origin: top center;
+  }
+  .mkHudSection.in .mkNode .wire, .mkHud.still .mkNode .wire { transform: scaleY(1); }
+  .mkNode .wire i { left: 50%; margin-left: -3.5px; top: 0; margin-top: 0; }
+  .mkNode .wire.fire i { animation: mkPulseV .26s linear forwards; }
+  @keyframes mkPulseV { from { top: 0; opacity: 1; } to { top: calc(100% - 7px); opacity: 1; } }
+  .mkNode .tip { position: static; transform: none; width: auto; margin-top: 10px; }
+  .mkHudTrack.back, .mkHudWay { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mkNode, .mkNode .wire { opacity: 1 !important; transform: none !important; transition: none; }
+  .mkNode .bars.go i, .mkNode .vad.go i, .mkNode .wire.fire i,
+  .mkHudBadges .b i.dot, .mkHudBubble { animation: none; }
+  .mkNode .wire i { opacity: 0; }
+}
+
+/* ======================================================================
    ASK ECHO
    ====================================================================== */
 .mkAskBtn {

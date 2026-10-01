@@ -130,3 +130,52 @@ export function knowledgeText() {
     ...QA.map(([q, a]) => `Q: ${q}\nA: ${a}`),
   ].join('\n');
 }
+
+/* The six sentences Try a line offers, and the diagram replays. The French was
+   written once and reviewed; nothing here is translated at runtime. */
+export const CAPTION_PAIRS = [
+  ['Could we move the delivery date to the end of the month?',
+   'Pourrions-nous reporter la date de livraison à la fin du mois ?'],
+  ['The pricing works for us, but the timeline is tight.',
+   'Le prix nous convient, mais le calendrier est serré.'],
+  ['I will send the revised schedule this afternoon.',
+   'Je vous enverrai le calendrier révisé cet après-midi.'],
+  ['Can you share the order number?',
+   'Pouvez-vous me communiquer le numéro de commande ?'],
+  ['We are happy to proceed once the schedule is agreed.',
+   'Nous sommes prêts à avancer dès que le calendrier sera validé.'],
+  ['Thanks for making the time today.',
+   "Merci d'avoir pris le temps aujourd'hui."],
+];
+
+/* One sentence through the pipeline, as a diagram.
+ *
+ * `readout` is what the tile shows while it is working, `explain` is what a
+ * reader gets on hover, `narrate` is Echo's line for that stage. None of them
+ * carries a number: this is a schematic of what happens, and the moment it
+ * starts showing milliseconds it reads as a measurement, which it is not. The
+ * measured figures live in lib/measured.js and appear once, on the 00:14
+ * ribbon, with the machine they were taken on named next to them. */
+export const PIPELINE = [
+  { key: 'audio', label: 'Call audio', readout: 'their voice',
+    explain: 'This is the call already playing on your computer. The app listens to it; it never joins the meeting.',
+    narrate: 'I hear the call on your computer.' },
+  { key: 'listen', label: 'Listen', readout: 'speech detected',
+    explain: 'It waits until a sentence has actually finished, so it does not translate half of one.',
+    narrate: 'I wait for the sentence to finish.' },
+  { key: 'transcribe', label: 'Transcribe', readout: 'their words',
+    explain: 'What was said is written down in the language it was said in.',
+    narrate: 'I write down what they said, in their language.' },
+  { key: 'translate', label: 'Translate', readout: 'your language',
+    explain: 'The sentence is translated on this machine. No request leaves it.',
+    narrate: 'I translate it here, on this machine.' },
+  { key: 'speak', label: 'Speak', readout: 'synthesised here',
+    explain: 'A voice reads the translation aloud, synthesised on your computer.',
+    narrate: 'I read it out in your language.' },
+  { key: 'cable', label: 'Cable → call', readout: 'arrives in the call',
+    explain: 'The voice goes into a virtual microphone your call app is already listening to.',
+    narrate: 'And it arrives in the call.' },
+];
+
+export const PIPELINE_NOTE =
+  'Every stage runs on your computer. Nothing here is a measurement.';

@@ -7,7 +7,7 @@ import { Footer, Magnetic, Nav, reduced } from './Chrome';
 import CallWindow from './CallWindow';
 import MorphWord from './MorphWord';
 import Laptop from './Laptop';
-import EchoSection from './EchoSection';
+import Pipeline from './Pipeline';
 import AskEcho from './AskEcho';
 import TryALine from './TryALine';
 import { InstallScene, TheySpeakScene, AnswerScene, UseCases } from './Scenes';
@@ -17,6 +17,10 @@ import { PLANS } from '../../../lib/plans';
 /* The page is one call, and these are its timecodes. Every section is a moment
    in that call rather than a feature block, so the eyebrow is the clock. */
 /* Which elements tilt, and how far at the very corner. */
+/* Echo narrates the pipeline diagram. False removes him and the bubble,
+   and the track re-centres with no gap. */
+const SHOW_ECHO_NARRATOR = true;
+
 const CARDS = '.mkFlat, .mkPlan, .mkCase .mkTile';
 const TILT = 6;
 
@@ -361,7 +365,7 @@ export default function Home() {
 
       <TryALine />
 
-      <EchoSection />
+      <Pipeline showEchoNarrator={SHOW_ECHO_NARRATOR} />
       <AskEcho />
 
 
