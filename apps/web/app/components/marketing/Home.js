@@ -24,13 +24,12 @@ const MOMENTS = [
 ];
 
 const LANGS = [
-  ['French → English', 'Verified', 'ok', 'Measured end to end on real French speech, both directions.'],
-  ['English → French', 'Verified', 'ok', 'The pair the product was built and measured against.'],
-  ['English → Spanish', 'Outgoing only', '', 'Spanish → English is not shipped: that model is defective.'],
-  ['Hindi ⇄ English', 'Unreviewed', '', 'It runs. No native speaker has checked the output.'],
-  ['English → Arabic', 'Unreviewed', '', 'Runs with glossary protection. Unverified by a native speaker.'],
-  ['Urdu', 'Deferred', '', 'Set aside deliberately. Benchmarked, not shipped.'],
-];
+  ['French ⇄ English', 'Verified', 'ok', '18 and 20 of 20 sentences recoverable from a recording of the call, both directions.'],
+  ['English → Spanish', 'Partial', '', 'Outgoing only: 18 and 15 of 20. Spanish → English is refused — that model loops.'],
+  ['Arabic ⇄ English', 'Partial', '', '13 of 20 in both runs. Below the bar, and numbers came back wrong.'],
+  ['English → Hindi', 'Partial', '', 'Outgoing only, and not reliably scorable. Hindi → English is refused.'],
+  ['Urdu ⇄ English', 'Not yet', '', 'No Urdu voice exists, so nothing can be spoken to the far end.'],
+]
 
 function Moment({ i, title, lead, children }) {
   const m = MOMENTS[i];
@@ -111,6 +110,155 @@ export default function Home() {
     }, { rootMargin: '0px 0px -8% 0px', threshold: 0.01 });
     items.forEach((el) => io.observe(el));
     return () => io.disconnect();
+  }, []);
+
+  /* Lenis, and everything on this page that is tied to the scroll position.
+   *
+   * This block was lost when the reveals were moved to an IntersectionObserver:
+   * the reveal tweens and the whole GSAP setup went together, which also took
+   * the hero stage travel, the rail, the playhead and the booth lanes with it.
+   * The reveals stay on the observer - they are better there - and everything
+   * that genuinely needs a scrub comes back.
+   */
+  useEffect(() => {
+    if (reduced()) {
+      // No triggers will run, so the rail has to be shown outright.
+      railRef.current?.classList.add('on');
+      return;
+    }
+    let lenis, ctx, raf = 0, killed = false;
+
+    (async () => {
+      const [{ default: Lenis }, gsapMod, stMod] = await Promise.all([
+        import('lenis'), import('gsap'), import('gsap/ScrollTrigger'),
+      ]);
+      if (killed) return;
+      const gsap = gsapMod.gsap || gsapMod.default;
+      const ScrollTrigger = stMod.ScrollTrigger || stMod.default;
+      gsap.registerPlugin(ScrollTrigger);
+
+      lenis = new Lenis({ duration: 1.05, smoothWheel: true });
+      // Exposed outside production so a scroll-driven animation can be measured
+      // deterministically. window.scrollTo does not work while Lenis is running:
+      // it owns the scroll position and writes its own value back on the next
+      // frame, which made three capture runs disagree with each other.
+      if (process.env.NODE_ENV !== 'production') window.__lenis = lenis;
+      lenis.on('scroll', ScrollTrigger.update);
+      const loop = (t) => { lenis.raf(t); raf = requestAnimationFrame(loop); };
+      raf = requestAnimationFrame(loop);
+
+      ctx = gsap.context(() => {
+        // The stage travels to the centre of the content column as it flattens,
+        // and arrives as the window the first moment of the call is looking at.
+        //
+        // Only above 1100px: below that the stage is already full width under
+        // the text, so there is nowhere to travel to.
+        gsap.matchMedia().add('(min-width: 1101px)', () => {
+          const stage = stageRef.current;
+          if (!stage) return;
+
+          // Measured, not guessed: how far left the stage has to move for its
+          // centre to sit on the content column's centre. Read at refresh time
+          // and again on resize, because both rects depend on the viewport.
+          const travel = () => {
+            const wrap = document.querySelector('.mkHero .mkWrap');
+            const cell = stage.offsetParent;               // .mkHeroStage
+            if (!wrap || !cell) return 0;
+            // offsetLeft/offsetWidth, NOT getBoundingClientRect: the rect of a
+            // rotated element is its PROJECTED box, which is narrower than the
+            // real one, and measuring against it landed the stage 12px left of
+            // the column centre once it had flattened out.
+            const centreNow = cell.getBoundingClientRect().left
+                            + stage.offsetLeft + stage.offsetWidth / 2;
+            const w = wrap.getBoundingClientRect();
+            return (w.left + w.width / 2) - centreNow;
+          };
+
+          const travelTween = gsap.to(stage, {
+            rotateY: 0, rotateX: 0, scale: 1.06,
+            x: travel,
+            ease: 'power2.out',           // the last stretch settles, not snaps
+            scrollTrigger: {
+              trigger: '.mkHero', start: 'top top',
+              endTrigger: '[data-moment="0"]', end: 'top top',
+              scrub: 0.6, invalidateOnRefresh: true,
+            },
+          });
+          // Exposed outside production so the travel can be measured by driving
+          // the tween itself. Measuring it by scrolling was unreliable: Lenis
+          // owns the scroll position and writes its own value back, so three
+          // identical runs gave three different answers.
+          if (process.env.NODE_ENV !== 'production') window.__stageTween = travelTween;
+
+          // The shadow is long because the window is tilted away from the page.
+          // Flat on the paper, it should not still be throwing one. This is
+          // .mkVideoWin rather than .mkCall: the call-window rebuild replaced
+          // that element, and .mkCall is no longer in the markup at all.
+          const win = stage.querySelector('.mkVideoWin');
+          if (win) {
+            gsap.to(win, {
+              boxShadow: '6px 10px 30px -24px rgba(19, 45, 80, .5)',
+              ease: 'power2.out',
+              scrollTrigger: {
+                trigger: '.mkHero', start: 'top top',
+                endTrigger: '[data-moment="0"]', end: 'top top', scrub: 0.6,
+              },
+            });
+          }
+        });
+
+        // The rail belongs to the call, not to the hero: it only appears once
+        // the hero has left. It was fixed from the first paint and drew itself
+        // straight across the headline.
+        if (railRef.current) {
+          ScrollTrigger.create({
+            // 'bottom top', not 'bottom 70%': the hero is nearly a full
+            // viewport tall, so 70% fired while its copy was still on screen
+            // and the rail drew straight over the sub-line and the buttons.
+            trigger: '.mkHero', start: 'bottom top',
+            onEnter: () => railRef.current.classList.add('on'),
+            onLeaveBack: () => railRef.current.classList.remove('on'),
+          });
+        }
+
+        // The playhead, and which moment is lit.
+        ScrollTrigger.create({
+          trigger: 'body', start: 'top top', end: 'bottom bottom', scrub: true,
+          onUpdate: (self) => {
+            const p = Math.max(0, Math.min(1, self.progress));
+            if (railFillRef.current) railFillRef.current.style.height = `${p * 100}%`;
+            if (topFillRef.current) topFillRef.current.style.width = `${p * 100}%`;
+          },
+        });
+        gsap.utils.toArray('[data-moment]').forEach((el, i) => {
+          ScrollTrigger.create({
+            trigger: el, start: 'top 60%', end: 'bottom 40%',
+            onToggle: (self) => { if (self.isActive) setActive(i); },
+          });
+        });
+
+        // BOTH DIRECTIONS: the lanes come in from opposite sides and meet.
+        if (boothPinRef.current) {
+          gsap.timeline({
+            scrollTrigger: {
+              trigger: boothPinRef.current, start: 'top top', end: '+=1400',
+              pin: true, scrub: 0.6,
+            },
+          })
+            .fromTo(laneLRef.current, { xPercent: -120, opacity: 0 },
+                    { xPercent: 0, opacity: 1, ease: 'none' }, 0)
+            .fromTo(laneRRef.current, { xPercent: 120, opacity: 0 },
+                    { xPercent: 0, opacity: 1, ease: 'none' }, 0);
+        }
+      });
+    })();
+
+    return () => {
+      killed = true;
+      cancelAnimationFrame(raf);
+      ctx?.revert();
+      lenis?.destroy();
+    };
   }, []);
 
   /* Cards light their border where the cursor is.

@@ -1319,13 +1319,18 @@ if (api && !DEMO) {
                  form_factor: q.get("ep") === "headphones" ? "Headphones" : "Speakers",
                  bluetooth: false });
   for (const [a, b, st, note] of [
-    ["fr", "en", "ok", ""], ["en", "fr", "ok", ""], ["ar", "en", "ok", ""],
-    ["en", "ar", "review", "English->Arabic needs the glossary."],
-    ["en", "es", "ok", ""],
+    // Demo fallback only. The live list comes from the worker, which reads the
+    // same measured statuses out of translate.py. Kept in step with it so the
+    // demo does not advertise pairs the product refuses.
+    ["fr", "en", "ok", ""], ["en", "fr", "ok", ""],
+    ["en", "es", "review", "Spanish outgoing measured 18 and 15 of 20 on the cable."],
     ["es", "en", "broken", "The Spanish->English model is defective."],
-    ["hi", "en", "review", "Hindi is usable but unreviewed."],
-    ["en", "hi", "review", "Hindi is usable but unreviewed."],
-    ["ur", "en", "ok", ""], ["en", "ur", "ok", ""],
+    ["ar", "en", "review", "Arabic measured 13 of 20 on the cable."],
+    ["en", "ar", "review", "English->Arabic needs the glossary."],
+    ["hi", "en", "broken", "Hindi incoming comes back in the wrong script."],
+    ["en", "hi", "review", "Hindi outgoing could not be scored reliably."],
+    ["ur", "en", "broken", "The Urdu->English model returns nonsense."],
+    ["en", "ur", "broken", "There is no Urdu voice."],
   ]) {
     const names = { fr: "French", en: "English", es: "Spanish", hi: "Hindi",
                     ar: "Arabic", ur: "Urdu" };

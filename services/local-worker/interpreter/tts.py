@@ -53,6 +53,10 @@ QUEUE_HURRY_CLIPS = 2        # clips already waiting before we speed up
 # in speech, so the seam is inaudible - never mid-phrase.
 CLAUSE_SPLIT = re.compile(r"(?<=[,;:])\s+")
 
+class UnsupportedVoice(RuntimeError):
+    pass
+
+
 VOICES = {
     "en": "en_US-lessac-medium.onnx",
     "fr": "fr_FR-siwis-medium.onnx",
@@ -172,6 +176,13 @@ class Speaker:
         # synthesise our own output, it is exact rather than estimated, which is
         # what makes cancelling the echo preferable to muting the microphone.
         self.on_played = on_played
+        # A language with no voice is a KeyError here otherwise, which reaches
+        # the user as a bare traceback. Urdu is the live case: it has
+        # translation models in both directions and no Piper voice at all.
+        if lang not in VOICES:
+            raise UnsupportedVoice(
+                f"There is no voice for '{lang}', so it cannot be spoken. "
+                f"Voices exist for: {', '.join(sorted(VOICES))}.")
         path = voices_dir / VOICES[lang]
         if not path.exists():
             raise FileNotFoundError(

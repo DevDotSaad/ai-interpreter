@@ -13,21 +13,47 @@ from dataclasses import dataclass, field
 
 from . import protect
 
-# Measured in bench/RESULTS-multilang.md. "ok" = build on it, "review" = works
-# but needs a native-speaker pass, "broken" = refuse.
+# Measured end to end in bench/RESULTS-multilang-pipeline.md: every pair below
+# was run twice through the full rig - speech in, cable recording out - not
+# judged on translated strings alone.
+#
+#   "ok"      every direction met the bar: >=18 of 20 sentences recoverable from
+#             the cable recording, and a voice exists to speak them
+#   "review"  it runs and produces audio, but it did not meet the bar, or no
+#             native speaker has checked it. Usable, not certified.
+#   "broken"  refuse. Either the model returns nonsense or there is no voice,
+#             and pretending otherwise would put garbage on a real call.
 PAIR_STATUS: dict[tuple[str, str], tuple[str, str]] = {
     ("fr", "en"): ("ok", ""),
     ("en", "fr"): ("ok", ""),
-    ("en", "es"): ("ok", ""),
+    ("en", "es"): ("review",
+                   "Spanish outgoing reached 18 and 15 of 20 sentences on the cable "
+                   "across two runs; the second is below the bar."),
     ("es", "en"): ("broken",
                    "The Spanish->English model is defective: it returns a repeating "
                    "loop for every input. Spanish is supported outgoing only."),
-    ("hi", "en"): ("review", "Hindi is usable but unreviewed; expect occasional errors."),
-    ("en", "hi"): ("review", "Hindi is usable but unreviewed; expect occasional errors."),
-    ("ar", "en"): ("ok", ""),
+    ("hi", "en"): ("broken",
+                   "Hindi incoming does not work on this stack. Whisper returns Hindi "
+                   "in Perso-Arabic script, which the Devanagari-trained hi->en model "
+                   "cannot read, so the English comes out as nonsense. Measured: 5 of "
+                   "20 sentences captioned, and those unusable."),
+    ("en", "hi"): ("review",
+                   "Hindi outgoing puts recognisable Hindi on the cable, but it could "
+                   "not be scored reliably: the same measurement gave 11 of 21 and "
+                   "0 of 20 on two identical runs."),
+    ("ar", "en"): ("review",
+                   "Arabic reached 13 of 20 sentences on the cable in both runs, below "
+                   "the bar, and numbers in particular came back wrong."),
     ("en", "ar"): ("review",
                    "English->Arabic needs the glossary; product names were mistranslated "
-                   "without it."),
+                   "without it. Measured at 13 of 20 on the cable."),
+    ("ur", "en"): ("broken",
+                   "The Urdu->English model returns nonsense: a test sentence came back "
+                   "as \"The Creek said the Club would have to be constitucted\"."),
+    ("en", "ur"): ("broken",
+                   "There is no Urdu voice, so nothing can be spoken to the far end, and "
+                   "the translation is wrong as well - \"pushed to AWS\" came back as "
+                   "\"pushed into a clay pot\"."),
 }
 
 LANGUAGE_NAMES = {"en": "English", "fr": "French", "es": "Spanish",
