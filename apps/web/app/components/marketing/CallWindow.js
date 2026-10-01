@@ -46,6 +46,8 @@ export default function CallWindow({ priority = false }) {
   const [typed, setTyped] = useState('');
   const [cards, setCards] = useState([]);
   const [speaking, setSpeaking] = useState(false);
+  // Bumped when a caption lands, to replay the crossing wave.
+  const [wave, setWave] = useState(0);
 
   // ---- mouse parallax, opposed between the two layers --------------------
   useEffect(() => {
@@ -128,6 +130,7 @@ export default function CallWindow({ priority = false }) {
         if (cancelled) return;
         await wait(340);
         setCards((prev) => [...prev, { ...line, id: `${n}-${Date.now()}` }].slice(-2));
+        setWave((w) => w + 1);          // the line crosses the frame as the card arrives
         await wait(380);
         setSpeaking(true);
         await wait(1400);
@@ -159,6 +162,26 @@ export default function CallWindow({ priority = false }) {
             </div>
           ))}
         </div>
+        {/* The line crossing the frame: it leaves the tile that is speaking in a
+            muted navy and arrives on the far side cyan, because by then it has
+            been through the thing in the middle. Above the tiles, below the
+            overlay's cards. */}
+        <svg className="mkCross" viewBox="0 0 600 300" preserveAspectRatio="none"
+             aria-hidden="true" key={wave}>
+          <defs>
+            <linearGradient id="mkCrossGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#1E3A5F" />
+              <stop offset="42%" stopColor="#2C5488" />
+              <stop offset="62%" stopColor="#22D3EE" />
+              <stop offset="100%" stopColor="#67E8F9" />
+            </linearGradient>
+          </defs>
+          <path d="M 18 196 q 22 -26 44 0 t 44 0 t 44 0 t 44 0 t 44 0 t 44 0
+                   t 44 0 t 44 0 t 44 0 t 44 0 t 44 0 t 44 0"
+                fill="none" stroke="url(#mkCrossGrad)" strokeWidth="2.5"
+                strokeLinecap="round" pathLength="100" />
+        </svg>
+
         <div className="mkVideoTools" aria-hidden="true">
           <span><Mic size={15} /></span>
           <span><Video size={15} /></span>

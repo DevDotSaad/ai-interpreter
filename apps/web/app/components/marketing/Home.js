@@ -6,8 +6,10 @@ import { Cpu, MessagesSquare, EyeOff, Download, ArrowRight, Check, Minus } from 
 import { Footer, Magnetic, Nav, reduced } from './Chrome';
 import CallWindow from './CallWindow';
 import MorphWord from './MorphWord';
-import Laptop from './Laptop';
 import Pipeline from './Pipeline';
+import Ribbon from './Ribbon';
+import DataFlow from './DataFlow';
+import LastCaption from './LastCaption';
 import AskEcho from './AskEcho';
 import TryALine from './TryALine';
 import { InstallScene, TheySpeakScene, AnswerScene, UseCases } from './Scenes';
@@ -20,6 +22,9 @@ import { PLANS } from '../../../lib/plans';
 /* Echo narrates the pipeline diagram. False removes him and the bubble,
    and the track re-centres with no gap. */
 const SHOW_ECHO_NARRATOR = true;
+
+/* The caption pair that fades above the footer. */
+const SHOW_LAST_CAPTION = true;
 
 const CARDS = '.mkFlat, .mkPlan, .mkCase .mkTile';
 const TILT = 6;
@@ -385,7 +390,9 @@ export default function Home() {
       <Moment i={1}
         scene={<TheySpeakScene />}
         title="They speak. You read it."
-        lead="Their sentence arrives as a caption in your language a couple of seconds after they finish it — and is read aloud to you if you want it to be." />
+        lead="Their sentence arrives as a caption in your language a couple of seconds after they finish it — and is read aloud to you if you want it to be.">
+        <Ribbon />
+      </Moment>
 
       {/* 01:02 ------------------------------------ YOU ANSWER (pinned) */}
       <section className="mkSection" data-moment={2} style={{ paddingBottom: 0 }}>
@@ -464,15 +471,15 @@ export default function Home() {
       <section className="mkSection mkBand" data-moment={3} id="privacy">
         <div className="mkWrap">
           <div className="mkPrivacy">
-              <div className="mkReveal"><Laptop /></div>
+              <div className="mkReveal"><DataFlow /></div>
               <div>
                 <p className="mkEyebrow mkReveal"><span className="tc">02:30</span> On your machine</p>
                 <h2 className="mkTitle mkReveal">Your machine is where it all happens.</h2>
                 <div className="mkKV mkReveal">
-                  <div><Check size={18} className="y" /><span>Stored here: the models, your settings, and a record of how long each session ran.</span></div>
-                  <div><Check size={18} className="y" /><span>Sent to our server: session length, language pair and a device name — so your minutes can be counted.</span></div>
-                  <div><Minus size={18} className="n" /><span>Never sent: your call audio, your microphone, or the text of anything said.</span></div>
-                  <div><Minus size={18} className="n" /><span>Transcripts are not stored anywhere by default.</span></div>
+                  <div><Check size={18} className="y" /><span>Stored here: models, settings, and a usage record.</span></div>
+                  <div><Check size={18} className="y" /><span>Sent to us: session length, language pair, device name.</span></div>
+                  <div><Minus size={18} className="n" /><span>Never sent: audio, microphone, or any text of the call.</span></div>
+                  <div><Minus size={18} className="n" /><span>Transcripts are not stored by default.</span></div>
                 </div>
               </div>
             </div>
@@ -570,6 +577,9 @@ export default function Home() {
           </div>
       </section>
 
+      {SHOW_LAST_CAPTION ? (
+        <div className="mkWrap"><LastCaption /></div>
+      ) : null}
       <Footer />
     </div>
   );

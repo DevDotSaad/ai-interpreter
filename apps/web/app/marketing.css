@@ -1120,6 +1120,179 @@
 [id] { scroll-margin-top: 110px; }
 
 /* ======================================================================
+   THE LINE CROSSING THE HERO
+   Above the tiles, below the overlay's cards, so it reads as passing through
+   the thing in the middle rather than over it.
+   ====================================================================== */
+.mkCross {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 2;
+}
+.mkCross path {
+  stroke-dasharray: 100; stroke-dashoffset: 100;
+  animation: mkCrossDraw 1.2s cubic-bezier(.45, 0, .25, 1) forwards;
+}
+@keyframes mkCrossDraw { to { stroke-dashoffset: 0; } }
+.mkVideoWin { position: relative; }
+.mkOverlayLayer { z-index: 3; }
+
+/* ======================================================================
+   THE LATENCY RIBBON
+   Every figure comes from lib/measured.js. Seconds to one decimal and nothing
+   else: milliseconds would imply a precision two runs on one laptop
+   do not have.
+   ====================================================================== */
+.mkRibbon { margin: 26px 0 0; }
+.mkRibbon .track {
+  position: relative; height: 3px; border-radius: 3px; background: var(--mk-line);
+  margin: 0 0 108px;
+}
+.mkRibbon .fill {
+  position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 3px;
+  background: var(--mk-accent);
+}
+.mkRibbon.go .fill { animation: mkRibbonFill 1.5s cubic-bezier(.3, 0, .2, 1) forwards; }
+@keyframes mkRibbonFill { to { width: 100%; } }
+.mkRibbon .dot {
+  position: absolute; top: 50%; left: 0; width: 10px; height: 10px; margin: -5px 0 0 -5px;
+  border-radius: 50%; background: var(--mk-accent); opacity: 0;
+  box-shadow: 0 0 12px rgba(34, 211, 238, .9);
+}
+.mkRibbon.go .dot { animation: mkRibbonDot 1.5s cubic-bezier(.3, 0, .2, 1) forwards; }
+@keyframes mkRibbonDot {
+  0% { left: 0; opacity: 1; }
+  100% { left: 100%; opacity: 1; }
+}
+.mkRibbon .tick { position: absolute; top: -6px; transform: translateX(-50%); text-align: center; }
+.mkRibbon .tick i {
+  display: block; width: 2px; height: 15px; margin: 0 auto; background: var(--mk-line);
+  border-radius: 2px;
+}
+.mkRibbon.go .tick i { background: var(--mk-accent-ink); }
+.mkRibbon .tick b {
+  display: block; margin-top: 8px; font-variant-numeric: tabular-nums;
+  font: 600 14px/1 var(--font-poppins), system-ui, sans-serif; color: var(--mk-fg);
+}
+.mkRibbon .tick em {
+  display: block; margin-top: 4px; font-style: normal; font-size: 12px;
+  color: var(--mk-muted); white-space: nowrap;
+}
+/* 2.9s and 3.2s are a tenth of the track apart, so their labels collide. The
+   middle one drops clear below the last one's label and reads right-to-left
+   from its own mark. The positions are not fudged to make room: the positions
+   are the measurement. */
+.mkRibbon .tick.t1 { transform: translateX(calc(-100% - 8px)); text-align: right; }
+/* A leader line, not a rule: it passes the row above on its way down, so it is
+   faint enough to read as going behind that label rather than through it. */
+.mkRibbon .tick.t1 i { height: 62px; margin: 0 0 0 auto; opacity: .4; }
+.mkRibbon .tick:first-child { transform: translateX(0); text-align: left; }
+.mkRibbon .tick:first-child i { margin: 0; }
+.mkRibbon .tick:last-child { transform: translateX(-100%); text-align: right; }
+.mkRibbon .tick:last-child i { margin: 0 0 0 auto; }
+.mkRibbon figcaption { font-size: 12.5px; color: var(--mk-muted); line-height: 1.6; }
+
+/* ======================================================================
+   THE DATA-FLOW DIAGRAM
+   ====================================================================== */
+.mkFlow { display: grid; gap: 10px; justify-items: start; }
+.mkFlow .fNode, .mkFlow .fBox {
+  width: 100%; border-radius: 12px; border: 1px solid #27456B; background: #0E1A2B;
+  padding: 12px 14px; opacity: .45;
+  transition: opacity .45s ease, border-color .45s ease, box-shadow .45s ease;
+}
+.mkFlow .fNode.on, .mkFlow .fBox.on {
+  opacity: 1; border-color: #1E5A72;
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, .25);
+}
+.mkFlow .fNode .t {
+  font: 600 12.5px/1.3 var(--font-poppins), system-ui, sans-serif; color: #E6EDF7;
+}
+.mkFlow .fBox { position: relative; padding-bottom: 14px; }
+.mkFlow .fBox .cap {
+  display: block; font: 600 10.5px/1 var(--font-poppins), system-ui, sans-serif;
+  letter-spacing: .14em; text-transform: uppercase; color: #67E8F9; margin-bottom: 10px;
+}
+.mkFlow .stages { display: flex; flex-wrap: wrap; gap: 6px; }
+.mkFlow .stages .st {
+  font: 500 11.5px/1 var(--font-inter), system-ui, sans-serif; color: #CBDAEE;
+  padding: 7px 10px; border-radius: 999px; border: 1px solid #27456B; background: #132D50;
+  opacity: .5; transition: opacity .35s ease; transition-delay: calc(var(--k) * 110ms);
+}
+.mkFlow .stages .st.on { opacity: 1; }
+
+/* the dotted line up to the server, and the two labels it carries */
+.mkFlow .fUp {
+  display: flex; align-items: center; gap: 10px; margin-top: 14px;
+  opacity: .35; transition: opacity .5s ease;
+}
+.mkFlow .fUp.on { opacity: 1; }
+.mkFlow .fUp .line {
+  width: 46px; height: 0; border-top: 2px dotted #6F86A6; flex: none;
+}
+.mkFlow .fUp .srv {
+  font: 600 11px/1 var(--font-poppins), system-ui, sans-serif; color: #9FB6C9;
+  padding: 7px 10px; border-radius: 8px; border: 1px dashed #3A5981; flex: none;
+}
+.mkFlow .fUp .carries { font-size: 11.5px; color: #8FA3C0; }
+
+.mkFlow .fArrow {
+  width: 2px; height: 20px; margin-left: 22px; background: #27456B; position: relative;
+  opacity: .45; transition: opacity .45s ease, background .45s ease;
+}
+.mkFlow .fArrow.on { opacity: 1; background: var(--mk-accent); }
+.mkFlow .fArrow i {
+  position: absolute; left: 50%; bottom: -1px; width: 7px; height: 7px;
+  margin-left: -3.5px; border-radius: 50%; background: currentColor;
+}
+.mkFlow .fArrow.on i { background: var(--mk-accent); }
+
+.mkFlow .fNever {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 0;
+  font-size: 12px; color: #8FA3C0;
+}
+.mkFlow .fNever .x { position: relative; }
+.mkFlow .fNever .x::after {
+  content: ""; position: absolute; left: -2px; right: -2px; top: 50%; height: 1px;
+  background: #E06A6A;
+}
+.mkFlow .fNever b { color: #E6EDF7; font-weight: 600; }
+
+/* ======================================================================
+   THE LAST CAPTION, ABOVE THE FOOTER
+   ====================================================================== */
+.mkLastCaption {
+  border-top: 1px solid var(--mk-line); padding: 36px 0 40px; text-align: center;
+}
+.mkLastCaption .pair {
+  margin: 0; opacity: 0; transition: opacity .6s ease;
+  display: grid; gap: 6px;
+}
+.mkLastCaption .pair.in { opacity: 1; }
+.mkLastCaption .or { font-size: 13px; color: var(--mk-muted); }
+.mkLastCaption .tr {
+  font-family: var(--font-poppins), system-ui, sans-serif; font-weight: 600;
+  font-size: clamp(17px, 2.1vw, 22px); color: var(--mk-accent-ink); letter-spacing: -.01em;
+}
+
+@media (max-width: 720px) {
+  .mkRibbon .tick em { white-space: normal; max-width: 90px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* A static cyan line on the far side, rather than a line that travels. */
+  .mkCross path {
+    animation: none; stroke-dashoffset: 0; stroke-dasharray: none;
+    stroke: #22D3EE; opacity: .5;
+  }
+  .mkRibbon .fill { width: 100%; animation: none; }
+  .mkRibbon .dot { display: none; }
+  .mkRibbon .tick i { background: var(--mk-accent-ink); }
+  .mkFlow .fNode, .mkFlow .fBox, .mkFlow .fUp, .mkFlow .fArrow,
+  .mkFlow .stages .st { opacity: 1; transition: none; }
+  .mkLastCaption .pair { opacity: 1; transition: none; }
+}
+
+/* ======================================================================
    INSIDE ONE SENTENCE - the pipeline schematic
    A control-room read-out: navy tiles, cyan pulse, corner brackets. The tiles
    stay dark in both themes because this is the product's own surface - the same
