@@ -22,22 +22,29 @@ export default function SeeItLive() {
   const [playing, setPlaying] = useState(false);
 
   return (
-    <div className="mkDemo">
-      <div className="mkDemoFrame">
-        {playing ? (
-          <div className="mkDemoRun"><CallWindow /></div>
-        ) : (
-          <button type="button" className="mkDemoPoster" onClick={() => setPlaying(true)}>
-            <span className="play"><Play size={26} strokeWidth={2} fill="currentColor" /></span>
-            <span className="label">See it live</span>
-            <span className="sub">Runs the interpreter over a call, right here</span>
-          </button>
-        )}
+    /* Its own section inside the content column. It used to render bare, which
+       put the frame at the page's full width where the fixed timecode rail
+       drew across it and clipped its left edge. */
+    <section className="mkSection tight mkDemoSection">
+      <div className="mkWrap">
+        <div className="mkDemo">
+          <div className="mkDemoFrame">
+            {playing ? (
+              <div className="mkDemoRun"><CallWindow /></div>
+            ) : (
+              <button type="button" className="mkDemoPoster" onClick={() => setPlaying(true)}>
+                <span className="play"><Play size={26} strokeWidth={2} fill="currentColor" /></span>
+                <span className="label">See it live</span>
+                <span className="sub">Runs the interpreter over a call, right here</span>
+              </button>
+            )}
+          </div>
+          <p className="mkDemoNote">
+            This runs the product&rsquo;s own interface. A screen recording of a
+            real call replaces it before launch.
+          </p>
+        </div>
       </div>
-      <p className="mkDemoNote">
-        This runs the product&rsquo;s own interface. A screen recording of a real
-        call replaces it before launch.
-      </p>
-    </div>
+    </section>
   );
 }

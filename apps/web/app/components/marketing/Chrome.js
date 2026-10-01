@@ -101,6 +101,17 @@ export function Footer() {
     <footer className="mkFoot">
       <div className="mkWrap">
         <div className="cols">
+          {/* The brand comes first and sits on the same x as the header logo:
+              both are the first child of a .mkWrap. It used to be the last
+              column, pushed to the right-hand edge. */}
+          <div className="col brand">
+            <Link href="/" className="wordmark">
+              <span className="glyph"><Languages size={15} strokeWidth={2.4} /></span>
+              AI Interpreter
+            </Link>
+            <p>Real-time interpreting for online calls, processed on your own machine.</p>
+            <p className="by">Built by Thelaywala · Karachi</p>
+          </div>
           <div className="col">
             <h4>Product</h4>
             <Link href="/how-it-works">How it works</Link>
@@ -118,14 +129,6 @@ export function Footer() {
             <h4>Account</h4>
             <Link href="/login">Sign in</Link>
             <Link href="/signup">Sign up</Link>
-          </div>
-          <div className="col brand">
-            <Link href="/" className="wordmark">
-              <span className="glyph"><Languages size={15} strokeWidth={2.4} /></span>
-              AI Interpreter
-            </Link>
-            <p>Real-time interpreting for online calls, processed on your own machine.</p>
-            <p className="by">Built by Thelaywala · Karachi</p>
           </div>
         </div>
         <div className="bar">

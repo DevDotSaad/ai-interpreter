@@ -9,11 +9,11 @@ import Echo from './Echo';
    the product actually does. No results, no numbers, no claims about outcomes -
    an assistant that oversells itself is the oldest tell in this category. */
 const LINES = [
-  { say: 'I listen to both sides of the call.', chip: 'Both directions', Icon: MessagesSquare, to: 2 },
-  { say: 'I show you what they said, in your language.', chip: 'Live captions', Icon: Radio, to: 1 },
-  { say: 'I say what you said, in theirs.', chip: 'Voice out', Icon: Volume2, to: 2 },
-  { say: 'Nobody on the call sees me.', chip: 'Invisible in screen-share', Icon: EyeOff, to: 0 },
-  { say: 'Nothing leaves this machine.', chip: 'On device', Icon: Cpu, to: 3 },
+  { say: 'I listen to both sides of the call.', chip: 'Both directions', Icon: MessagesSquare },
+  { say: 'I show you what they said, in your language.', chip: 'Live captions', Icon: Radio },
+  { say: 'I say what you said, in theirs.', chip: 'Voice out', Icon: Volume2 },
+  { say: 'Nobody on the call sees me.', chip: 'Invisible in screen-share', Icon: EyeOff },
+  { say: 'Nothing leaves this machine.', chip: 'On device', Icon: Cpu },
 ];
 
 const HOLD = 3500;
@@ -51,11 +51,6 @@ export default function EchoSection() {
     return () => clearTimeout(t);
   }, [i, paused]);
 
-  const jump = (idx) => {
-    const el = document.querySelectorAll('[data-moment]')[LINES[idx].to];
-    if (el) el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
-  };
-
   return (
     <section className="mkSection mkJarvis"
              onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
@@ -72,20 +67,22 @@ export default function EchoSection() {
               {!reduced() && typed.length < LINES[i].say.length
                 ? <span className="mkCaret" /> : null}
             </p>
-            <div className="mkChips">
+            {/* Labels for the line being said, not controls. They used to be
+                buttons that scrolled the page to a different section, which no
+                one could connect to the chip they had just pressed. They now
+                only light up in time with the typing. */}
+            <ul className="mkChips">
               {LINES.map((l, n) => {
                 const Icon = l.Icon;
                 return (
-                  <button key={l.chip} type="button"
-                          className={`mkChip${n === i ? ' on' : ''}`}
-                          aria-current={n === i}
-                          onClick={() => { setI(n); jump(n); }}>
+                  <li key={l.chip} className={`mkChip${n === i ? ' on' : ''}`}
+                      aria-current={n === i ? 'true' : undefined}>
                     <Icon size={16} strokeWidth={1.8} />
                     {l.chip}
-                  </button>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </div>
         </div>
       </div>

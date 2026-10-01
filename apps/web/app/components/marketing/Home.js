@@ -15,6 +15,10 @@ import { PLANS } from '../../../lib/plans';
 
 /* The page is one call, and these are its timecodes. Every section is a moment
    in that call rather than a feature block, so the eyebrow is the clock. */
+/* Which elements tilt, and how far at the very corner. */
+const CARDS = '.mkFlat, .mkPlan, .mkCase .mkTile';
+const TILT = 6;
+
 const MOMENTS = [
   { tc: '00:00', what: 'Install' },
   { tc: '00:14', what: 'They speak' },
@@ -31,18 +35,24 @@ const LANGS = [
   ['Urdu ⇄ English', 'Not yet', '', 'No Urdu voice exists, so nothing can be spoken to the far end.'],
 ]
 
-function Moment({ i, title, lead, children }) {
+/* A moment is copy on the left and the thing it is describing on the right.
+   It used to stack them, which left the right half of every one of these
+   sections empty and the scene smaller than the paragraph above it. */
+function Moment({ i, title, lead, scene, children }) {
   const m = MOMENTS[i];
   return (
     <section className="mkSection" data-moment={i}>
       <div className="mkWrap">
         <div className="mkWithRail">
           <div />
-          <div>
-            <p className="mkEyebrow mkReveal"><span className="tc">{m.tc}</span> {m.what}</p>
-            <h2 className="mkTitle mkReveal">{title}</h2>
-            {lead ? <p className="mkLead mkReveal">{lead}</p> : null}
-            {children}
+          <div className="mkMomentGrid">
+            <div className="mkMomentCopy">
+              <p className="mkEyebrow mkReveal"><span className="tc">{m.tc}</span> {m.what}</p>
+              <h2 className="mkTitle mkReveal">{title}</h2>
+              {lead ? <p className="mkLead mkReveal">{lead}</p> : null}
+              {children}
+            </div>
+            <div className="mkMomentScene mkReveal">{scene}</div>
           </div>
         </div>
       </div>
@@ -212,10 +222,14 @@ export default function Home() {
         // straight across the headline.
         if (railRef.current) {
           ScrollTrigger.create({
-            // 'bottom top', not 'bottom 70%': the hero is nearly a full
-            // viewport tall, so 70% fired while its copy was still on screen
-            // and the rail drew straight over the sub-line and the buttons.
-            trigger: '.mkHero', start: 'bottom top',
+            // The 00:00 section, not the hero. Hanging this off the hero made
+            // the rail appear as soon as the hero scrolled away - which is
+            // while "See it live" and Echo are still on screen, both of which
+            // sit BEFORE 00:00. The fixed timecodes then drew straight over the
+            // video frame. The rail is the call's clock, so it arrives when the
+            // call does: when the 00:00 section reaches the top of the screen,
+            // the same moment the hero stage finishes docking into it.
+            trigger: '[data-moment="0"]', start: 'top top',
             onEnter: () => railRef.current.classList.add('on'),
             onLeaveBack: () => railRef.current.classList.remove('on'),
           });
@@ -283,12 +297,26 @@ export default function Home() {
       if (!card || !rect) return;
       card.style.setProperty('--mx', `${x - rect.left}px`);
       card.style.setProperty('--my', `${y - rect.top}px`);
+      // -1..1 from the card's centre, clamped so a pointer that leaves the
+      // card between two frames cannot throw the tilt past its limit.
+      const dx = Math.max(-1, Math.min(1, (x - (rect.left + rect.width / 2)) / (rect.width / 2)));
+      const dy = Math.max(-1, Math.min(1, (y - (rect.top + rect.height / 2)) / (rect.height / 2)));
+      card.style.setProperty('--ry', `${dx * TILT}deg`);
+      card.style.setProperty('--rx', `${-dy * TILT}deg`);
+    };
+    const release = (el) => {
+      if (!el) return;
+      el.classList.remove('mkTilting');         // back to the slow ease
+      el.style.removeProperty('--rx');
+      el.style.removeProperty('--ry');
     };
     const onOver = (e) => {
-      const el = e.target instanceof Element ? e.target.closest('.mkFlat, .mkPlan') : null;
+      const el = e.target instanceof Element ? e.target.closest(CARDS) : null;
       if (el === card) return;
+      release(card);
       card = el;
       rect = el ? el.getBoundingClientRect() : null;
+      if (el) el.classList.add('mkTilting');
     };
     const onMove = (e) => {
       if (!card) return;
@@ -296,12 +324,25 @@ export default function Home() {
       if (!raf) raf = requestAnimationFrame(paint);
     };
 
+    // pointerover alone never fires when the pointer leaves the last card for
+    // open page, so a card could be left holding its tilt.
+    const onOut = (e) => {
+      if (card && e.target instanceof Element && e.target.closest(CARDS) === card
+          && !(e.relatedTarget instanceof Element && card.contains(e.relatedTarget))) {
+        release(card);
+        card = null;
+        rect = null;
+      }
+    };
     document.addEventListener('pointerover', onOver, { passive: true });
     document.addEventListener('pointermove', onMove, { passive: true });
+    document.addEventListener('pointerout', onOut, { passive: true });
     return () => {
       cancelAnimationFrame(raf);
+      release(card);
       document.removeEventListener('pointerover', onOver);
       document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerout', onOut);
     };
   }, []);
 
@@ -364,6 +405,7 @@ export default function Home() {
 
       {/* 00:00 ------------------------------------------------- INSTALL */}
       <Moment i={0}
+        scene={<InstallScene />}
         title="One installer, then it is just there."
         lead="It sets up the virtual microphone your call app reads as an input and downloads the models once. No keys to paste, no drivers to choose, and nothing to configure before the first call.">
         <div className="mkReveal" style={{ marginTop: 28, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -371,29 +413,29 @@ export default function Home() {
             <span key={s} className="mkTag">{s}</span>
           ))}
         </div>
-        <div className="mkReveal" style={{ marginTop: 36 }}><InstallScene /></div>
       </Moment>
 
       {/* 00:14 --------------------------------------------- THEY SPEAK */}
       <Moment i={1}
+        scene={<TheySpeakScene />}
         title="They speak. You read it."
-        lead="Their sentence arrives as a caption in your language a couple of seconds after they finish it — and is read aloud to you if you want it to be.">
-        <div className="mkReveal" style={{ marginTop: 32 }}><TheySpeakScene /></div>
-      </Moment>
+        lead="Their sentence arrives as a caption in your language a couple of seconds after they finish it — and is read aloud to you if you want it to be." />
 
       {/* 01:02 ------------------------------------ YOU ANSWER (pinned) */}
       <section className="mkSection" data-moment={2} style={{ paddingBottom: 0 }}>
         <div className="mkWrap">
           <div className="mkWithRail">
             <div />
-            <div>
-              <p className="mkEyebrow mkReveal"><span className="tc">01:02</span> You answer</p>
-              <h2 className="mkTitle mkReveal">They hear you in their language. You read them in yours.</h2>
-              <p className="mkLead mkReveal">
-                One call, two lanes. What you say is spoken into the virtual
-                microphone their call app is already listening to.
-              </p>
-              <div className="mkReveal" style={{ marginTop: 36 }}><AnswerScene /></div>
+            <div className="mkMomentGrid">
+              <div className="mkMomentCopy">
+                <p className="mkEyebrow mkReveal"><span className="tc">01:02</span> You answer</p>
+                <h2 className="mkTitle mkReveal">They hear you in their language. You read them in yours.</h2>
+                <p className="mkLead mkReveal">
+                  One call, two lanes. What you say is spoken into the virtual
+                  microphone their call app is already listening to.
+                </p>
+              </div>
+              <div className="mkMomentScene mkReveal"><AnswerScene /></div>
             </div>
           </div>
         </div>
@@ -429,9 +471,11 @@ export default function Home() {
             <div>
               <h2 className="mkTitle mkReveal">The same call, in three places.</h2>
               <p className="mkLead mkReveal">Illustrative examples.</p>
-              <div className="mkReveal" style={{ marginTop: 32 }}><UseCases /></div>
             </div>
           </div>
+          {/* Outside the rail gutter: three tiles squeezed into the indented
+              column were narrower than the heading above them. */}
+          <div className="mkReveal mkCasesRow"><UseCases /></div>
         </div>
       </section>
 

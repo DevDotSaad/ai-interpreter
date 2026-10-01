@@ -141,7 +141,20 @@
 .mkBtn.lg { padding: 16px 26px; font-size: 15px; }
 
 /* ----------------------------------------------------------------- layout */
-.mkSection { padding: 112px 0; position: relative; }
+/* 96px, not 112px. With the moments now two columns the sections are shorter
+   and the old padding left a visible hole between the last element of one and
+   the heading of the next. */
+.mkSection { padding: 96px 0; position: relative; }
+/* 96 + 96 between two neighbours is 192px of air, over the 160px bar. Every
+   section after the first gives back a third of its top padding, which lands
+   the gap on 160px without making any single section feel cramped.
+
+   The general sibling combinator, not `+`: the fixed timecode rail is an
+   <aside> rendered between Echo and the first moment, and with `+` that one
+   element made the rule skip every section after it. */
+.mkSection ~ .mkSection, .mkSection ~ .mkBoothPin {
+  padding-top: 64px;
+}
 .mkTitle {
   font-family: var(--font-poppins); font-weight: 600; letter-spacing: -.022em;
   font-size: clamp(28px, 3.3vw, 40px); line-height: 1.14; margin: 0 0 16px;
@@ -309,6 +322,27 @@
 /* The rail is fixed, so its column is a reservation, not a container. */
 .mkRailSlot { min-height: 1px; }
 
+/* ======================================================================
+   A MOMENT: COPY LEFT, THE THING ITSELF RIGHT
+   These sections used to stack a scene under a paragraph, which left the right
+   half of the page empty and made the scene smaller than the text describing
+   it.
+
+   The grid reaches past the right edge of .mkWrap and stops 24px short of the
+   viewport, because the rail gutter costs 222px of the 1180px column and
+   480 + 520 + a gap does not fit in what is left. max(0px, ...) makes that a
+   no-op once the viewport is no wider than the wrap.
+   ====================================================================== */
+.mkMomentGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+  gap: 40px;
+  align-items: center;
+  margin-right: calc(-1 * max(0px, 50vw - 614px));
+}
+.mkMomentCopy { max-width: 480px; }
+.mkMomentScene { min-width: 0; }
+
 /* ------------------------------------------------- both directions (pin) */
 /* The lanes travel from off-screen, so they have to be clipped to the CONTENT
    column - otherwise they sail across the fixed timecode rail on their way in
@@ -330,11 +364,14 @@
   box-shadow: 0 10px 30px -22px rgba(34, 211, 238, .5);
   transition: box-shadow .3s cubic-bezier(.22,1,.36,1), transform .3s cubic-bezier(.22,1,.36,1);
 }
-.mkFlat:hover {
-  box-shadow: 0 26px 60px -26px rgba(34, 211, 238, .85);
-  transform: translateY(-4px);
+.mkFlat:hover { box-shadow: 0 26px 60px -26px rgba(34, 211, 238, .85); }
+.mkFlat .ic {
+  color: var(--mk-accent-ink); display: block; margin-bottom: 20px;
+  transition: transform .35s cubic-bezier(.22, 1, .36, 1);
 }
-.mkFlat .ic { color: var(--mk-accent-ink); display: block; margin-bottom: 20px; }
+/* translateZ as well as translateY: inside a tilted card a flat lift reads as
+   the icon sliding up the face rather than coming off it. */
+.mkFlat:hover .ic { transform: translateY(-4px) translateZ(26px); }
 .mkFlat h3 {
   font-family: var(--font-poppins); font-size: 28px; font-weight: 600;
   letter-spacing: -.02em; line-height: 1.16; margin: 0 0 10px;
@@ -371,7 +408,7 @@
   border: 1px solid var(--mk-line); background: var(--mk-card);
   transition: transform .28s cubic-bezier(.22,1,.36,1), box-shadow .28s ease;
 }
-.mkPlan:hover { transform: translateY(-6px); box-shadow: 0 26px 60px -30px rgba(34,211,238,.8); }
+.mkPlan:hover { box-shadow: 0 26px 60px -30px rgba(34,211,238,.8); }
 .mkPlan .head { padding: 18px 22px 0; }
 /* The plan you are on gets the navy bar; nothing else on the page does. */
 .mkPlan.current .head {
@@ -464,7 +501,11 @@
   .mkHeroStage { height: auto; perspective: none; }
   .mkCaret { animation: none; }
   .mkWave i, .mkCard, .mkFlat, .mkPlan { transition: none; }
-  .mkFlat:hover, .mkPlan:hover { transform: none; }
+  /* Shadow only: no tilt, no lift. */
+  .mkGrid3 .mkFlat, .mkPlans .mkPlan, .mkCase .mkTile {
+    transform: none !important; transition: box-shadow .3s ease;
+  }
+  .mkFlat:hover .ic { transform: none; }
   .mkBoothPin { height: auto; padding: 24px 0; }
   .mkLaneL, .mkLaneR { transform: none !important; }
   * { scroll-behavior: auto !important; }
@@ -496,18 +537,16 @@
   background: var(--mk-card); border-left: 1px solid var(--mk-line);
   border-bottom: 1px solid var(--mk-line); transform: rotate(45deg);
 }
-.mkChips { display: flex; flex-wrap: wrap; gap: 8px; }
+.mkChips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
 .mkChip {
   display: inline-flex; align-items: center; gap: 8px;
   font: 500 13px/1 var(--font-inter), system-ui, sans-serif;
-  padding: 10px 14px; border-radius: 999px; cursor: pointer;
+  padding: 10px 14px; border-radius: 999px;
   background: transparent; border: 1px solid var(--mk-line); color: var(--mk-muted);
   transition: color .25s ease, border-color .25s ease, background .25s ease,
               box-shadow .25s ease;
 }
 .mkChip svg { color: currentColor; }
-.mkChip:hover { color: var(--mk-fg); border-color: var(--mk-accent); }
-.mkChip:focus-visible { outline: 2px solid var(--mk-accent-ink); outline-offset: 2px; }
 .mkChip.on {
   color: var(--mk-accent-ink); border-color: var(--mk-accent);
   background: color-mix(in srgb, var(--mk-accent) 10%, transparent);
@@ -614,13 +653,46 @@
 }
 
 /* ======================================================================
+   THE CARDS TILT TOWARD THE CURSOR
+   --rx/--ry are written by a pointer handler in Home.js; the card owns the
+   transform so the hover lift still works without it (keyboard focus, a device
+   with no pointer, or before the script runs).
+
+   perspective() per card rather than on the grid: a shared perspective gives
+   every card the same vanishing point, so the outer ones shear away from a
+   centre they are not at.
+   ====================================================================== */
+/* Two classes deep on purpose: these have to out-specify [data-stagger-item],
+   which also wants this element's transform for the reveal. The reveal's offset
+   arrives as --revealY and is added here, so a card can be sliding into view
+   and tilting at the same time without either rule cancelling the other. */
+.mkGrid3 .mkFlat, .mkPlans .mkPlan, .mkCase .mkTile {
+  transform: perspective(900px)
+             rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))
+             translateY(calc(var(--revealY, 0px) + var(--lift, 0px)));
+  transform-style: preserve-3d;
+  transition: transform .5s cubic-bezier(.22, 1, .36, 1), box-shadow .35s ease;
+}
+/* While the pointer is on the card the transform has to keep up with it; the
+   slow ease is for the journey back to flat. */
+.mkGrid3 .mkFlat.mkTilting, .mkPlans .mkPlan.mkTilting, .mkCase .mkTile.mkTilting {
+  transition: transform .12s linear, box-shadow .35s ease;
+}
+.mkFlat:hover, .mkPlan:hover, .mkCase .mkTile:hover { --lift: -4px; }
+.mkCase .mkTile { box-shadow: 0 10px 30px -22px rgba(34, 211, 238, .5); }
+.mkCase .mkTile:hover { box-shadow: 0 26px 60px -26px rgba(34, 211, 238, .85); }
+
+/* ======================================================================
    FOOTER
    ====================================================================== */
+/* Brand first, on the same x as the header logo - both are the first child of
+   a .mkWrap, so they share its left edge. The link columns take fixed widths
+   and the brand column absorbs the rest, which pushes them to the right. */
 .mkFoot .cols {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 150px)) minmax(0, 1fr);
+  display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, minmax(0, 150px));
   gap: 32px; padding-bottom: 32px;
 }
-.mkFoot .col.brand { max-width: 300px; justify-self: end; }
+.mkFoot .col.brand { max-width: 340px; justify-self: start; }
 .mkFoot .wordmark {
   display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
   font-family: var(--font-poppins); font-weight: 600; font-size: 14px;
@@ -642,9 +714,18 @@
 @media (max-width: 1020px) {
   .mkJarvisGrid { grid-template-columns: 1fr; gap: 28px; justify-items: start; }
   .mkFoot .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
-  .mkFoot .col.brand { justify-self: start; grid-column: 1 / -1; max-width: none; }
+  .mkFoot .col.brand { grid-column: 1 / -1; }
+  .mkFoot .col.brand { max-width: none; }
 }
+@media (max-width: 900px) {
+  /* Two columns stop earning their keep: the scene gets narrower than the
+     paragraph beside it. */
+  .mkMomentGrid { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-right: 0; }
+  .mkMomentCopy { max-width: none; }
+}
+
 @media (max-width: 720px) {
+  .mkSection { padding: 64px 0; }
   .mkJarvis { padding: 56px 0; }
   .mkBubble { font-size: 19px; padding: 16px 18px; }
   .mkDashBody { flex-direction: column; align-items: flex-start; gap: 16px; }
@@ -758,7 +839,9 @@
 /* ======================================================================
    SEE IT LIVE
    ====================================================================== */
-.mkDemo { margin-top: 8px; }
+/* Centred in the content column and capped, so the frame is a frame rather
+   than a band across the page. The caption sits inside the same column. */
+.mkDemo { margin: 8px auto 0; max-width: 1040px; }
 .mkDemoFrame {
   position: relative; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden;
   border: 1px solid var(--mk-line); background: linear-gradient(160deg, #0E1A2B, #0B1524);
@@ -842,6 +925,9 @@
 .mkThem .mkTile { border-radius: 12px; }
 
 /* ---- use cases ------------------------------------------------------- */
+/* The strip sits outside the rail gutter, so the tiles use the width of the
+   heading above them instead of the indented column. */
+.mkCasesRow { margin-top: 32px; }
 .mkCases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 .mkCase { margin: 0; }
 .mkCase .mkTile { border-radius: 12px; }
@@ -862,7 +948,9 @@
   --mk-fg: #F2F6FC; --mk-muted: #9FB6C9; --mk-line: #27456B;
   --mk-card: #132D50; --mk-accent-ink: #67E8F9; --mk-ink: #F2F6FC;
   background: #0B1524; color: var(--mk-fg);
-  margin-block: 24px;
+  /* No margin-block. The 24px above it sat on top of two section paddings and
+     put this one gap at 184px, over the bar - and a thin strip of light page
+     above a full-bleed dark band was not buying anything anyway. */
 }
 /* Full-bleed by margin, NOT by transform. `width:100vw; transform:translateX(-50%)`
    promotes a viewport-wide element to its own composited layer that repaints on
@@ -1036,11 +1124,15 @@
    RIGHT NOW. There is nothing cached to go stale, and the end state is a
    plain class, so "revealed" always means exactly opacity 1.
    ====================================================================== */
+/* The offset travels as a custom property rather than as `transform`. The
+   cards need the transform for their tilt, and whichever rule owned it won
+   outright: this one did, so the tilt computed to `none` and no card ever
+   moved. A variable composes; a property does not. */
 .mkReveal, [data-stagger-item] {
-  opacity: 0; transform: translateY(16px);
+  opacity: 0; --revealY: 16px; transform: translateY(var(--revealY));
   transition: opacity .6s ease, transform .6s cubic-bezier(.22, 1, .36, 1);
 }
-.mkReveal.in, [data-stagger-item].in { opacity: 1; transform: none; }
+.mkReveal.in, [data-stagger-item].in { opacity: 1; --revealY: 0px; }
 /* 60ms stagger, from the index the observer stamps on. */
 [data-stagger-item].in { transition-delay: calc(var(--i, 0) * 60ms); }
 
