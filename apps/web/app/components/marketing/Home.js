@@ -8,7 +8,8 @@ import CallWindow from './CallWindow';
 import MorphWord from './MorphWord';
 import Laptop from './Laptop';
 import EchoSection from './EchoSection';
-import SeeItLive from './SeeItLive';
+import AskEcho from './AskEcho';
+import TryALine from './TryALine';
 import { InstallScene, TheySpeakScene, AnswerScene, UseCases } from './Scenes';
 import EndOfCall from './EndOfCall';
 import { PLANS } from '../../../lib/plans';
@@ -38,22 +39,21 @@ const LANGS = [
 /* A moment is copy on the left and the thing it is describing on the right.
    It used to stack them, which left the right half of every one of these
    sections empty and the scene smaller than the paragraph above it. */
-function Moment({ i, title, lead, scene, children }) {
+function Moment({ i, id, title, lead, scene, children }) {
   const m = MOMENTS[i];
   return (
-    <section className="mkSection" data-moment={i}>
+    <section className="mkSection" data-moment={i} id={id}>
       <div className="mkWrap">
-        <div className="mkWithRail">
-          <div />
-          <div className="mkMomentGrid">
-            <div className="mkMomentCopy">
-              <p className="mkEyebrow mkReveal"><span className="tc">{m.tc}</span> {m.what}</p>
-              <h2 className="mkTitle mkReveal">{title}</h2>
-              {lead ? <p className="mkLead mkReveal">{lead}</p> : null}
-              {children}
-            </div>
-            <div className="mkMomentScene mkReveal">{scene}</div>
+        <div className="mkMomentGrid">
+          <div className="mkMomentCopy">
+            {/* The timecode is the eyebrow now, which is the only place it was
+                ever read anyway. */}
+            <p className="mkEyebrow mkReveal"><span className="tc">{m.tc}</span> · {m.what}</p>
+            <h2 className="mkTitle mkReveal">{title}</h2>
+            {lead ? <p className="mkLead mkReveal">{lead}</p> : null}
+            {children}
           </div>
+          <div className="mkMomentScene mkReveal">{scene}</div>
         </div>
       </div>
     </section>
@@ -62,13 +62,10 @@ function Moment({ i, title, lead, scene, children }) {
 
 export default function Home() {
   const stageRef = useRef(null);
-  const railRef = useRef(null);
-  const railFillRef = useRef(null);
   const topFillRef = useRef(null);
   const boothPinRef = useRef(null);
   const laneLRef = useRef(null);
   const laneRRef = useRef(null);
-  const [active, setActive] = useState(0);
   const [stuck, setStuck] = useState(false);
 
   // The nav is flat on the paper until the page moves under it.
@@ -131,11 +128,7 @@ export default function Home() {
    * that genuinely needs a scrub comes back.
    */
   useEffect(() => {
-    if (reduced()) {
-      // No triggers will run, so the rail has to be shown outright.
-      railRef.current?.classList.add('on');
-      return;
-    }
+    if (reduced()) return;
     let lenis, ctx, raf = 0, killed = false;
 
     (async () => {
@@ -217,53 +210,16 @@ export default function Home() {
           }
         });
 
-        // The rail belongs to the call, not to the hero: it only appears once
-        // the hero has left. It was fixed from the first paint and drew itself
-        // straight across the headline.
-        if (railRef.current) {
-          ScrollTrigger.create({
-            // The 00:00 section, not the hero. Hanging this off the hero made
-            // the rail appear as soon as the hero scrolled away - which is
-            // while "See it live" and Echo are still on screen, both of which
-            // sit BEFORE 00:00. The fixed timecodes then drew straight over the
-            // video frame. The rail is the call's clock, so it arrives when the
-            // call does: when the 00:00 section reaches the top of the screen,
-            // the same moment the hero stage finishes docking into it.
-            trigger: '[data-moment="0"]', start: 'top top',
-            onEnter: () => railRef.current.classList.add('on'),
-            onLeaveBack: () => railRef.current.classList.remove('on'),
-          });
-        }
-
-        // The playhead, and which moment is lit.
+        // The progress line across the top of the viewport. It is the whole of
+        // "where am I" now - the rail that used to do this job is gone.
         ScrollTrigger.create({
           trigger: 'body', start: 'top top', end: 'bottom bottom', scrub: true,
           onUpdate: (self) => {
             const p = Math.max(0, Math.min(1, self.progress));
-            if (railFillRef.current) railFillRef.current.style.height = `${p * 100}%`;
             if (topFillRef.current) topFillRef.current.style.width = `${p * 100}%`;
           },
         });
-        gsap.utils.toArray('[data-moment]').forEach((el, i) => {
-          ScrollTrigger.create({
-            trigger: el, start: 'top 60%', end: 'bottom 40%',
-            onToggle: (self) => { if (self.isActive) setActive(i); },
-          });
-        });
 
-        // BOTH DIRECTIONS: the lanes come in from opposite sides and meet.
-        if (boothPinRef.current) {
-          gsap.timeline({
-            scrollTrigger: {
-              trigger: boothPinRef.current, start: 'top top', end: '+=1400',
-              pin: true, scrub: 0.6,
-            },
-          })
-            .fromTo(laneLRef.current, { xPercent: -120, opacity: 0 },
-                    { xPercent: 0, opacity: 1, ease: 'none' }, 0)
-            .fromTo(laneRRef.current, { xPercent: 120, opacity: 0 },
-                    { xPercent: 0, opacity: 1, ease: 'none' }, 0);
-        }
       });
     })();
 
@@ -273,6 +229,23 @@ export default function Home() {
       ctx?.revert();
       lenis?.destroy();
     };
+  }, []);
+
+  /* The two lanes meet as the section arrives.
+   *
+   * This used to be a pinned GSAP timeline: the page stopped for 1400px of
+   * scroll while the lanes travelled. That pin was most of the page's dead
+   * space, and scroll-jacking to move two cards 26% was never a fair trade.
+   */
+  useEffect(() => {
+    const el = boothPinRef.current;
+    if (!el) return;
+    if (reduced()) { el.classList.add('in'); return; }
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) { el.classList.add('in'); io.unobserve(el); }
+    }, { rootMargin: '0px 0px -12% 0px', threshold: 0.2 });
+    io.observe(el);
+    return () => io.disconnect();
   }, []);
 
   /* Cards light their border where the cursor is.
@@ -386,25 +359,14 @@ export default function Home() {
         </div>
       </header>
 
-      <SeeItLive />
+      <TryALine />
 
       <EchoSection />
+      <AskEcho />
 
-      {/* Fixed, and rendered once: it is the clock for the whole page. */}
-      <aside className="mkRail" ref={railRef} aria-label="Where you are in the call">
-        <ol>
-          <span className="mkRailFill" ref={railFillRef} aria-hidden="true" />
-          {MOMENTS.map((m, i) => (
-            <li key={m.tc} className={i === active ? 'on' : ''}>
-              <span className="tc">{m.tc}</span>
-              <span className="what">{m.what}</span>
-            </li>
-          ))}
-        </ol>
-      </aside>
 
       {/* 00:00 ------------------------------------------------- INSTALL */}
-      <Moment i={0}
+      <Moment i={0} id="how"
         scene={<InstallScene />}
         title="One installer, then it is just there."
         lead="It sets up the virtual microphone your call app reads as an input and downloads the models once. No keys to paste, no drivers to choose, and nothing to configure before the first call.">
@@ -424,24 +386,21 @@ export default function Home() {
       {/* 01:02 ------------------------------------ YOU ANSWER (pinned) */}
       <section className="mkSection" data-moment={2} style={{ paddingBottom: 0 }}>
         <div className="mkWrap">
-          <div className="mkWithRail">
-            <div />
-            <div className="mkMomentGrid">
-              <div className="mkMomentCopy">
-                <p className="mkEyebrow mkReveal"><span className="tc">01:02</span> You answer</p>
-                <h2 className="mkTitle mkReveal">They hear you in their language. You read them in yours.</h2>
-                <p className="mkLead mkReveal">
-                  One call, two lanes. What you say is spoken into the virtual
-                  microphone their call app is already listening to.
-                </p>
-              </div>
-              <div className="mkMomentScene mkReveal"><AnswerScene /></div>
+          <div className="mkMomentGrid">
+            <div className="mkMomentCopy">
+              <p className="mkEyebrow mkReveal"><span className="tc">01:02</span> · You answer</p>
+              <h2 className="mkTitle mkReveal">They hear you in their language. You read them in yours.</h2>
+              <p className="mkLead mkReveal">
+                One call, two lanes. What you say is spoken into the virtual
+                microphone their call app is already listening to.
+              </p>
             </div>
+            <div className="mkMomentScene mkReveal"><AnswerScene /></div>
           </div>
         </div>
       </section>
       <div className="mkBoothPin" ref={boothPinRef}>
-        <div className="mkBooth">
+        <div className="mkWrap mkBooth">
           <div className="mkLaneL" ref={laneLRef}>
             <div className="mkColhead">Them</div>
             <div className="mkCards">
@@ -466,15 +425,8 @@ export default function Home() {
       {/* ------------------------------------------------- USE CASES */}
       <section className="mkSection tight">
         <div className="mkWrap">
-          <div className="mkWithRail">
-            <div />
-            <div>
-              <h2 className="mkTitle mkReveal">The same call, in three places.</h2>
-              <p className="mkLead mkReveal">Illustrative examples.</p>
-            </div>
-          </div>
-          {/* Outside the rail gutter: three tiles squeezed into the indented
-              column were narrower than the heading above them. */}
+          <h2 className="mkTitle mkReveal">The same call, in three places.</h2>
+          <p className="mkLead mkReveal">Illustrative examples.</p>
           <div className="mkReveal mkCasesRow"><UseCases /></div>
         </div>
       </section>
@@ -482,27 +434,22 @@ export default function Home() {
       {/* ------------------------------------------------ WHY DIFFERENT */}
       <section className="mkSection">
         <div className="mkWrap">
-          <div className="mkWithRail">
-            <div />
-            <div>
-              <h2 className="mkTitle mkReveal">Three things that are not usual.</h2>
-              <div className="mkGrid3" style={{ marginTop: 36 }} data-stagger>
-                {[
-                  [Cpu, 'Runs on your machine',
-                   'Speech recognition, translation and the voice all run locally. There is no API key to paste and no audio to upload.'],
-                  [MessagesSquare, 'Captions and voice, both ways',
-                   'You read them and they hear you. Most tools do one direction, or captions without a voice.'],
-                  [EyeOff, 'Invisible in screen-share',
-                   'The overlay is excluded from capture, so what you are reading does not appear in the call you are on.'],
-                ].map(([Icon, h, p]) => (
-                  <article className="mkFlat" key={h} data-stagger-item>
-                    <span className="ic"><Icon size={40} strokeWidth={1.4} /></span>
-                    <h3>{h}</h3>
-                    <p>{p}</p>
-                  </article>
-                ))}
-              </div>
-            </div>
+          <h2 className="mkTitle mkReveal">Three things that are not usual.</h2>
+          <div className="mkGrid3" style={{ marginTop: 36 }} data-stagger>
+            {[
+              [Cpu, 'Runs on your machine',
+               'Speech recognition, translation and the voice all run locally. There is no API key to paste and no audio to upload.'],
+              [MessagesSquare, 'Captions and voice, both ways',
+               'You read them and they hear you. Most tools do one direction, or captions without a voice.'],
+              [EyeOff, 'Invisible in screen-share',
+               'The overlay is excluded from capture, so what you are reading does not appear in the call you are on.'],
+            ].map(([Icon, h, p]) => (
+              <article className="mkFlat" key={h} data-stagger-item>
+                <span className="ic"><Icon size={40} strokeWidth={1.4} /></span>
+                <h3>{h}</h3>
+                <p>{p}</p>
+              </article>
+            ))}
           </div>
         </div>
       </section>
@@ -510,11 +457,9 @@ export default function Home() {
       {/* 02:30 -------------------------------------------------- PRIVACY */}
       {/* Full-bleed navy: the one place the page goes dark, because this is the
           one claim that is about the machine rather than the call. */}
-      <section className="mkSection mkBand" data-moment={3}>
+      <section className="mkSection mkBand" data-moment={3} id="privacy">
         <div className="mkWrap">
-          <div className="mkWithRail">
-            <div />
-            <div className="mkPrivacy">
+          <div className="mkPrivacy">
               <div className="mkReveal"><Laptop /></div>
               <div>
                 <p className="mkEyebrow mkReveal"><span className="tc">02:30</span> On your machine</p>
@@ -528,15 +473,12 @@ export default function Home() {
               </div>
             </div>
           </div>
-        </div>
       </section>
 
       {/* ------------------------------------------------------ LANGUAGES */}
-      <section className="mkSection">
+      <section className="mkSection" id="languages">
         <div className="mkWrap">
-          <div className="mkWithRail">
-            <div />
-            <div>
+          <div>
               <h2 className="mkTitle mkReveal">Only what has been measured.</h2>
               <p className="mkLead mkReveal">
                 The measured status of each pair — not a list of what the models claim to support.
@@ -555,15 +497,12 @@ export default function Home() {
               </table>
             </div>
           </div>
-        </div>
       </section>
 
       {/* 03:45 ------------------------------------- END OF CALL / PRICING */}
       <section className="mkSection" data-moment={4}>
         <div className="mkWrap">
-          <div className="mkWithRail">
-            <div />
-            <div>
+          <div>
               <p className="mkEyebrow mkReveal"><span className="tc">03:45</span> End of call</p>
               <h2 className="mkTitle mkReveal">When the call ends, it&rsquo;s saved. What was said is not.</h2>
               <p className="mkLead mkReveal">
@@ -572,6 +511,9 @@ export default function Home() {
               </p>
               <EndOfCall />
 
+              {/* Pricing lives inside the closing section rather than owning
+                  one; the nav still needs somewhere to point. */}
+              <span id="pricing" className="mkAnchor" aria-hidden="true" />
               <h2 className="mkTitle mkReveal" style={{ marginTop: 96 }}>
                 Pay for the minutes you route to the cloud.
               </h2>
@@ -622,7 +564,6 @@ export default function Home() {
               </div>
             </div>
           </div>
-        </div>
       </section>
 
       <Footer />

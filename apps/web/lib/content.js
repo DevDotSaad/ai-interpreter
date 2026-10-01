@@ -1,0 +1,132 @@
+/**
+ * The site's own words, in one place.
+ *
+ * The pages render this and Echo answers from it. That is the point: Echo is
+ * told to answer only from the content of the site, and this is the file that
+ * makes "the content of the site" a thing a program can hold rather than a
+ * claim about some pages. If a page and Echo ever disagree, it is because
+ * something stopped importing from here.
+ */
+import { PLANS } from './plans';
+
+export const STEPS = [
+  ['Install it',
+   'One installer for Windows. It sets up the virtual microphone your call app reads as an input, and downloads the speech, translation and voice models once. Nothing is fetched again after that.'],
+  ['Pick the two languages',
+   'Whose language you are reading, and which one you want to be heard in. The overlay remembers the pair.'],
+  ['Take the call',
+   'Zoom, Meet, Teams, or a phone on speaker. The app listens to the call audio on your machine — it does not join the meeting, and the other side sees no extra participant.'],
+  ['Read the next line',
+   'What they say arrives as a caption in your language a couple of seconds after they say it, and it is read aloud to you if you want.'],
+  ['Be heard',
+   'What you say is translated and spoken into the virtual microphone. In the call app you select that microphone instead of your own, and the far end simply hears you in their language.'],
+];
+
+export const NOT_DOES = [
+  'It does not join your meeting as a bot or a participant.',
+  'It does not record the call or keep a transcript unless you ask it to.',
+  'It does not translate a language pair that has not been measured — see the languages page.',
+];
+
+export const PRIVACY = {
+  lead: 'Speech recognition, translation and the synthesised voice all run on your computer. That is an architectural decision, recorded in ADR 0003, not a setting you have to find.',
+  stored: [
+    'The speech, translation and voice models, downloaded once.',
+    'Your settings: languages, direction, and the names you want kept intact.',
+    'A usage record per session — when it started, how long it ran, which languages.',
+  ],
+  sent: [
+    'The length of each session, the language pair, and a device name.',
+    'That is what counts your conversation minutes. It is the whole payload.',
+  ],
+  never: [
+    'Your call audio, and your microphone.',
+    'The text of anything said on the call, in either language.',
+    'Transcripts are not stored by default — not locally, and not by us.',
+  ],
+  offline: 'If a session cannot reach the server, the usage record waits on your computer and is sent the next time you are online. It never contains anything but the numbers above.',
+};
+
+export const QA = [
+  ['Does it join my meeting?',
+   'No. It listens to the call audio already playing on your computer, and speaks into a virtual microphone you select in the call app. Nobody sees an extra participant.'],
+  ['Can the other side tell?',
+   'They hear a synthesised voice speaking their language. Nothing announces the app, and the overlay you read is excluded from screen-share.'],
+  ['Does my audio go to a server?',
+   'No. Speech recognition, translation and the voice all run on your machine. What we receive is the length of each session, the language pair and a device name, so your minutes can be counted.'],
+  ['How fast is it?',
+   'On the machine it was built and measured on, the far end hears the translation about three seconds after the sentence ends. Most of that is transcription.'],
+  ['Which languages actually work?',
+   'French and English are verified in both directions. The rest are listed with their measured status on the languages page — including the ones that are not shipped.'],
+  ['What do I need?',
+   'Windows 10 or 11, and roughly 1.4 GB of disk once the models are downloaded. It runs on four CPU cores; more cores means lower latency.'],
+  ['Is there a macOS version?',
+   'Not yet. The audio plumbing it depends on is Windows-specific and macOS is a separate piece of work.'],
+  ['Are transcripts saved?',
+   'Not by default, anywhere. If that changes it will be something you turn on, not something you discover.'],
+];
+
+/* Every row measured end to end; see bench/RESULTS-multilang-pipeline.md. */
+export const LANGUAGE_ROWS = [
+  ['French ⇄ English', 'Verified', 'ok',
+   'Both directions, twice. 18 and 20 of 20 sentences recoverable from a recording of the call path.',
+   '18 / 20 · 20 / 20', '5.3–7.0 s', 'Yes'],
+  ['English → Spanish', 'Partial', '',
+   'Outgoing only, and the second run fell below the bar. Spanish → English is refused: that model returns the same loop for every input.',
+   '18 / 20 · 15 / 20', '4.3 s', 'Yes'],
+  ['Arabic ⇄ English', 'Partial', '',
+   'Both directions run and neither met the bar. Numbers came back wrong in particular — a phone number became a sum of millions.',
+   '13 / 20 · 13 / 20', '8.0–8.2 s', 'Yes'],
+  ['English → Hindi', 'Partial', '',
+   'Outgoing only, and it could not be scored reliably: the same measurement gave 11 of 21 and 0 of 20 on two identical runs. Hindi → English is refused — the transcriber returns Hindi in Perso-Arabic script, which the Devanagari model cannot read, so the English came out as nonsense.',
+   'not scorable', '9.2–9.5 s', 'Yes'],
+  ['Urdu ⇄ English', 'Not yet', '',
+   'No Urdu voice exists, so nothing can be spoken to the far end at all. The translation is wrong in both directions as well: “pushed to AWS” came back as “pushed into a clay pot”.',
+   '—', '—', 'No'],
+];
+
+export const LANGUAGE_CAVEAT =
+  'Machine accuracy is not a native-speaker check. These are transcribers scoring transcribers. No native speaker of Spanish, Hindi, Arabic or Urdu has reviewed any of this output, and the test sentences in those languages were written by a machine too.';
+
+export const REQUIREMENTS = 'Windows 10 and 11. Roughly 1.4 GB once the models are downloaded. macOS is not available yet.';
+
+/** The whole site, as plain text, for a system prompt. */
+export function knowledgeText() {
+  const plan = (k) => {
+    const p = PLANS[k];
+    return `- ${p.name}: ${p.price}, about ${p.minutes} conversation minutes a month. ${p.includes}`;
+  };
+  return [
+    'PRODUCT: AI Interpreter — real-time interpreting for online calls, by Thelaywala (Karachi).',
+    'It gives you live captions of what the other person says, and speaks what you say into a virtual microphone in their language.',
+    '',
+    'HOW IT WORKS',
+    ...STEPS.map(([h, p], i) => `${i + 1}. ${h} — ${p}`),
+    '',
+    'WHAT IT DOES NOT DO',
+    ...NOT_DOES.map((t) => `- ${t}`),
+    '',
+    'PRIVACY',
+    PRIVACY.lead,
+    'Stored on your computer:', ...PRIVACY.stored.map((t) => `- ${t}`),
+    'Sent to our server:', ...PRIVACY.sent.map((t) => `- ${t}`),
+    'Never sent anywhere:', ...PRIVACY.never.map((t) => `- ${t}`),
+    PRIVACY.offline,
+    '',
+    'LANGUAGES (measured status — do not describe any pair as working beyond this)',
+    ...LANGUAGE_ROWS.map(([pair, status, , note, cable, lat, voice]) =>
+      `- ${pair}: ${status}. Sentences recovered from a recording of the call: ${cable}. Latency ${lat}. Voice available: ${voice}. ${note}`),
+    LANGUAGE_CAVEAT,
+    '',
+    'PRICING (provisional — the PRD sets these and real cost per conversation minute must be calculated before launch)',
+    ...Object.keys(PLANS).map(plan),
+    'Teams: later. Shared billing and per-seat minutes are not built yet.',
+    'There is no plan or subscription table yet, so everyone is on Free.',
+    '',
+    'REQUIREMENTS',
+    REQUIREMENTS,
+    '',
+    'FAQ',
+    ...QA.map(([q, a]) => `Q: ${q}\nA: ${a}`),
+  ].join('\n');
+}

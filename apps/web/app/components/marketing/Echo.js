@@ -19,13 +19,16 @@ import { reduced } from './Chrome';
  * without a face.
  *
  * state: 'idle' | 'listening' | 'speaking'
+ * still: no GSAP at all - for the decorative copy in the floating button, whose
+ *        waveform and float ran for the whole life of the page and cost an 83ms
+ *        frame during a scroll. The visor still pulses, in CSS.
  */
-export default function Echo({ state = 'idle', size = 180 }) {
+export default function Echo({ state = 'idle', size = 180, still = false }) {
   const ref = useRef(null);
 
   useEffect(() => {
     const root = ref.current;
-    if (!root || reduced()) return;
+    if (!root || reduced() || still) return;
     let killed = false, ctx;
 
     (async () => {
@@ -47,13 +50,13 @@ export default function Echo({ state = 'idle', size = 180 }) {
     })();
 
     return () => { killed = true; ctx?.revert(); };
-  }, []);
+  }, [still]);
 
   // The waveform bars. Listening animates them; speaking holds them steady and
   // bright; idle lets them lie down.
   useEffect(() => {
     const root = ref.current;
-    if (!root || reduced()) return;
+    if (!root || reduced() || still) return;
     let killed = false, ctx;
 
     (async () => {
@@ -84,10 +87,10 @@ export default function Echo({ state = 'idle', size = 180 }) {
     })();
 
     return () => { killed = true; ctx?.revert(); };
-  }, [state]);
+  }, [state, still]);
 
   return (
-    <div ref={ref} className="mkEcho" style={{ width: size, height: size }}
+    <div ref={ref} className={`mkEcho${still ? ' still' : ''}`} style={{ width: size, height: size }}
          data-state={state} role="img"
          aria-label="Echo, the interpreter's assistant character, wearing a headset">
       <svg viewBox="0 0 180 180" width={size} height={size}>
