@@ -64,8 +64,12 @@ export default function EndOfCall() {
   }, []);
 
   return (
+    /* Two columns, because one of them used to be empty: the call collapsed into
+       a saved line on the left and the dashboard appeared underneath it, which
+       left the right half of a full-width section doing nothing at all. The
+       three stages are unchanged - they now drive both sides at once. */
     <div className="mkEnd" ref={rootRef} data-stage={stage}>
-      {/* 1 --- the call window, Stop & save about to be pressed -------------- */}
+     <div className="mkEndLeft">
       <div className={`mkEndCall${stage === 0 ? ' on' : ''}`}>
         <div className="mkCall">
           <div className="mkCallBar">
@@ -99,6 +103,20 @@ export default function EndOfCall() {
           <a href="/dashboard">view in dashboard</a>
         </span>
       </div>
+
+     </div>
+
+      {/* the hand-off between the two halves */}
+      <span className={`mkEndArrow${stage >= 1 ? ' on' : ''}`} aria-hidden="true">
+        <svg viewBox="0 0 90 40" width="90" height="40">
+          <path d="M 4 20 C 30 20, 40 8, 62 8" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinecap="round" pathLength="100"
+                className="p" />
+          <path d="M 56 3 l 8 5 l -8 5" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                className="h" />
+        </svg>
+      </span>
 
       {/* 3 --- and where it lands ------------------------------------------- */}
       <div className={`mkDash${stage === 2 ? ' on' : ''}`} aria-hidden={stage !== 2}>

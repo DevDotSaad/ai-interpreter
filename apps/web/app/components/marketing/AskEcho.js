@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowUp, X } from 'lucide-react';
+import { ArrowUp, Mic, Square, Volume2, VolumeX, X } from 'lucide-react';
 import Echo from './Echo';
 import { reduced } from './Chrome';
+import { cancelSpeech, listenOnce, recognitionSupported, speak, useVoice } from './voice';
 
 /**
  * ASK ECHO - the character, wired to the site's own content.
@@ -34,6 +35,9 @@ export default function AskEcho() {
   const inputRef = useRef(null);
   const bodyRef = useRef(null);
   const abort = useRef(null);
+  const stopListening = useRef(null);
+  const [listening, setListening] = useState(false);
+  const [voiceOn, toggleVoice, voiceAvailable] = useVoice();
 
   const ask = useCallback(async (question) => {
     const text = (question || '').trim();
@@ -73,6 +77,9 @@ export default function AskEcho() {
         setAnswer((a) => a + decoder.decode(value, { stream: true }));
       }
       setState('idle');
+      // Spoken only once it is complete: reading a half-arrived sentence aloud
+      // and then correcting it is worse than waiting.
+      setAnswer((a) => { speak(a); return a; });
     } catch (e) {
       if (e.name === 'AbortError') return;
       setError('Echo could not be reached.');
@@ -91,7 +98,12 @@ export default function AskEcho() {
   }, [ask]);
 
   useEffect(() => {
-    if (!open) { abort.current?.abort(); return; }
+    if (!open) {
+      abort.current?.abort();
+      cancelSpeech();
+      stopListening.current?.();
+      return;
+    }
     const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
     window.addEventListener('keydown', onKey);
     const t = setTimeout(() => inputRef.current?.focus(), 120);
@@ -103,6 +115,18 @@ export default function AskEcho() {
     const el = bodyRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [answer, state]);
+
+  const dictate = () => {
+    if (listening) { stopListening.current?.(); return; }
+    const stop = listenOnce({
+      onResult: (text, final) => {
+        if (inputRef.current) inputRef.current.value = text;
+        if (final) { stopListening.current?.(); ask(text); }
+      },
+      onEnd: () => { setListening(false); stopListening.current = null; },
+    });
+    if (stop) { stopListening.current = stop; setListening(true); }
+  };
 
   const echoState = state === 'streaming' ? 'speaking'
     : state === 'thinking' ? 'listening' : 'idle';
@@ -127,6 +151,14 @@ export default function AskEcho() {
                   : 'answers from this site only'}
               </span>
             </div>
+            {voiceAvailable ? (
+              <button type="button" className={voiceOn ? 'v on' : 'v'}
+                      onClick={() => { if (voiceOn) cancelSpeech(); toggleVoice(); }}
+                      aria-pressed={voiceOn}
+                      aria-label={voiceOn ? 'Turn Echo’s voice off' : 'Turn Echo’s voice on'}>
+                {voiceOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
+              </button>
+            ) : null}
             <button type="button" onClick={() => setOpen(false)} aria-label="Close">
               <X size={18} />
             </button>
@@ -159,6 +191,12 @@ export default function AskEcho() {
           <form onSubmit={(e) => { e.preventDefault(); const v = inputRef.current.value; inputRef.current.value = ''; ask(v); }}>
             <input ref={inputRef} placeholder="Ask Echo…" aria-label="Ask Echo a question"
                    maxLength={400} />
+            {recognitionSupported() ? (
+              <button type="button" className={listening ? 'mic on' : 'mic'} onClick={dictate}
+                      aria-label={listening ? 'Stop listening' : 'Ask by voice'}>
+                {listening ? <Square size={14} /> : <Mic size={16} />}
+              </button>
+            ) : null}
             <button type="submit" aria-label="Send"><ArrowUp size={16} /></button>
           </form>
         </div>

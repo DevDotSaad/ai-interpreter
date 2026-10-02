@@ -9,6 +9,7 @@ import MorphWord from './MorphWord';
 import Pipeline from './Pipeline';
 import Ribbon from './Ribbon';
 import DataFlow from './DataFlow';
+import Laptop from './Laptop';
 import LastCaption from './LastCaption';
 import AskEcho from './AskEcho';
 import TryALine from './TryALine';
@@ -471,7 +472,11 @@ export default function Home() {
       <section className="mkSection mkBand" data-moment={3} id="privacy">
         <div className="mkWrap">
           <div className="mkPrivacy">
-              <div className="mkReveal"><DataFlow /></div>
+              <div className="mkReveal mkBandLeft">
+                <Laptop />
+                {/* The strip reads as a caption on the machine above it. */}
+                <DataFlow />
+              </div>
               <div>
                 <p className="mkEyebrow mkReveal"><span className="tc">02:30</span> On your machine</p>
                 <h2 className="mkTitle mkReveal">Your machine is where it all happens.</h2>

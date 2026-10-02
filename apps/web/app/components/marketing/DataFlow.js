@@ -4,16 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import { reduced } from './Chrome';
 
 /**
- * What goes where, drawn.
+ * What goes where, as a strip under the laptop.
  *
- * The privacy page says it in three lists; this says the same thing in one
- * picture, because "nothing leaves this machine" is the claim people check
- * hardest. Solid cyan is the path your voice takes and it never leaves the
- * laptop box. The one line that does leave is dotted, grey, and carries two
- * labels - minutes and language pair - with the audio and text icons struck
- * through beside it.
+ * It sits below the machine it is describing, narrow enough to read as a
+ * caption on that machine rather than as a second illustration competing with
+ * it. Solid cyan is the path your voice takes and it never leaves the laptop
+ * box. The one line that does leave is dotted and grey and carries two words.
  */
-const STEPS = ['Listen', 'Transcribe', 'Translate', 'Speak'];
+const STAGES = ['Listen', 'Transcribe', 'Translate', 'Speak'];
 
 export default function DataFlow() {
   const ref = useRef(null);
@@ -27,11 +25,10 @@ export default function DataFlow() {
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.unobserve(el);
-      // once, in order, then it stays lit
       [0, 1, 2, 3].forEach((k) => {
-        timers.push(setTimeout(() => { if (!dead) setLit(k); }, 260 + k * 420));
+        timers.push(setTimeout(() => { if (!dead) setLit(k); }, 240 + k * 380));
       });
-    }, { rootMargin: '0px 0px -15% 0px', threshold: 0.3 });
+    }, { rootMargin: '0px 0px -12% 0px', threshold: 0.3 });
     io.observe(el);
     return () => { dead = true; io.disconnect(); timers.forEach(clearTimeout); };
   }, []);
@@ -40,37 +37,34 @@ export default function DataFlow() {
 
   return (
     <div className="mkFlow" ref={ref}>
-      <div className={`fNode mic${on(0)}`}>
-        <span className="t">Mic + call audio</span>
-      </div>
-      <span className={`fArrow${on(0)}`} aria-hidden="true"><i /></span>
+      <div className="row">
+        <span className={`fN${on(0)}`}>Mic + call audio</span>
+        <span className={`fA${on(0)}`} aria-hidden="true" />
 
-      <div className={`fBox${on(1)}`}>
-        <span className="cap">Your laptop</span>
-        <div className="stages">
-          {STEPS.map((s, k) => (
-            <span key={s} className={`st${lit >= 1 ? ' on' : ''}`} style={{ '--k': k }}>{s}</span>
-          ))}
-        </div>
+        <span className={`fBox${on(1)}`}>
+          <b>Your laptop</b>
+          <span className="st">
+            {STAGES.map((s, k) => (
+              <i key={s} className={lit >= 1 ? 'on' : ''} style={{ '--k': k }}>{s}</i>
+            ))}
+          </span>
+        </span>
 
-        {/* the only thing that leaves, and what it carries */}
-        <div className={`fUp${on(3)}`}>
-          <span className="line" aria-hidden="true" />
-          <span className="srv">Server</span>
-          <span className="carries">minutes · language pair</span>
-        </div>
+        <span className={`fA${on(2)}`} aria-hidden="true" />
+        <span className={`fN${on(2)}`}>Virtual cable</span>
+        <span className={`fA${on(3)}`} aria-hidden="true" />
+        <span className={`fN${on(3)}`}>Call</span>
       </div>
 
-      <span className={`fArrow${on(2)}`} aria-hidden="true"><i /></span>
-      <div className={`fNode${on(2)}`}><span className="t">Virtual cable</span></div>
-      <span className={`fArrow${on(3)}`} aria-hidden="true"><i /></span>
-      <div className={`fNode${on(3)}`}><span className="t">Call</span></div>
-
-      <p className="fNever">
-        <span className="x">audio</span>
-        <span className="x">text of what was said</span>
-        <b>never sent</b>
-      </p>
+      {/* the only thing that leaves, and all it carries */}
+      <div className={`up${on(3)}`}>
+        <span className="dots" aria-hidden="true" />
+        <span className="srv">Server</span>
+        <span className="carries">minutes · language pair</span>
+        <span className="never">
+          <i>audio</i><i>text of the call</i><b>never sent</b>
+        </span>
+      </div>
     </div>
   );
 }
