@@ -56,15 +56,17 @@ export default function DataFlow() {
         <span className={`fN${on(3)}`}>Call</span>
       </div>
 
-      {/* the only thing that leaves, and all it carries */}
-      <div className={`up${on(3)}`}>
-        <span className="dots" aria-hidden="true" />
-        <span className="srv">Server</span>
-        <span className="carries">minutes · language pair</span>
-        <span className="never">
-          <i>audio</i><i>text of the call</i><b>never sent</b>
-        </span>
-      </div>
+      {/* What leaves, and what does not - one line each, aligned. */}
+      <dl className={`branch${on(3)}`}>
+        <div>
+          <dt><span className="dots" aria-hidden="true" />Server</dt>
+          <dd>minutes · language pair</dd>
+        </div>
+        <div>
+          <dt className="no">Never sent</dt>
+          <dd className="no">audio · the text of the call</dd>
+        </div>
+      </dl>
     </div>
   );
 }

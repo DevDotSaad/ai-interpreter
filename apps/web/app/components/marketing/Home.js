@@ -27,6 +27,13 @@ const SHOW_ECHO_NARRATOR = true;
 /* The caption pair that fades above the footer. */
 const SHOW_LAST_CAPTION = true;
 
+/* The whole "Inside one sentence" section. False removes it; the section owns
+   its own vertical padding, so nothing is left behind. */
+const SHOW_WORKFLOW = true;
+
+/* The data-flow strip under the laptop in the privacy band. */
+const SHOW_FLOW_STRIP = true;
+
 const CARDS = '.mkFlat, .mkPlan, .mkCase .mkTile';
 const TILT = 6;
 
@@ -371,7 +378,7 @@ export default function Home() {
 
       <TryALine />
 
-      <Pipeline showEchoNarrator={SHOW_ECHO_NARRATOR} />
+      {SHOW_WORKFLOW ? <Pipeline showEchoNarrator={SHOW_ECHO_NARRATOR} /> : null}
       <AskEcho />
 
 
@@ -475,7 +482,7 @@ export default function Home() {
               <div className="mkReveal mkBandLeft">
                 <Laptop />
                 {/* The strip reads as a caption on the machine above it. */}
-                <DataFlow />
+                {SHOW_FLOW_STRIP ? <DataFlow /> : null}
               </div>
               <div>
                 <p className="mkEyebrow mkReveal"><span className="tc">02:30</span> On your machine</p>

@@ -1036,6 +1036,11 @@
 /* The screenshot inside the laptop must be at full contrast in every state:
    it was inheriting a reveal that left it part-way faded on mobile. */
 .mkBand .mkShot, .mkBand .mkLid, .mkBand .mkScreen { opacity: 1 !important; }
+/* The glow is on the rim, not over the picture: the screenshot is the argument
+   of this section and anything laid on top of it is in the way. */
+.mkBand .mkScreen {
+  box-shadow: 0 0 0 1px rgba(103, 232, 249, .45), 0 0 34px -6px rgba(34, 211, 238, .45);
+}
 .mkBand .mkLid { border-color: #2C5488; background: #16304F; }
 .mkBand .mkMachineCap { color: #F2F6FC; }
 
@@ -1245,13 +1250,12 @@
    band any fuller to look at - a tall box with four lines centred in it is
    still mostly nothing. The columns are balanced by capping the laptop
    instead. */
-/* Set at a size that reads, with room between the lines - the column opposite
-   is a 500px laptop, and four tight rows of 15px text do not answer it. */
-.mkBand .mkKV {
-  gap: 24px; padding: 30px 28px; border-radius: 18px;
-  background: rgba(19, 45, 80, .55); border: 1px solid #27456B;
-}
-.mkBand .mkKV div { font-size: 16.5px; line-height: 1.55; }
+/* Plain text on the band. The panel it used to sit in was a box drawn around
+   four lines, and the band already is the surface. The bullets start on the
+   headline's left edge; the marks hang in the gutter beside them. */
+.mkBand .mkKV { gap: 16px; padding: 0; background: none; border: 0; }
+.mkBand .mkKV div { font-size: 16.5px; line-height: 1.55; position: relative; padding-left: 28px; }
+.mkBand .mkKV div svg { position: absolute; left: 0; top: 4px; }
 /* Its own surface, so it reads as a caption on the machine above rather than
    as loose chips on the band. 62% of the column, as a strip under a device
    should be - wide enough that the four stages do not wrap to a column. */
@@ -1285,24 +1289,22 @@
 }
 .mkFlow .fA.on { opacity: 1; background: var(--mk-accent); }
 
-.mkFlow .up {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 9px;
+.mkFlow .branch {
+  margin: 12px 0 0; display: grid; gap: 6px;
   opacity: .35; transition: opacity .5s ease;
 }
-.mkFlow .up.on { opacity: 1; }
-.mkFlow .up .dots { width: 26px; height: 0; border-top: 2px dotted #6F86A6; flex: none; }
-.mkFlow .up .srv {
-  font: 600 10px/1 var(--font-poppins), system-ui, sans-serif; color: #9FB6C9;
-  padding: 5px 8px; border-radius: 7px; border: 1px dashed #3A5981;
+.mkFlow .branch.on { opacity: 1; }
+/* Two lines, each one line, with their labels on the same left edge. */
+.mkFlow .branch > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; }
+.mkFlow .branch dt {
+  display: inline-flex; align-items: center; gap: 7px; margin: 0;
+  font: 600 10px/1 var(--font-poppins), system-ui, sans-serif;
+  letter-spacing: .1em; text-transform: uppercase; color: #9FB6C9;
 }
-.mkFlow .up .carries { font-size: 11px; color: #8FA3C0; }
-.mkFlow .never { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
-.mkFlow .never i { font-style: normal; position: relative; color: #8FA3C0; }
-.mkFlow .never i::after {
-  content: ""; position: absolute; left: -2px; right: -2px; top: 50%; height: 1px;
-  background: #E06A6A;
-}
-.mkFlow .never b { color: #E6EDF7; font-weight: 600; }
+.mkFlow .branch dt .dots { width: 22px; height: 0; border-top: 2px dotted #6F86A6; flex: none; }
+.mkFlow .branch dt.no { color: #E0A3A3; padding-left: 29px; }
+.mkFlow .branch dd { margin: 0; font-size: 11.5px; color: #8FA3C0; }
+.mkFlow .branch dd.no { text-decoration: line-through; text-decoration-color: #E06A6A; }
 
 /* ======================================================================
    THE LAST CAPTION, ABOVE THE FOOTER
@@ -1347,24 +1349,27 @@
 }
 
 /* ======================================================================
-   INSIDE ONE SENTENCE - a control-room display
-   Full-bleed navy with a faint grid; the diagram keeps the page's 1120px
-   column. The track sits on a plane tilted away from the reader and comes level
-   as the section arrives, so it reads as a surface rather than a row of boxes.
+   INSIDE ONE SENTENCE
+   .mkWfTile, not .mkTile: that class already belongs to the call tiles in the
+   hero, the scene tiles and the use-case photographs, and a 160px square with a
+   glass background was being applied to all of them.
 
-   One SVG filter in the whole section, on the pulse trail. The sparks are
-   box-shadows: a second blur over a scrolling band is not worth the frames.
+   A fixed grid, checkable by eye: six identical 160px squares in one row that
+   is exactly the width of the page column (6x160 + 5x32 = 1120), two words at
+   most in each, and the sentence on its own line underneath where it has the
+   width to be read.
    ====================================================================== */
 .mkHudSection {
   position: relative; isolation: isolate;
   background: #0B1524; color: #E6EDF7;
   margin-inline: calc(50% - 50vw); padding-inline: max(24px, calc(50vw - 560px));
 }
-.mkHudSection .mkWrap { width: min(1120px, 100%); padding: 0; }
+.mkHudSection .mkWrap { width: min(1120px, 100%); padding: 0; position: relative; z-index: 1; }
 .mkHudSection .mkEyebrow { color: #67E8F9; }
 .mkHudSection .mkTitle { color: #F2F6FC; }
+.mkHudDefs { position: absolute; width: 0; height: 0; pointer-events: none; }
 .mkHudGrid {
-  position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: .5;
+  position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: .45;
   background-image:
     linear-gradient(rgba(39, 69, 107, .5) 1px, transparent 1px),
     linear-gradient(90deg, rgba(39, 69, 107, .5) 1px, transparent 1px);
@@ -1372,271 +1377,253 @@
   mask-image: radial-gradient(120% 90% at 50% 40%, #000 35%, transparent 78%);
   -webkit-mask-image: radial-gradient(120% 90% at 50% 40%, #000 35%, transparent 78%);
 }
-.mkHudSection .mkWrap { position: relative; z-index: 1; }
-.mkHudDefs { position: absolute; width: 0; height: 0; pointer-events: none; }
 
-.mkHud { position: relative; margin-top: 30px; padding: 24px 22px 26px; }
-/* corner brackets */
-.mkHud::before, .mkHud::after {
-  content: ""; position: absolute; width: 30px; height: 30px; pointer-events: none;
-  border: 2px solid var(--mk-accent); opacity: .5; border-radius: 4px;
+/* No horizontal padding: six 160px tiles with 32px gaps come to exactly 1120,
+   which is the column, so any side padding would push the row wider than the
+   space it has and the ends would hang off. */
+.mkHud { position: relative; margin-top: 30px; padding: 30px 0 28px; }
+/* All four corners, or none. The first version drew two and read as a mistake. */
+.mkHud::before, .mkHud::after,
+.mkHud .mkScan::before, .mkHud .mkScan::after {
+  content: ""; position: absolute; width: 26px; height: 26px; pointer-events: none;
+  border: 2px solid var(--mk-accent); opacity: .45; border-radius: 4px;
 }
-.mkHud::before { top: 0; left: 0; border-right: 0; border-bottom: 0; }
-.mkHud::after { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+.mkHud::before { top: 0; left: -14px; border-right: 0; border-bottom: 0; }
+.mkHud::after { top: 0; right: -14px; border-left: 0; border-bottom: 0; }
+.mkHud .mkScan::before { bottom: 0; left: -14px; border-right: 0; border-top: 0; }
+.mkHud .mkScan::after { bottom: 0; right: -14px; border-left: 0; border-top: 0; }
 
-/* a scanning line, once every nine seconds */
+/* A pass of light, at 8% - present if you watch for it, invisible if you do not. */
 .mkScan {
-  position: absolute; left: 0; right: 0; top: 0; height: 2px; pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(34, 211, 238, .75), transparent);
-  opacity: 0; animation: mkScan 9s linear infinite;
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, rgba(103, 232, 249, .08) 50%, transparent 100%);
+  background-size: 100% 140px; background-repeat: no-repeat;
+  background-position: 0 -140px;
+  animation: mkScan 9s linear infinite;
 }
 @keyframes mkScan {
-  0% { transform: translateY(0); opacity: 0; }
-  4% { opacity: .9; }
-  26% { transform: translateY(var(--scanTo, 320px)); opacity: .9; }
-  30%, 100% { transform: translateY(var(--scanTo, 320px)); opacity: 0; }
+  0%   { background-position: 0 -140px; }
+  30%  { background-position: 0 100%; }
+  100% { background-position: 0 100%; }
 }
 
-.mkHudBadges { display: flex; gap: 10px; margin-bottom: 20px; align-items: center; }
-.mkHudBadges .b {
+/* ---- the chip bar ------------------------------------------------------ */
+.mkHudBar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 22px; }
+.mkHudBar .chip {
   display: inline-flex; align-items: center; gap: 7px;
   font: 600 10.5px/1 var(--font-poppins), system-ui, sans-serif; letter-spacing: .14em;
   padding: 7px 11px; border-radius: 999px; color: #8FA3C0;
   border: 1px solid #27456B; background: rgba(14, 26, 43, .8);
 }
-.mkHudBadges .b.on { color: #67E8F9; border-color: #1E5A72; }
-.mkHudBadges .b i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.mkHudBadges .b i.dot { background: #4ADE80; animation: mkLive 2.4s ease-out infinite; }
-.mkHudBadges .vbtn {
+.mkHudBar .chip.on { color: #67E8F9; border-color: #1E5A72; }
+.mkHudBar .chip i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.mkHudBar .chip i.dot { background: #4ADE80; animation: mkLive 2.4s ease-out infinite; }
+
+.mkWay {
+  display: inline-flex; padding: 3px; border-radius: 999px;
+  border: 1px solid #27456B; background: rgba(14, 26, 43, .8);
+}
+.mkWay button {
+  font: 600 11px/1 var(--font-poppins), system-ui, sans-serif; letter-spacing: .06em;
+  padding: 7px 13px; border-radius: 999px; cursor: pointer;
+  background: transparent; border: 0; color: #8FA3C0;
+  transition: color .25s ease, background .25s ease;
+}
+.mkWay button:hover { color: #E6EDF7; }
+.mkWay button.on { color: #04121C; background: var(--mk-accent); }
+.mkWay button:focus-visible { outline: 2px solid var(--mk-accent); outline-offset: 2px; }
+
+.mkHudBar .vbtn {
   display: inline-flex; align-items: center; gap: 7px; margin-left: auto; cursor: pointer;
   font: 600 11.5px/1 var(--font-poppins), system-ui, sans-serif;
   padding: 8px 13px; border-radius: 999px; color: #CBDAEE;
   border: 1px solid #27456B; background: rgba(14, 26, 43, .8);
   transition: color .25s ease, border-color .25s ease, box-shadow .25s ease;
 }
-.mkHudBadges .vbtn:hover { color: #F2F6FC; border-color: var(--mk-accent); }
-.mkHudBadges .vbtn.on {
+.mkHudBar .vbtn:hover { color: #F2F6FC; border-color: var(--mk-accent); }
+.mkHudBar .vbtn.on {
   color: #04121C; background: var(--mk-accent); border-color: var(--mk-accent);
   box-shadow: 0 0 22px -6px rgba(34, 211, 238, .8);
 }
-.mkHudBadges .vbtn:focus-visible { outline: 2px solid var(--mk-accent); outline-offset: 2px; }
+.mkHudBar .vbtn:focus-visible { outline: 2px solid var(--mk-accent); outline-offset: 2px; }
 
-.mkHudBody { display: grid; grid-template-columns: 1fr; gap: 22px; }
-.mkHud.withEcho .mkHudBody { grid-template-columns: 200px minmax(0, 1fr); align-items: center; }
-.mkHudEcho { display: grid; justify-items: center; gap: 12px; }
+/* ---- Echo, and his one bubble ------------------------------------------ */
+.mkHudEcho { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
 .mkHudBubble {
-  margin: 0; font-size: 13.5px; line-height: 1.5; color: #E6EDF7; text-align: center;
+  margin: 0; max-width: 280px;
+  font-size: 13.5px; line-height: 1.45; color: #E6EDF7;
   background: rgba(19, 45, 80, .85); border: 1px solid #27456B; border-radius: 12px;
-  padding: 11px 13px;
-  /* Swapped, never typed: typing would lag the pulse it narrates. */
+  padding: 10px 13px;
+  /* three lines, then it stops - it is a caption, not a paragraph */
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  /* swapped, never typed: typing would lag the pulse it narrates */
   animation: mkBubbleIn .15s ease both;
 }
 @keyframes mkBubbleIn { from { opacity: 0; } to { opacity: 1; } }
 
-/* ---- the plane the track sits on -------------------------------------- */
-.mkHudPlane { perspective: 1400px; perspective-origin: 50% 40%; min-width: 0; }
-.mkHudTracks {
-  transform: rotateX(var(--tilt, 18deg));
-  transform-origin: 50% 100%;
-  transition: transform .25s linear;
-  min-width: 0;
-}
-/* No preserve-3d, and a real `none` once the plane is level.
- *
- * A rotateX on this element puts its whole subtree - twelve tiles with
- * shadows, animated bars and a blurred trail - into a 3D rendering context
- * that has to be re-rastered as the page moves. Measured over a wheel scroll:
- * p95 30 tilted, 58 flat, 59 with the section deleted outright. rotateX(0deg)
- * is still a transform and still holds that context open, so the class drops
- * the transform entirely as soon as the tilt is spent. */
-.mkHudTracks.flat, .mkHud.still .mkHudTracks { transform: none; }
-
-.mkHudTrack {
+/* ---- the row ----------------------------------------------------------- */
+.mkHudPlane { perspective: 1400px; perspective-origin: 50% 40%; }
+.mkHudRow {
   list-style: none; margin: 0; padding: 0;
-  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0;
+  display: grid; grid-template-columns: repeat(6, 160px); gap: 32px;
+  justify-content: center;
+  transform: rotateX(var(--tilt, 18deg)); transform-origin: 50% 100%;
+  transition: transform .25s linear;
 }
+.mkHudRow.flat, .mkHud.still .mkHudRow { transform: none; }
+/* You → them: the same stages, read the other way. */
+.mkHudPlane.rev .mkHudRow { direction: rtl; }
+.mkHudPlane.rev .mkWfTile { direction: ltr; }
 
-/* ---- the tiles --------------------------------------------------------- */
-.mkNode {
-  position: relative; min-width: 0; margin-right: 30px;
-  padding: 16px 15px 18px; border-radius: 16px;
+.mkWfTile {
+  position: relative; width: 160px; height: 160px;
+  padding: 16px 14px; border-radius: 16px;
+  display: flex; flex-direction: column; gap: 6px;
   background: linear-gradient(170deg, rgba(30, 58, 95, .55), rgba(11, 21, 36, .85));
   border: 1px solid #1E3A5F; color: #9FB6C9;
   opacity: 0; transform: translateY(16px);
-  transition: opacity .55s ease, transform .55s cubic-bezier(.22, 1, .36, 1),
+  transition: opacity .5s ease, transform .5s cubic-bezier(.22, 1, .36, 1),
               border-color .3s ease, box-shadow .3s ease, color .3s ease;
 }
-.mkNode.wide { grid-column: span 2; }
-.mkHudSection.in .mkNode { opacity: 1; transform: none; transition-delay: calc(var(--i) * 60ms); }
-.mkHud.still .mkNode { opacity: 1; transform: none; }
-.mkNode:last-child { margin-right: 0; }
-/* the reflection under each tile */
-.mkNode::after {
-  content: ""; position: absolute; left: 6%; right: 6%; top: 100%; height: 34px;
-  border-radius: 0 0 16px 16px; pointer-events: none;
-  background: linear-gradient(rgba(34, 211, 238, .16), transparent 72%);
-  opacity: 0; transition: opacity .35s ease;
-}
-.mkNode.on::after { opacity: 1; }
-/* and the cyan edge-light along the top */
-.mkNode .edge {
-  position: absolute; inset: 0; border-radius: 16px; pointer-events: none;
-  box-shadow: inset 0 1px 0 rgba(103, 232, 249, .18);
-  transition: box-shadow .3s ease;
-}
-.mkNode.on .edge { box-shadow: inset 0 1px 0 rgba(103, 232, 249, .85); }
-.mkNode.on {
+.mkHudSection.in .mkWfTile { opacity: 1; transform: none; transition-delay: calc(var(--i) * 60ms); }
+.mkHud.still .mkWfTile { opacity: 1; transform: none; }
+.mkWfTile.on {
   color: #E6EDF7; border-color: #1E5A72;
-  box-shadow: 0 0 0 1px rgba(34, 211, 238, .35), 0 22px 50px -30px rgba(34, 211, 238, .9);
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, .35), 0 20px 46px -30px rgba(34, 211, 238, .9);
 }
-.mkNode.big { transform: translateY(-5px) scale(1.03); z-index: 4; }
-.mkNode:focus-visible { outline: 2px solid var(--mk-accent); outline-offset: 3px; }
+.mkWfTile:focus-visible { outline: 2px solid var(--mk-accent); outline-offset: 3px; }
+.mkWfTile .edge {
+  position: absolute; inset: 0; border-radius: 16px; pointer-events: none;
+  box-shadow: inset 0 1px 0 rgba(103, 232, 249, .18); transition: box-shadow .3s ease;
+}
+.mkWfTile.on .edge { box-shadow: inset 0 1px 0 rgba(103, 232, 249, .85); }
+.mkWfTile::after {
+  content: ""; position: absolute; left: 8%; right: 8%; top: 100%; height: 26px;
+  background: linear-gradient(rgba(34, 211, 238, .16), transparent 72%);
+  opacity: 0; transition: opacity .35s ease; pointer-events: none;
+}
+.mkWfTile.on::after { opacity: 1; }
 
-.mkNode .ic { display: block; color: #67E8F9; opacity: .75; }
-.mkNode.on .ic { opacity: 1; }
-.mkNode .lbl {
-  display: block; margin-top: 10px;
-  font: 600 12.5px/1.2 var(--font-poppins), system-ui, sans-serif;
-  letter-spacing: .1em; text-transform: uppercase; color: #CBDAEE;
+.mkWfTile .ic { color: #67E8F9; opacity: .75; }
+.mkWfTile.on .ic { opacity: 1; }
+.mkWfTile .lbl {
+  font: 600 12px/1.15 var(--font-poppins), system-ui, sans-serif;
+  letter-spacing: .09em; text-transform: uppercase; color: #CBDAEE;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;   /* one line */
 }
-.mkNode .read {
-  display: block; margin-top: 9px; font-size: 16px; line-height: 1.4;
-  min-height: 68px;
+.mkWfTile .read {
+  font-size: 13px; line-height: 1.35; color: inherit;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.mkNode .read .fr { color: #9FB6C9; font-weight: 400; font-size: 15px; }
 
-/* ---- the morph: letters flip, they do not fade ------------------------- */
-.mkNode .morph { position: relative; display: block; }
-.mkNode .morph .out, .mkNode .morph .in { display: block; }
-.mkNode .morph i {
-  display: inline-block; font-style: normal; backface-visibility: hidden;
-  transform-origin: 50% 50%;
-}
-/* A word never breaks across lines, however its letters are animated. */
-.mkNode .morph .w { display: inline-block; white-space: nowrap; }
-.mkNode .morph .sp { width: .28em; }
-/* The English is the element in flow, so the tile is sized by where the morph
-   ENDS rather than by the French it started from; the French is the overlay and
-   leaves. At 14ms a letter the flip was still running when the pulse moved on,
-   so both texts sat on top of each other - 10ms finishes it inside the step. */
-.mkNode .morph .out {
-  position: absolute; inset: 0; color: #9FB6C9; font-size: 15px;
-}
-.mkNode .morph .in { color: #67E8F9; font-weight: 500; font-size: 16px; }
-.mkNode .morph .in i { transform: rotateX(90deg); opacity: 0; }
-.mkNode .morph.go .out i { animation: mkFlipOut .34s ease forwards; animation-delay: calc(var(--k) * 10ms); }
-.mkNode .morph.go .in i { animation: mkFlipIn .4s ease forwards; animation-delay: calc(var(--k) * 10ms + 150ms); }
-@keyframes mkFlipOut { to { transform: rotateX(-90deg); opacity: 0; } }
-@keyframes mkFlipIn { from { transform: rotateX(90deg); opacity: 0; } to { transform: none; opacity: 1; } }
-
-/* ---- the little live read-outs ---------------------------------------- */
-.mkNode .bars, .mkNode .vad { display: flex; align-items: flex-end; gap: 4px; height: 20px; margin-top: 10px; }
-.mkNode .bars i { width: 3px; height: 5px; border-radius: 2px; background: #67E8F9; opacity: .35; }
-.mkNode .bars.go i { animation: mkBar .7s ease-in-out infinite alternate; animation-delay: var(--d); opacity: .95; }
-@keyframes mkBar { from { height: 5px; } to { height: var(--h); } }
-.mkNode .vad i { width: 5px; height: 13px; border-radius: 2px; background: #27456B; }
-.mkNode .vad.go i { background: #4ADE80; animation: mkVad .9s ease-in-out infinite; animation-delay: var(--d); }
-@keyframes mkVad { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
-.mkNode .tile { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 10px; height: 20px; }
-.mkNode .tile b { background: #27456B; border-radius: 3px; }
-.mkNode .tile.go b { background: #1E5A72; }
-.mkNode .tile.go b:first-child { background: #67E8F9; }
-
-/* ---- sparks where the pulse lands ------------------------------------- */
-.mkNode .sparks { position: absolute; left: 12px; top: 16px; width: 1px; height: 1px; pointer-events: none; }
-.mkNode .sparks i {
+.mkWfTile .sparks { position: absolute; left: 16px; top: 18px; width: 1px; height: 1px; pointer-events: none; }
+.mkWfTile .sparks i {
   position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #67E8F9;
   opacity: 0; box-shadow: 0 0 7px rgba(103, 232, 249, .95);
 }
-.mkNode .sparks.go i { animation: mkSpark .62s ease-out forwards; animation-delay: calc(var(--s) * 28ms); }
+.mkWfTile .sparks.go i { animation: mkSpark .62s ease-out forwards; animation-delay: calc(var(--s) * 28ms); }
 @keyframes mkSpark {
   0% { opacity: 1; transform: translate(0, 0) scale(1); }
   100% { opacity: 0; transform: translate(calc((var(--s) - 2) * 13px), -18px) scale(.4); }
 }
 
-/* ---- the connector and its trail --------------------------------------- */
-.mkNode .wire {
-  position: absolute; right: -30px; top: 50%; width: 30px; height: 2px;
-  background: #1E3A5F;
+.mkWfTile .wire {
+  position: absolute; right: -32px; top: 50%; width: 32px; height: 2px; background: #1E3A5F;
   transform: scaleX(0); transform-origin: left center;
   transition: transform .45s cubic-bezier(.22, 1, .36, 1);
 }
-.mkHudSection.in .mkNode .wire { transform: scaleX(1); transition-delay: calc(var(--i) * 60ms + 260ms); }
-.mkHud.still .mkNode .wire { transform: scaleX(1); }
-.mkNode .wire .trail {
-  position: absolute; inset: -4px 0; opacity: 0;
-}
-.mkNode .wire .trail svg { width: 100%; height: 100%; display: block; }
-.mkNode .wire.fire .trail { animation: mkTrail .32s ease-out forwards; }
+.mkHudSection.in .mkWfTile .wire { transform: scaleX(1); transition-delay: calc(var(--i) * 60ms + 260ms); }
+.mkHud.still .mkWfTile .wire { transform: scaleX(1); }
+.mkWfTile .wire .trail { position: absolute; inset: -4px 0; opacity: 0; }
+.mkWfTile .wire .trail svg { width: 100%; height: 100%; display: block; }
+.mkWfTile .wire.fire .trail { animation: mkTrail .3s ease-out forwards; }
 @keyframes mkTrail { 0% { opacity: 0; } 35% { opacity: 1; } 100% { opacity: 0; } }
-.mkNode .wire .head {
+.mkWfTile .wire .head {
   position: absolute; top: 50%; left: 0; width: 8px; height: 8px; margin-top: -4px;
   border-radius: 50%; background: var(--mk-accent); opacity: 0;
   box-shadow: 0 0 12px rgba(34, 211, 238, .95);
 }
-.mkNode .wire.fire .head { animation: mkPulse .32s linear forwards; }
-@keyframes mkPulse {
-  from { left: 0; opacity: 1; }
-  to { left: calc(100% - 8px); opacity: 1; }
-}
+.mkWfTile .wire.fire .head { animation: mkPulse .3s linear forwards; }
+@keyframes mkPulse { from { left: 0; opacity: 1; } to { left: calc(100% - 8px); opacity: 1; } }
 
-.mkNode .tip {
-  position: absolute; left: 50%; bottom: calc(100% + 12px); width: 250px;
-  transform: translateX(-50%); z-index: 6;
-  font-size: 13px; line-height: 1.5; color: #E6EDF7; text-align: left;
-  background: #132D50; border: 1px solid #27456B; border-radius: 10px; padding: 11px 13px;
-  box-shadow: 0 18px 40px -24px rgba(0, 0, 0, .85);
+/* ---- the sentence line ------------------------------------------------- */
+.mkLine {
+  display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
+  align-items: center; gap: 0; margin-top: 46px;
+  padding: 20px 22px; border-radius: 16px;
+  background: rgba(14, 26, 43, .72); border: 1px solid #1E3A5F;
 }
-
-/* ---- the return track, same geometry ---------------------------------- */
-.mkHudTrack.back { margin-top: 42px; opacity: .4; }
-.mkHudTrack.back .mkNode {
-  padding: 9px 11px; background: transparent; border-style: dashed; box-shadow: none;
-}
-.mkHudTrack.back .mkNode::after, .mkHudTrack.back .mkNode .edge { display: none; }
-.mkHudTrack.back .mkNode .lbl { font-size: 10px; color: #8FA3C0; margin-top: 0; }
-.mkHudTrack.back .wire .head { background: #4ADE80; box-shadow: 0 0 9px rgba(74, 222, 128, .85); }
-.mkHudWay {
-  display: flex; justify-content: space-between; margin: 12px 2px 0;
+.mkLine .side { min-width: 0; }
+.mkLine .who {
+  display: block; margin-bottom: 6px;
   font: 600 10px/1 var(--font-poppins), system-ui, sans-serif;
   letter-spacing: .16em; text-transform: uppercase; color: #6F86A6;
 }
+.mkLine .txt { margin: 0; font-size: 16px; line-height: 1.45; color: #9FB6C9; }
+.mkLine .side.out .txt { color: #67E8F9; font-weight: 500; }
+.mkLine .mid {
+  justify-self: center; width: 22px; height: 2px; border-radius: 2px; background: #27456B;
+  position: relative;
+}
+.mkLine.done .mid { background: var(--mk-accent); }
+.mkLine .mid::after {
+  content: ""; position: absolute; right: -2px; top: 50%; width: 7px; height: 7px;
+  margin-top: -3.5px; border-right: 2px solid currentColor; border-top: 2px solid currentColor;
+  transform: rotate(45deg); color: #27456B;
+}
+.mkLine.done .mid::after { color: var(--mk-accent); }
+
+/* the morph happens here, not in a tile */
+.mkLine .morph { position: relative; display: block; }
+.mkLine .morph i {
+  display: inline-block; font-style: normal; backface-visibility: hidden;
+  transform-origin: 50% 50%;
+}
+.mkLine .morph .w { display: inline-block; white-space: nowrap; }
+.mkLine .morph .sp { width: .28em; }
+/* Before Translate fires, the result lane holds a ghost of the source - the
+   letters that are about to flip. At full strength it read as "ENGLISH:" with
+   a French sentence under it, which looks like a mistranslation rather than a
+   stage that has not happened yet. */
+.mkLine .morph .from {
+  position: absolute; inset: 0; color: #9FB6C9; font-weight: 400; opacity: .3;
+  transition: opacity .3s ease;
+}
+.mkLine.done .morph .from { opacity: 1; }
+.mkLine .morph .to i { transform: rotateX(90deg); opacity: 0; }
+.mkLine.done .morph .from i { animation: mkFlipOut .34s ease forwards; animation-delay: calc(var(--k) * 10ms); }
+.mkLine.done .morph .to i { animation: mkFlipIn .4s ease forwards; animation-delay: calc(var(--k) * 10ms + 150ms); }
+@keyframes mkFlipOut { to { transform: rotateX(-90deg); opacity: 0; } }
+@keyframes mkFlipIn { from { transform: rotateX(90deg); opacity: 0; } to { transform: none; opacity: 1; } }
 
 .mkHudNote { margin: 18px 0 0; font-size: 13px; color: #8FA3C0; }
 .mkHudAsk { margin-top: 16px; background: rgba(14, 26, 43, .8); border-color: #27456B; color: #E6EDF7; }
 .mkHudAsk:hover { border-color: var(--mk-accent); }
 
 @media (max-width: 1100px) {
-  /* The sentence needs its own line below this width. */
-  .mkHudTrack { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 42px; }
-  .mkNode.wide { grid-column: span 3; }
-  .mkNode { margin-right: 22px; }
-  .mkNode .wire { display: none; }
-  .mkHudTracks { transform: none; }
+  /* Two rows of three; the connectors only make sense along a row. */
+  .mkHudRow { grid-template-columns: repeat(3, 160px); row-gap: 40px; }
+  .mkWfTile .wire { display: none; }
+  .mkHudRow { transform: none; }
 }
-
-@media (max-width: 760px) {
-  .mkHud.withEcho .mkHudBody { grid-template-columns: 1fr; }
-  .mkHudTrack { grid-template-columns: 1fr; row-gap: 20px; }
-  .mkNode.wide { grid-column: span 1; }
-  .mkNode { margin-right: 0; }
-  .mkNode .read { min-height: 0; }
-  .mkNode .tip { position: static; transform: none; width: auto; margin-top: 10px; }
-  .mkHudTrack.back, .mkHudWay { display: none; }
-  .mkHudBadges { flex-wrap: wrap; }
-  .mkHudBadges .vbtn { margin-left: 0; }
+@media (max-width: 620px) {
+  .mkHudRow { grid-template-columns: repeat(2, 160px); }
+}
+@media (max-width: 480px) {
+  .mkHudRow { grid-template-columns: 160px; row-gap: 20px; }
+  .mkLine { grid-template-columns: minmax(0, 1fr); row-gap: 16px; }
+  .mkLine .mid { transform: rotate(90deg); }
+  .mkHudBar .vbtn { margin-left: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mkNode, .mkNode .wire { opacity: 1 !important; transform: none !important; transition: none; }
-  .mkHudTracks { transform: none !important; }
-  .mkNode .bars.go i, .mkNode .vad.go i, .mkNode .wire.fire .head,
-  .mkNode .wire.fire .trail, .mkNode .sparks.go i, .mkScan,
-  .mkHudBadges .b i.dot, .mkHudBubble { animation: none; }
-  .mkNode .wire .head, .mkNode .sparks i { opacity: 0; }
-  .mkNode .morph .out i { display: none; }
-  .mkNode .morph .in { position: static; }
-  .mkNode .morph .in i { transform: none; opacity: 1; animation: none; }
+  .mkWfTile, .mkWfTile .wire { opacity: 1 !important; transform: none !important; transition: none; }
+  .mkHudRow { transform: none !important; }
+  .mkWfTile .sparks.go i, .mkWfTile .wire.fire .head, .mkWfTile .wire.fire .trail,
+  .mkScan, .mkHudBar .chip i.dot, .mkHudBubble { animation: none; }
+  .mkWfTile .wire .head, .mkWfTile .sparks i { opacity: 0; }
+  .mkLine .morph .from { display: none; }
+  .mkLine .morph .to i { transform: none; opacity: 1; animation: none; }
 }
 
 /* ======================================================================

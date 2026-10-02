@@ -150,6 +150,10 @@ export const CAPTION_PAIRS = [
 
 /* One sentence through the pipeline, as a diagram.
  *
+ * `readout` is two words at most: the tiles are 160px squares and a sentence in
+ * one would wrap to a word a line. The sentence itself lives on its own full-
+ * width line under the row, where there is space to read it.
+ *
  * `readout` is what the tile shows while it is working, `explain` is what a
  * reader gets on hover, `narrate` is Echo's line for that stage. None of them
  * carries a number: this is a schematic of what happens, and the moment it
@@ -163,16 +167,16 @@ export const PIPELINE = [
   { key: 'listen', label: 'Listen', readout: 'speech detected',
     explain: 'It waits until a sentence has actually finished, so it does not translate half of one.',
     narrate: 'I wait for the sentence to finish.' },
-  { key: 'transcribe', label: 'Transcribe', readout: 'their words',
+  { key: 'transcribe', label: 'Transcribe', readout: 'written down',
     explain: 'What was said is written down in the language it was said in.',
     narrate: 'I write down what they said, in their language.' },
-  { key: 'translate', label: 'Translate', readout: 'your language',
+  { key: 'translate', label: 'Translate', readout: 'translated',
     explain: 'The sentence is translated on this machine. No request leaves it.',
     narrate: 'I translate it here, on this machine.' },
-  { key: 'speak', label: 'Speak', readout: 'synthesised here',
+  { key: 'speak', label: 'Speak', readout: 'spoken',
     explain: 'A voice reads the translation aloud, synthesised on your computer.',
     narrate: 'I read it out in your language.' },
-  { key: 'cable', label: 'Cable → call', readout: 'arrives in the call',
+  { key: 'cable', label: 'Cable → call', readout: 'arrived',
     explain: 'The voice goes into a virtual microphone your call app is already listening to.',
     narrate: 'And it arrives in the call.' },
 ];

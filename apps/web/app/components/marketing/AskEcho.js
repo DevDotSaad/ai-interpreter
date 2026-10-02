@@ -87,6 +87,24 @@ export default function AskEcho() {
     }
   }, []);
 
+  /* "/" opens it, the way a search box does - but never while someone is
+     typing somewhere else, or the key would vanish out of their sentence.
+     Nothing else opens this panel: it has no autofocus and no timer, and the
+     only other way in is the floating button or an explicit askEcho() call. */
+  useEffect(() => {
+    const onSlash = (e) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target;
+      const typing = t instanceof Element
+        && (t.closest('input, textarea, select') || t.isContentEditable);
+      if (typing) return;
+      e.preventDefault();
+      setOpen(true);
+    };
+    window.addEventListener('keydown', onSlash);
+    return () => window.removeEventListener('keydown', onSlash);
+  }, []);
+
   // The home-page section and anything else can open this with a question.
   useEffect(() => {
     const onAsk = (e) => {
