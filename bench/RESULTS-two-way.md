@@ -219,3 +219,37 @@ test-output/cable_speakersnoaec.wav  (the ablation: canceller off)
 - **A real acoustic echo.** Speakers mode's echo is injected into a file. The
   real path was measured separately at -44.5 dB on this machine
   ([RESULTS-aec.md](RESULTS-aec.md)), at 20% system volume, on one Realtek array.
+
+## The clean re-run, 2026-10-03 — and what the language sweep was measuring
+
+The multilanguage sweep reported French at 5.3–7.0 s with `behind` warnings, far
+off the 2808 / 3274 ms this document records. Re-run on an idle machine with the
+same harness, same audio, same headphones mode:
+
+| | out caps | in caps | outgoing pipeline | outgoing audible | incoming caption | incoming voice | behind | overflow |
+|---|---|---|---|---|---|---|---|---|
+| run 1 | 20 | 16 | 2417 ms | **2626 ms** | **2555 ms** | **3142 ms** | 2 | 0 |
+| run 2 | 21 | 17 | 3295 ms | **3572 ms** | **2664 ms** | **3404 ms** | 43 | 0 |
+
+Median of the two: outgoing audible **3099 ms**, against **3041 ms** for the
+original 2808 / 3274 pair. Nothing regressed. **The sweep's figures were load
+artefacts** — those runs shared the machine with a cold Next server re-encoding
+nine photographs through a WASM fallback encoder, and with the browser
+automation that was driving it. Run 2 above shows the same effect in miniature:
+43 `behind` warnings against run 1's 2, and a second of latency with it.
+
+No bisect was needed, and no commit is at fault.
+
+## Incoming was never timed before this
+
+`total_after_speech` existed on incoming captions but it was measured *after*
+the text had been handed to Piper, so the caption and the voice could not be
+told apart. The pipeline now records both points:
+
+- `caption_after_speech` — speech ends to the translation being ready
+- `voice_after_speech` — speech ends to the audio reaching the output device
+
+Worth knowing: the incoming caption event is still **emitted** after
+synthesis, so in the shipped build the caption appears at `voice_after_speech`,
+not at `caption_after_speech`. The 0.7 s between them is available to anyone who
+moves the emit above the `speaker.say()` call.

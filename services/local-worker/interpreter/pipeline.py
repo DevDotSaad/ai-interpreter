@@ -712,10 +712,20 @@ class Pipeline:
         }
 
         self.usage.add("incoming", utt.seconds, self.cfg.src_lang, self.cfg.tgt_lang)
+
+        # The two points the incoming direction is judged on, recorded
+        # separately because they are different promises: the caption is ready
+        # once the translation is, and the voice starts only after Piper has
+        # synthesised it. Until now only the sum was kept, which is why there
+        # was no measured incoming latency anywhere in the bench results.
+        event["timing_ms"]["caption_after_speech"] = round((time.perf_counter() - heard_at) * 1000)
         if self.speaker is not None and tr.text:
             spoken = self.speaker.say(tr.text)
             event["timing_ms"]["tts"] = round(spoken.get("synth_ms", 0))
             event["spoken"] = spoken.get("spoken", False)
+            # say() returns once the audio has been handed to the output, which
+            # is when it starts being heard.
+            event["timing_ms"]["voice_after_speech"] = round((time.perf_counter() - heard_at) * 1000)
             if spoken.get("error"):
                 self.emit({"type": "error", "component": "tts", "message": spoken["error"]})
 

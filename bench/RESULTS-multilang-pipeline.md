@@ -105,3 +105,31 @@ listening. The harness now records until the pipeline has drained.
 Echo captions were 0 on every run, which is what headphones mode should give.
 Speakers mode was not re-run per language; the French speakers-mode figures in
 `RESULTS-two-way.md` still stand.
+
+## Hindi: the Devanagari prompt does not fix it (2026-10-03)
+
+Whisper is already told `language="hi"` — the forcing was never missing. Seeding
+`initial_prompt` with a line of Devanagari was tried on the same 20-utterance
+Hindi audio:
+
+| | Devanagari chars | Perso-Arabic chars | segments |
+|---|---|---|---|
+| `language="hi"`, no prompt | 0 | 422 | 16 |
+| `language="hi"`, Devanagari prompt | 162 | 368 | 13 |
+
+The prompt moves some of the output into Devanagari and leaves most of it in
+Perso-Arabic, so the result is a mix of two scripts rather than a fix. The
+Devanagari it does produce does not match the input either: the first reference
+sentence is `मुझे भूख लगी है।` and what came back was
+`चे ऴोक गी है। अपिनं में और नमर्शोनिय…`.
+
+Translating the segments anyway, with the refusal bypassed, gives what garbage
+input always gives Argos — `TwoAlarsentaOTHon Divischetarattaksтвие following a
+four-way`, `Tel:0086-0933-86551122`, `© Copyright - 2010-2019 : All Rights
+Reserved.` One segment shows the real problem plainly: Whisper heard the first
+sentence correctly and wrote it as `ھاں مجھے بھوگ لگی ہے` — right words, wrong
+script — and Argos answered with a copyright notice.
+
+The prompt did not leak into the output on quiet audio, which was the risk worth
+checking. It simply does not work. **`hi→en` stays refused**, and the reason in
+PAIR_STATUS now says the prompt was tried.

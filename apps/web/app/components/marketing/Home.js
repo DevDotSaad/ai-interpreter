@@ -396,7 +396,7 @@ export default function Home() {
         scene={<TheySpeakScene />}
         title="They speak. You read it."
         lead="Their sentence arrives as a caption in your language a couple of seconds after they finish it — and is read aloud to you if you want it to be.">
-        <Ribbon />
+        <Ribbon direction="incoming" />
       </Moment>
 
       {/* 01:02 ------------------------------------ YOU ANSWER (pinned) */}
@@ -410,6 +410,9 @@ export default function Home() {
                 One call, two lanes. What you say is spoken into the virtual
                 microphone their call app is already listening to.
               </p>
+              {/* The outgoing figures belong here: they time your sentence
+                  reaching the far end, not theirs reaching you. */}
+              <Ribbon direction="outgoing" />
             </div>
             <div className="mkMomentScene mkReveal"><AnswerScene /></div>
           </div>

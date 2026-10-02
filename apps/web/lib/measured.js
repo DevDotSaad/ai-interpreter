@@ -1,36 +1,43 @@
 /**
  * The only measured numbers on the marketing site.
  *
- * They are here, once, so that nothing in a component can quietly invent one.
- * Everything else that looks like a figure on this site is a label.
+ * They live here, once, so nothing in a component can quietly invent one.
+ * Everything else on this site that looks like a figure is a label.
  *
- * SOURCE: bench/RESULTS-two-way.md, the two headphone runs (headphonesA and
- * headphonesB), on one Windows laptop:
+ * SOURCE: two French/English headphone runs on one Windows laptop, machine
+ * otherwise idle, 2026-10-03 — bench/RESULTS-two-way.md, "the clean re-run".
+ * Both directions ran at once, so the two entries below come from the same two
+ * recordings.
  *
- *     audible latency median ms   3097   3274
- *       of which pipeline         2689   3028
- *       of which cable wait          0      0
+ *     outgoing (you -> them)   pipeline 2417 / 3295 ms   audible 2626 / 3572 ms
+ *     incoming (them -> you)   caption  2555 / 2664 ms   voice   3142 / 3404 ms
  *
- * The median across those two runs: 2858.5 ms to the caption, 3185.5 ms to the
- * voice. Rounded to one decimal, 2.9 s and 3.2 s.
+ * The median of each pair, to one decimal in seconds, is what is published.
+ * Seconds, never milliseconds: two runs on one laptop do not support the
+ * precision a millisecond implies.
  *
- * DIRECTION. These measure the end of an ENGLISH sentence to French audible on
- * the cable - the outgoing half. There is no measured figure for the incoming
- * half anywhere in the bench results: incoming captions were counted, never
- * timed. So the ribbon says English to French, which is what was measured,
- * rather than French to English, which was not.
+ * WHY THERE ARE TWO. Until this run only the outgoing direction had ever been
+ * timed - incoming captions were counted and never clocked - so the site showed
+ * an English->French figure under a section about hearing French. The pipeline
+ * now records the incoming caption and the incoming voice separately and both
+ * directions are published under the moment they belong to.
  */
-export const LATENCY = {
-  /* seconds after the speaker stops */
-  caption: 2.9,
-  voice: 3.2,
+export const OUTGOING = {
+  caption: 2.9,          // you stop speaking -> your words are translated
+  voice: 3.1,            // -> the far end hears it
   pair: 'English → French',
+  first: 'You stop speaking',
   note: 'Measured on one Windows laptop, English → French. Your machine will differ.',
-  source: 'bench/RESULTS-two-way.md, headphones runs A and B',
 };
 
-export const TICKS = [
-  { at: 0, label: 'they stop speaking' },
-  { at: LATENCY.caption, label: 'caption appears' },
-  { at: LATENCY.voice, label: 'voice plays' },
-];
+export const INCOMING = {
+  caption: 2.6,          // they stop speaking -> the caption is ready
+  voice: 3.3,            // -> it is read aloud to you
+  pair: 'French → English',
+  first: 'They stop speaking',
+  note: 'Measured on one Windows laptop, French → English. Your machine will differ.',
+};
+
+/* The old single export, kept pointing at the outgoing figures so nothing that
+   still imports it silently changes meaning. */
+export const LATENCY = OUTGOING;

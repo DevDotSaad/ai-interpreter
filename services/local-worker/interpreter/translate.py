@@ -36,7 +36,11 @@ PAIR_STATUS: dict[tuple[str, str], tuple[str, str]] = {
                    "Hindi incoming does not work on this stack. Whisper returns Hindi "
                    "in Perso-Arabic script, which the Devanagari-trained hi->en model "
                    "cannot read, so the English comes out as nonsense. Measured: 5 of "
-                   "20 sentences captioned, and those unusable."),
+                   "20 sentences captioned, and those unusable. Forcing language='hi' "
+                   "was already in place; seeding a Devanagari initial_prompt was "
+                   "tried on 2026-10-03 and left the output mixed between the two "
+                   "scripts (162 Devanagari characters against 368 Perso-Arabic) "
+                   "without making the English usable."),
     ("en", "hi"): ("review",
                    "Hindi outgoing puts recognisable Hindi on the cable, but it could "
                    "not be scored reliably: the same measurement gave 11 of 21 and "

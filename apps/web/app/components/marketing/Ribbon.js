@@ -2,10 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { reduced } from './Chrome';
-import { LATENCY } from '../../../lib/measured';
+import { INCOMING, OUTGOING } from '../../../lib/measured';
 
 /**
  * How long the wait is, on one machine - as a chain, not a timeline.
+ *
+ * One of these sits under each direction, because the two were measured
+ * separately and are not the same: the incoming caption is ready sooner than
+ * the outgoing one, and the incoming voice arrives later.
  *
  * It was a line with three marks on it. 2.9s and 3.2s are a tenth of the track
  * apart, so two of the three labels sat on top of each other and the layout
@@ -17,9 +21,10 @@ import { LATENCY } from '../../../lib/measured';
  * them off. This file computes nothing except the gap between two of them, and
  * rounds only for display.
  */
-const STEPS = ['Speaker stops', 'Caption appears', 'Voice plays'];
+export default function Ribbon({ direction = 'outgoing' }) {
+  const m = direction === 'incoming' ? INCOMING : OUTGOING;
+  const STEPS = [m.first, 'Caption appears', 'Voice plays'];
 
-export default function Ribbon() {
   const ref = useRef(null);
   const [run, setRun] = useState(false);
 
@@ -35,8 +40,7 @@ export default function Ribbon() {
   }, []);
 
   // the two intervals, from the two measured points
-  const gaps = [LATENCY.caption, LATENCY.voice - LATENCY.caption]
-    .map((s) => `${s.toFixed(1)} s`);
+  const gaps = [m.caption, m.voice - m.caption].map((s) => `${s.toFixed(1)} s`);
 
   return (
     <figure className={`mkChain${run ? ' go' : ''}`} ref={ref}>
@@ -53,7 +57,7 @@ export default function Ribbon() {
           </li>
         ))}
       </ol>
-      <figcaption>{LATENCY.note}</figcaption>
+      <figcaption>{m.note}</figcaption>
     </figure>
   );
 }
