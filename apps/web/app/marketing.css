@@ -392,8 +392,12 @@
    each section's content column was empty. They now sit on a surface that fills
    the column and matches the copy's height, so the diagram has a ground and the
    section has two columns of equal weight. */
+/* The scene starts level with the HEADLINE, not with the eyebrow above it, and
+   runs down to the bottom of the copy. 52px is the eyebrow plus its margin,
+   measured; it is the one number here that would change if that type did. */
+.mkMomentGrid { --eyebrow: 52px; }
 .mkMomentScene {
-  min-width: 0; align-self: stretch;
+  min-width: 0; align-self: stretch; margin-top: var(--eyebrow);
   display: grid; place-items: center;
   padding: 24px; border-radius: 18px;
   background: var(--mk-card); border: 1px solid var(--mk-line);
@@ -439,7 +443,12 @@
 .mkFlat p { margin: 0; color: var(--mk-muted); line-height: 1.65; font-size: 15px; }
 
 /* ---------------------------------------------------------------- privacy */
-.mkPrivacy { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 64px; align-items: center; }
+/* The laptop is the picture of the product and gets the width for it; the
+   claim beside it is four short lines and does not need half the band. */
+.mkPrivacy {
+  display: grid; grid-template-columns: minmax(560px, 1.15fr) minmax(0, 1fr);
+  gap: 56px; align-items: center;
+}
 .mkLaptop { width: 100%; height: auto; }
 .mkKV { display: grid; gap: 12px; margin: 24px 0 0; }
 .mkKV div { display: flex; gap: 12px; align-items: flex-start; font-size: 15px; line-height: 1.6; }
@@ -641,13 +650,24 @@
    the argument this section is making. */
 .mkBubbles { position: absolute; inset: 0; pointer-events: none; }
 .mkFloat {
-  position: absolute; max-width: 62%;
+  /* 52%, not 62%: the second column starts at 42% of the screen, and 42 + 62
+     put its right edge past the bezel - the one thing this animation exists to
+     show is that nothing crosses that line. 52% leaves room for the 16px of
+     horizontal drift as well. */
+  position: absolute; max-width: 52%;
   background: rgba(255, 255, 255, .95); border-radius: 10px;
   padding: 7px 10px; box-shadow: 0 8px 24px -12px rgba(0, 0, 0, .55);
   display: grid; gap: 1px;
 }
 .mkFloat .or { font-size: 9.5px; color: #5B7597; line-height: 1.25; }
 .mkFloat .tr { font-size: 11.5px; font-weight: 600; color: #0E7C92; line-height: 1.25; }
+
+@media (max-width: 760px) {
+  /* The machine is half the size here, so the captions on it are too. */
+  .mkFloat { max-width: 48%; padding: 5px 7px; }
+  .mkFloat .or { font-size: 8px; }
+  .mkFloat .tr { font-size: 9.5px; }
+}
 
 /* ======================================================================
    END OF CALL - pressed, saved, filed
@@ -795,7 +815,7 @@
 @media (max-width: 900px) {
   /* Two columns stop earning their keep: the scene gets narrower than the
      paragraph beside it. */
-  .mkMomentGrid { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-right: 0; }
+  .mkMomentGrid { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-right: 0; --eyebrow: 0px; }
   .mkMomentCopy { max-width: none; }
 }
 
@@ -861,11 +881,13 @@
    machine backdrop-filter is the single most expensive thing on the page - it
    was measured as the whole cost of the last performance regression. A slightly
    more opaque pill reads the same over a photograph and costs nothing. */
-.mkTile.you { display: grid; place-items: center; background: #16304F; }
-.mkTile.you .initials {
-  font-family: var(--font-poppins); font-size: 26px; font-weight: 600; color: #7FE6F6;
-  letter-spacing: .04em;
+/* Your own tile: a camera-off tile with a mic and a name, like the one beside
+   it. It used to be a two-letter monogram, "YO", which read as a typo. */
+.mkTile.you {
+  display: grid; place-items: center; background: #16304F;
+  border: 1px solid #27456B;
 }
+.mkTile.you .selfIcon { color: #67E8F9; opacity: .7; }
 .mkVideoTools {
   display: flex; justify-content: center; gap: 10px; padding: 10px;
   background: #0B1524; border-top: 1px solid #1E3A5F;
@@ -1172,139 +1194,101 @@
 .mkOverlayLayer { z-index: 3; }
 
 /* ======================================================================
-   THE LATENCY RIBBON
-   Every figure comes from lib/measured.js. Seconds to one decimal and nothing
-   else: milliseconds would imply a precision two runs on one laptop
-   do not have.
+   THE LATENCY CHAIN
+   Three steps and the interval on the link between them. It was a line to
+   scale, and 2.9s and 3.2s are a tenth of a 3.2s track apart - two of the three
+   labels landed on top of each other, and nothing short of moving the marks
+   off their real positions would have separated them. A chain does not have to
+   be to scale to carry the two numbers.
+
+   Every figure comes from lib/measured.js. Seconds to one decimal: milliseconds
+   would imply a precision two runs on one laptop do not have.
    ====================================================================== */
-/* On its own surface: a bare line with three labels left the 00:14 section at
-   40.1% empty, and the measurement reads better as a distinct artefact than as
-   loose marks under a paragraph. */
-.mkRibbon {
-  margin: 26px 0 0; padding: 20px 22px 16px; border-radius: 14px;
-  background: var(--mk-card); border: 1px solid var(--mk-line);
+.mkChain { margin: 26px 0 0; }
+/* One row inside the 480px copy column, which is what the three pills and two
+   links are sized to fit. Wrapping put "0.3 s -> Voice plays" on a second line
+   under the first link and read as a mistake rather than a chain. */
+.mkChain ol {
+  list-style: none; margin: 0 0 12px; padding: 0;
+  display: flex; align-items: center; flex-wrap: nowrap;
 }
-.mkRibbon .track {
-  position: relative; height: 3px; border-radius: 3px; background: var(--mk-line);
-  margin: 8px 0 102px;
+.mkChain li { display: flex; align-items: center; min-width: 0; }
+.mkChain .pill {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 10px 12px; border-radius: 999px; white-space: nowrap;
+  font: 600 12px/1 var(--font-poppins), system-ui, sans-serif;
+  color: var(--mk-muted); background: var(--mk-card);
+  border: 1px solid var(--mk-line);
+  transition: color .4s ease, border-color .4s ease, box-shadow .4s ease;
+  transition-delay: calc(var(--i) * .45s);
 }
-.mkRibbon .fill {
-  position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 3px;
-  background: var(--mk-accent);
+.mkChain.go .pill {
+  color: var(--mk-fg); border-color: var(--mk-accent);
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, .25);
 }
-.mkRibbon.go .fill { animation: mkRibbonFill 1.5s cubic-bezier(.3, 0, .2, 1) forwards; }
-@keyframes mkRibbonFill { to { width: 100%; } }
-.mkRibbon .dot {
-  position: absolute; top: 50%; left: 0; width: 10px; height: 10px; margin: -5px 0 0 -5px;
-  border-radius: 50%; background: var(--mk-accent); opacity: 0;
-  box-shadow: 0 0 12px rgba(34, 211, 238, .9);
+
+/* the link, with the measured interval written on it */
+.mkChain .link { position: relative; display: flex; align-items: center; padding: 0 7px; }
+.mkChain .link b {
+  position: absolute; left: 50%; top: -20px; transform: translateX(-50%);
+  font: 600 11.5px/1 var(--font-poppins), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums; color: var(--mk-accent-ink); white-space: nowrap;
 }
-.mkRibbon.go .dot { animation: mkRibbonDot 1.5s cubic-bezier(.3, 0, .2, 1) forwards; }
-@keyframes mkRibbonDot {
-  0% { left: 0; opacity: 1; }
-  100% { left: 100%; opacity: 1; }
+.mkChain .link i {
+  display: block; width: 34px; height: 2px; border-radius: 2px;
+  background: var(--mk-line); position: relative;
+  transition: background .4s ease; transition-delay: calc(var(--i) * .45s - .2s);
 }
-.mkRibbon .tick { position: absolute; top: -6px; transform: translateX(-50%); text-align: center; }
-.mkRibbon .tick i {
-  display: block; width: 2px; height: 15px; margin: 0 auto; background: var(--mk-line);
-  border-radius: 2px;
+.mkChain.go .link i { background: var(--mk-accent); }
+.mkChain .link i::after {
+  content: ""; position: absolute; right: -1px; top: 50%; width: 6px; height: 6px;
+  margin-top: -3px; border-right: 2px solid currentColor; border-top: 2px solid currentColor;
+  transform: rotate(45deg); color: var(--mk-line); transition: color .4s ease;
+  transition-delay: calc(var(--i) * .45s - .2s);
 }
-.mkRibbon.go .tick i { background: var(--mk-accent-ink); }
-.mkRibbon .tick b {
-  display: block; margin-top: 8px; font-variant-numeric: tabular-nums;
-  font: 600 14px/1 var(--font-poppins), system-ui, sans-serif; color: var(--mk-fg);
+.mkChain.go .link i::after { color: var(--mk-accent); }
+
+/* one dot down the chain as it arrives */
+.mkChain .link i::before {
+  content: ""; position: absolute; top: 50%; left: 0; width: 8px; height: 8px;
+  margin-top: -4px; border-radius: 50%; background: var(--mk-accent);
+  opacity: 0; box-shadow: 0 0 10px rgba(34, 211, 238, .9);
 }
-.mkRibbon .tick em {
-  display: block; margin-top: 4px; font-style: normal; font-size: 12px;
-  color: var(--mk-muted); white-space: nowrap;
+.mkChain.go .link i::before {
+  animation: mkChainDot .5s linear forwards; animation-delay: calc(var(--i) * .45s - .2s);
 }
-/* 2.9s and 3.2s are a tenth of the track apart, so their labels collide. The
-   middle one drops clear below the last one's label and reads right-to-left
-   from its own mark. The positions are not fudged to make room: the positions
-   are the measurement. */
-.mkRibbon .tick.t1 { transform: translateX(calc(-100% - 8px)); text-align: right; }
-/* A leader line, not a rule: it passes the row above on its way down, so it is
-   faint enough to read as going behind that label rather than through it. */
-.mkRibbon .tick.t1 i { height: 62px; margin: 0 0 0 auto; opacity: .4; }
-.mkRibbon .tick:first-child { transform: translateX(0); text-align: left; }
-.mkRibbon .tick:first-child i { margin: 0; }
-.mkRibbon .tick:last-child { transform: translateX(-100%); text-align: right; }
-.mkRibbon .tick:last-child i { margin: 0 0 0 auto; }
-.mkRibbon figcaption { font-size: 12.5px; color: var(--mk-muted); line-height: 1.6; }
+@keyframes mkChainDot {
+  from { left: 0; opacity: 1; }
+  to { left: calc(100% - 8px); opacity: 1; }
+}
+
+.mkChain figcaption {
+  margin-top: 18px; font-size: 12.5px; color: var(--mk-muted); line-height: 1.6;
+}
+
+@media (max-width: 720px) {
+  /* A column, with the interval beside each link. */
+  .mkChain ol { flex-direction: column; align-items: flex-start; }
+  .mkChain li { flex-direction: column; align-items: flex-start; }
+  .mkChain .link { flex-direction: row; padding: 6px 0 6px 18px; }
+  .mkChain .link i { width: 2px; height: 26px; }
+  .mkChain .link b { position: static; transform: none; margin-left: 10px; }
+  .mkChain .link i::after { right: 50%; top: auto; bottom: -1px; margin: 0 -3px 0 0; transform: rotate(135deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mkChain .link i::before { display: none; }
+  .mkChain .pill, .mkChain .link i, .mkChain .link i::after { transition: none; }
+}
 
 /* ======================================================================
    THE DATA-FLOW DIAGRAM
    ====================================================================== */
-/* The flow strip, under the laptop and narrower than it. */
-/* The laptop ran to 737px while the column beside it was 283px, so half the
-   band was empty. Capping its HEIGHT was the wrong lever - the laptop lays its
-   caption bubbles out absolutely and they spilled straight through the strip
-   below. The width is the lever that works, and the bullets opposite get the
-   same surface treatment so the two columns read as a pair. */
-.mkBandLeft { display: grid; gap: 20px; align-content: center; justify-items: start; }
-/* The laptop uses its whole column: capping its width only moved the empty
-   area from under it to beside it. */
+/* The band is the laptop on the left and the claim on the right, and nothing
+   else. A flow diagram under the machine was a second illustration arguing the
+   same point in a weaker way, and it pushed the two columns out of balance. */
+.mkBandLeft { display: grid; align-content: center; }
 .mkBandLeft > :first-child { width: 100%; }
-/* The panel hugs its bullets. An earlier version stretched it to the full
-   column height, which pushed the "empty area" number down without making the
-   band any fuller to look at - a tall box with four lines centred in it is
-   still mostly nothing. The columns are balanced by capping the laptop
-   instead. */
-/* Plain text on the band. The panel it used to sit in was a box drawn around
-   four lines, and the band already is the surface. The bullets start on the
-   headline's left edge; the marks hang in the gutter beside them. */
-.mkBand .mkKV { gap: 16px; padding: 0; background: none; border: 0; }
-.mkBand .mkKV div { font-size: 16.5px; line-height: 1.55; position: relative; padding-left: 28px; }
-.mkBand .mkKV div svg { position: absolute; left: 0; top: 4px; }
-/* Its own surface, so it reads as a caption on the machine above rather than
-   as loose chips on the band. 62% of the column, as a strip under a device
-   should be - wide enough that the four stages do not wrap to a column. */
-.mkFlow {
-  width: 62%; min-width: 300px; font-size: 11.5px; color: #9FB6C9;
-  padding: 14px 16px; border-radius: 14px;
-  background: rgba(19, 45, 80, .45); border: 1px solid #27456B;
-}
-.mkFlow .row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.mkFlow .fN, .mkFlow .fBox {
-  border: 1px solid #27456B; border-radius: 9px; padding: 7px 9px; background: #0E1A2B;
-  opacity: .4; transition: opacity .45s ease, border-color .45s ease;
-  white-space: nowrap;
-}
-.mkFlow .fN.on, .mkFlow .fBox.on { opacity: 1; border-color: #1E5A72; }
-.mkFlow .fBox { display: inline-flex; align-items: center; gap: 8px; }
-.mkFlow .fBox b {
-  font: 600 9.5px/1 var(--font-poppins), system-ui, sans-serif;
-  letter-spacing: .12em; text-transform: uppercase; color: #67E8F9;
-}
-.mkFlow .fBox .st { display: inline-flex; gap: 4px; }
-.mkFlow .fBox .st i {
-  font-style: normal; font-size: 10.5px; color: #CBDAEE;
-  padding: 3px 6px; border-radius: 999px; background: #132D50; border: 1px solid #27456B;
-  opacity: .45; transition: opacity .35s ease; transition-delay: calc(var(--k) * 100ms);
-}
-.mkFlow .fBox .st i.on { opacity: 1; }
-.mkFlow .fA {
-  width: 16px; height: 2px; background: #27456B; flex: none; border-radius: 2px;
-  opacity: .4; transition: opacity .45s ease, background .45s ease;
-}
-.mkFlow .fA.on { opacity: 1; background: var(--mk-accent); }
-
-.mkFlow .branch {
-  margin: 12px 0 0; display: grid; gap: 6px;
-  opacity: .35; transition: opacity .5s ease;
-}
-.mkFlow .branch.on { opacity: 1; }
-/* Two lines, each one line, with their labels on the same left edge. */
-.mkFlow .branch > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; }
-.mkFlow .branch dt {
-  display: inline-flex; align-items: center; gap: 7px; margin: 0;
-  font: 600 10px/1 var(--font-poppins), system-ui, sans-serif;
-  letter-spacing: .1em; text-transform: uppercase; color: #9FB6C9;
-}
-.mkFlow .branch dt .dots { width: 22px; height: 0; border-top: 2px dotted #6F86A6; flex: none; }
-.mkFlow .branch dt.no { color: #E0A3A3; padding-left: 29px; }
-.mkFlow .branch dd { margin: 0; font-size: 11.5px; color: #8FA3C0; }
-.mkFlow .branch dd.no { text-decoration: line-through; text-decoration-color: #E06A6A; }
 
 /* ======================================================================
    THE LAST CAPTION, ABOVE THE FOOTER
@@ -1326,12 +1310,9 @@
 @media (max-width: 980px) {
   .mkEnd { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .mkEndArrow { transform: rotate(90deg); justify-self: center; }
-  .mkFlow { width: 100%; }
 }
 
 @media (max-width: 720px) {
-  .mkRibbon .tick em { white-space: normal; max-width: 90px; }
-  .mkFlow .never { margin-left: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1340,11 +1321,6 @@
     animation: none; stroke-dashoffset: 0; stroke-dasharray: none;
     stroke: #22D3EE; opacity: .5;
   }
-  .mkRibbon .fill { width: 100%; animation: none; }
-  .mkRibbon .dot { display: none; }
-  .mkRibbon .tick i { background: var(--mk-accent-ink); }
-  .mkFlow .fNode, .mkFlow .fBox, .mkFlow .fUp, .mkFlow .fArrow,
-  .mkFlow .stages .st { opacity: 1; transition: none; }
   .mkLastCaption .pair { opacity: 1; transition: none; }
 }
 

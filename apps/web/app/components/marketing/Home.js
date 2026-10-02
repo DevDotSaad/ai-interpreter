@@ -8,7 +8,6 @@ import CallWindow from './CallWindow';
 import MorphWord from './MorphWord';
 import Pipeline from './Pipeline';
 import Ribbon from './Ribbon';
-import DataFlow from './DataFlow';
 import Laptop from './Laptop';
 import LastCaption from './LastCaption';
 import AskEcho from './AskEcho';
@@ -31,8 +30,6 @@ const SHOW_LAST_CAPTION = true;
    its own vertical padding, so nothing is left behind. */
 const SHOW_WORKFLOW = true;
 
-/* The data-flow strip under the laptop in the privacy band. */
-const SHOW_FLOW_STRIP = true;
 
 const CARDS = '.mkFlat, .mkPlan, .mkCase .mkTile';
 const TILT = 6;
@@ -479,11 +476,7 @@ export default function Home() {
       <section className="mkSection mkBand" data-moment={3} id="privacy">
         <div className="mkWrap">
           <div className="mkPrivacy">
-              <div className="mkReveal mkBandLeft">
-                <Laptop />
-                {/* The strip reads as a caption on the machine above it. */}
-                {SHOW_FLOW_STRIP ? <DataFlow /> : null}
-              </div>
+              <div className="mkReveal mkBandLeft"><Laptop /></div>
               <div>
                 <p className="mkEyebrow mkReveal"><span className="tc">02:30</span> On your machine</p>
                 <h2 className="mkTitle mkReveal">Your machine is where it all happens.</h2>

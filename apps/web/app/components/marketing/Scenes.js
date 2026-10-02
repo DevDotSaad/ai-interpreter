@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-import { Check, Download, Mic, Volume2 } from 'lucide-react';
+import { Check, Download, Mic, MicOff, Volume2 } from 'lucide-react';
 import { reduced } from './Chrome';
 
 /* ------------------------------------------------------- 00:00  Install
@@ -65,9 +65,11 @@ export function TheySpeakScene() {
                  sizes="220px" loading="lazy" />
           <span className="nm"><Mic size={11} strokeWidth={2.4} />Claire</span>
         </div>
+        {/* Your own tile, the way a call app shows it when your camera is off:
+            a mic and a name, not a two-letter monogram. "YO" read as a typo. */}
         <div className="mkTile you">
-          <span className="initials">YO</span>
-          <span className="nm">You</span>
+          <span className="selfIcon" aria-hidden="true"><MicOff size={22} strokeWidth={1.7} /></span>
+          <span className="nm"><Mic size={11} strokeWidth={2.4} />You</span>
         </div>
       </div>
       <div className="mkCards" style={{ marginTop: 12 }}>
