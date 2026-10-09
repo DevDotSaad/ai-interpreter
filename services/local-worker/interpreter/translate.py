@@ -8,10 +8,41 @@ and there is no other version in the Argos index.
 
 from __future__ import annotations
 
+import os
+import pathlib
 import time
 from dataclasses import dataclass, field
 
 from . import protect
+
+# ---------------------------------------------------------------------------
+# WHICH ENGINE DOES THE RAW TRANSLATION
+#
+# Argos is the default and stays the default. The flag exists so the language
+# expansion benchmark can run the full rig - speech in, cable recording out -
+# against a different translator without a fork, because a translator can only
+# be judged on quality in text and then has to be judged again inside the
+# pipeline, where masking, digit repair and the repetition guard all still
+# apply. Everything around the engine is deliberately unchanged: the only thing
+# a flag replaces is the one call that turns a masked source string into a
+# masked target string.
+#
+#   INTERPRETER_MT_ENGINE=argos    (default) Argos, exactly as before
+#   INTERPRETER_MT_ENGINE=opusmt   Opus-MT, CTranslate2 int8, one model per
+#                                  direction under INTERPRETER_MT_DIR
+#   INTERPRETER_MT_DIR=...         where those models live
+#                                  (default: <repo>/.mtcache/opusmt)
+#
+# A non-default engine is a measurement tool, not a shipping path: nothing reads
+# this flag in production, and PAIR_STATUS below is not consulted differently
+# because of it.
+MT_ENGINE = os.environ.get("INTERPRETER_MT_ENGINE", "argos").strip().lower()
+
+# Benchmark-only escape hatch. PAIR_STATUS refuses pairs that were measured
+# broken, which is correct for the product and wrong for an experiment whose
+# whole question is whether a different engine fixes them. Set this only from a
+# bench harness.
+MT_IGNORE_STATUS = os.environ.get("INTERPRETER_MT_IGNORE_STATUS", "") == "1"
 
 # Measured end to end in bench/RESULTS-multilang-pipeline.md: every pair below
 # was run twice through the full rig - speech in, cable recording out - not
@@ -72,6 +103,72 @@ class UnsupportedPair(RuntimeError):
     pass
 
 
+class _OpusMT:
+    """Opus-MT through CTranslate2 int8, one small model per direction.
+
+    beam_size=1, matching what a real-time caller can afford and what the text
+    benchmark in bench/mt_bench.py timed, so the two sets of numbers describe
+    the same configuration.
+    """
+
+    def __init__(self, root: pathlib.Path):
+        self.root = root
+        self._loaded: dict[tuple[str, str], tuple] = {}
+
+    def model_dir(self, src: str, tgt: str) -> pathlib.Path:
+        return self.root / f"{src}-{tgt}"
+
+    def available(self, src: str, tgt: str) -> bool:
+        return (self.model_dir(src, tgt) / "model.bin").exists()
+
+    def _load(self, src: str, tgt: str):
+        key = (src, tgt)
+        if key in self._loaded:
+            return self._loaded[key]
+        import ctranslate2
+        from transformers import AutoTokenizer
+
+        d = self.model_dir(src, tgt)
+        tok = AutoTokenizer.from_pretrained(str(d / "tok"))
+        tr = ctranslate2.Translator(
+            str(d), device="cpu", compute_type="int8",
+            inter_threads=1, intra_threads=max(1, (os.cpu_count() or 2) - 1),
+        )
+        self._loaded[key] = (tr, tok)
+        return self._loaded[key]
+
+    def translate(self, text: str, src: str, tgt: str) -> str:
+        tr, tok = self._load(src, tgt)
+        toks = tok.convert_ids_to_tokens(tok.encode(text))
+        res = tr.translate_batch([toks], beam_size=1, max_decoding_length=256)
+        return tok.decode(
+            tok.convert_tokens_to_ids(res[0].hypotheses[0]), skip_special_tokens=True
+        )
+
+
+def _mt_root() -> pathlib.Path:
+    env = os.environ.get("INTERPRETER_MT_DIR")
+    if env:
+        return pathlib.Path(env)
+    # services/local-worker/interpreter/translate.py -> repo root
+    return pathlib.Path(__file__).resolve().parents[3] / ".mtcache" / "opusmt"
+
+
+_OPUSMT: _OpusMT | None = None
+
+
+def _engine() -> _OpusMT | None:
+    """The non-default engine, or None when Argos is in charge."""
+    global _OPUSMT
+    if MT_ENGINE == "argos":
+        return None
+    if MT_ENGINE != "opusmt":
+        raise UnsupportedPair(f"unknown INTERPRETER_MT_ENGINE: {MT_ENGINE!r}")
+    if _OPUSMT is None:
+        _OPUSMT = _OpusMT(_mt_root())
+    return _OPUSMT
+
+
 @dataclass
 class Translation:
     text: str
@@ -98,11 +195,19 @@ class Translator:
 
     def ensure_available(self, src: str, tgt: str) -> None:
         state, reason = self.status(src, tgt)
-        if state == "broken":
-            raise UnsupportedPair(reason)
-        if state == "unknown" and not self.allow_review:
-            raise UnsupportedPair(reason)
+        if not MT_IGNORE_STATUS:
+            if state == "broken":
+                raise UnsupportedPair(reason)
+            if state == "unknown" and not self.allow_review:
+                raise UnsupportedPair(reason)
         if (src, tgt) in self._checked:
+            return
+        engine = _engine()
+        if engine is not None:
+            if not engine.available(src, tgt):
+                raise UnsupportedPair(
+                    f"{MT_ENGINE}: no model at {engine.model_dir(src, tgt)}")
+            self._checked.add((src, tgt))
             return
         import argostranslate.package as pkg
         installed = {(p.from_code, p.to_code) for p in pkg.get_installed_packages()}
@@ -114,13 +219,18 @@ class Translator:
 
     def translate(self, text: str, src: str, tgt: str) -> Translation:
         self.ensure_available(src, tgt)
-        import argostranslate.translate as at
 
         t0 = time.perf_counter()
         warnings: list[str] = []
 
         masked, names = protect.mask_names(text, self.glossary)
-        raw = at.translate(masked, src, tgt)
+        engine = _engine()
+        if engine is not None:
+            raw = engine.translate(masked, src, tgt)
+        else:
+            import argostranslate.translate as at
+
+            raw = at.translate(masked, src, tgt)
         restored, lost = protect.unmask_names(raw, names)
         if lost:
             warnings.append(f"names lost in translation: {lost}")

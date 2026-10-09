@@ -1,0 +1,531 @@
+{
+ "sentences": 5,
+ "test_set": "FLORES-200 devtest indices [0, 25, 50, 75, 100]",
+ "stt": "faster-whisper base int8, beam 1 - the product's own STT",
+ "rows": [
+  {
+   "voice": "kokoro/hf_alpha",
+   "lang": "hi",
+   "licence": "COMMERCIAL-OK (Apache-2.0)",
+   "n": 5,
+   "synth_ms_median": 11302,
+   "audio_s_median": 8.8,
+   "size_mb": 312.6,
+   "rtf_median": 1.284,
+   "roundtrip_cer_median": 0.869,
+   "roundtrip_cer_worst": 0.915,
+   "roundtrip": [
+    {
+     "text": "उन्होंने कहा “कि अब हमारे पास 4 महीने उम्र वाले चूहे हैं जिन्हें मधुमेह नहीं है जो मधुमेह के रोगी थे। ”",
+     "heard": "انھوں نے کہا کہ اب ہمارے پاس چار مہینے امرو والی چوہے ہیں جنہی مدھوں میں نہیں ہے جو مدھوں میں کے روگی تھے",
+     "cer": 0.869
+    },
+    {
+     "text": "तुर्की के राष्ट्रपति रजब तैयब इरदुगान के साथ ट्रंप की फ़ोन पर चर्चा होने के बाद घोषणा की गई थी.",
+     "heard": "ترکی کے راشتراپاتی رجب دیب اردوگان کے ساتھ ٹرمپ کی فون پر چرچہ ہونے کے بعد گھوشنا کی گئی تھے",
+     "cer": 0.84
+    },
+    {
+     "text": "आज 12.00 GMT पर इराक स्टडी ग्रुप ने अपनी रिपोर्ट प्रस्तुत की.",
+     "heard": "آج بارا شونیشونجی امتی پر اراکستری گروپ نے اپنی رپوڑ پرستط کی۔",
+     "cer": 0.915
+    }
+   ],
+   "heard_script_share": 0.0
+  },
+  {
+   "voice": "kokoro/af_heart",
+   "lang": "en",
+   "licence": "COMMERCIAL-OK (Apache-2.0)",
+   "n": 5,
+   "synth_ms_median": 8840,
+   "audio_s_median": 5.72,
+   "size_mb": 313.1,
+   "rtf_median": 1.25,
+   "roundtrip_cer_median": 0.031,
+   "roundtrip_cer_worst": 0.051,
+   "roundtrip": [
+    {
+     "text": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added.",
+     "heard": "We now have four-month-old mice that are non-diabetic that used to be diabetic.  He added.",
+     "cer": 0.049
+    },
+    {
+     "text": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan.",
+     "heard": "The announcement was made after Trump had a phone conversation with  Turkish President Recep Tayyip Erdogan.",
+     "cer": 0.009
+    },
+    {
+     "text": "The Iraq Study Group presented its report at 12.00 GMT today.",
+     "heard": "The Iraq Study Group presented its report at 12GMT today.",
+     "cer": 0.051
+    }
+   ]
+  },
+  {
+   "voice": "kokoro/ef_dora",
+   "lang": "es",
+   "licence": "COMMERCIAL-OK (Apache-2.0)",
+   "n": 5,
+   "synth_ms_median": 9584,
+   "audio_s_median": 6.78,
+   "size_mb": 313.6,
+   "rtf_median": 1.298,
+   "roundtrip_cer_median": 0.011,
+   "roundtrip_cer_worst": 0.09,
+   "roundtrip": [
+    {
+     "text": "«Actualmente, tenemos ratones de cuatro meses de edad que antes solían ser diabéticos y que ya no lo son», agregó.",
+     "heard": "Actualmente tenemos ratones de cuatro meses de edad que antes solían ser diabéticos y que ya no lo son, agregó.",
+     "cer": 0.0
+    },
+    {
+     "text": "El anuncio se hizo tras la conversación telefónica que Trump mantuvo con con el presidente de Turquía, Recep Tayyip Erdoğan.",
+     "heard": "El anuncio se hizo tras la conversación telefónica que Trump mantuvo con el presidente de Turquía,  recepta y hiper dogan.",
+     "cer": 0.09
+    },
+    {
+     "text": "El Grupo de Estudio de Irak elevó hoy su informe a las 12:00 GMT.",
+     "heard": "El grupo de estudio de Iraq elevó hoy su informe a las 12-00GMT.",
+     "cer": 0.032
+    }
+   ]
+  },
+  {
+   "voice": "kokoro/ff_siwis",
+   "lang": "fr",
+   "licence": "COMMERCIAL-OK (Apache-2.0)",
+   "n": 5,
+   "synth_ms_median": 10365,
+   "audio_s_median": 7.05,
+   "size_mb": 314.1,
+   "rtf_median": 1.336,
+   "roundtrip_cer_median": 0.07,
+   "roundtrip_cer_worst": 0.16,
+   "roundtrip": [
+    {
+     "text": "« Nous avons à présent des souris de 4 mois qui ne sont pas diabétiques alors qu'elles l'étaient auparavant », a-t-il ajouté.",
+     "heard": "Nous avons à présent des souris de quatre mois qui ne sont pas diabétiques alors qu'elle était au paravant, a-t-il ajouté ?",
+     "cer": 0.096
+    },
+    {
+     "text": "L’annonce a été faite après que M. Trump ait eu une conversation téléphonique avec le président turc Recep Tayyip Erdoğan.",
+     "heard": "L'annonce a été fait après que M-Trump est une conversation téléphonique avec le président turc  que récepté y perdogant.",
+     "cer": 0.16
+    },
+    {
+     "text": "Le groupe d’étude sur l’Irak a présenté son rapport aujourd’hui à 12 h GMT.",
+     "heard": "Le groupe d'études sur l'Irak à présenter son rapport aujourd'hui à 12 HGMT.",
+     "cer": 0.07
+    }
+   ]
+  },
+  {
+   "voice": "kokoro/pf_dora",
+   "lang": "pt",
+   "licence": "COMMERCIAL-OK (Apache-2.0)",
+   "n": 5,
+   "synth_ms_median": 8437,
+   "audio_s_median": 6.2,
+   "size_mb": 314.6,
+   "rtf_median": 1.403,
+   "roundtrip_cer_median": 0.042,
+   "roundtrip_cer_worst": 0.106,
+   "roundtrip": [
+    {
+     "text": "\"Agora temos ratos de 4 meses de idade que não são diabéticos e que antes eram diabéticos,\"complementou.",
+     "heard": "Agora temos ratos de 4 meses de idade que não são diabéticos e que antes eram diabéticos, complementou.",
+     "cer": 0.01
+    },
+    {
+     "text": "O anúncio foi feito após Trump ter uma conversa por telefone com o presidente turco Recep Tayyip Erdoğan.",
+     "heard": "O anúncio foi feito a Post Trump ter uma conversa por telefone com o presidente turco  recepita e perdogando.",
+     "cer": 0.106
+    },
+    {
+     "text": "O Grupo de Estudo do Iraque mostrou seu relatório às 12:00 GMT do dia de hoje.",
+     "heard": "O grupo de estudo do Irak mostrou seu relatório às 12, 00GMT do dia de hoje.",
+     "cer": 0.066
+    }
+   ]
+  },
+  {
+   "voice": "kokoro/ur",
+   "lang": "ur",
+   "licence": "COMMERCIAL-OK (Apache-2.0)",
+   "error": "language not in Kokoro"
+  },
+  {
+   "voice": "kokoro/ar",
+   "lang": "ar",
+   "licence": "COMMERCIAL-OK (Apache-2.0)",
+   "error": "language not in Kokoro"
+  },
+  {
+   "voice": "kokoro/de",
+   "lang": "de",
+   "licence": "COMMERCIAL-OK (Apache-2.0)",
+   "error": "language not in Kokoro"
+  },
+  {
+   "voice": "en_US-lessac-medium",
+   "lang": "en",
+   "licence": "UNCLEAR (Blizzard 2013 research licence)",
+   "n": 5,
+   "synth_ms_median": 746,
+   "audio_s_median": 5.22,
+   "size_mb": 60.3,
+   "rtf_median": 0.14,
+   "roundtrip_cer_median": 0.025,
+   "roundtrip_cer_worst": 0.074,
+   "roundtrip": [
+    {
+     "text": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added.",
+     "heard": "We now have four month old mice that are non-diabetic that used to be diabetic, he added.",
+     "cer": 0.074
+    },
+    {
+     "text": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan.",
+     "heard": "The announcement was made after Trump had a phone conversation with Turkish President  Recep Tayyip Erdogan.",
+     "cer": 0.009
+    },
+    {
+     "text": "The Iraq Study Group presented its report at 12.00 GMT today.",
+     "heard": "The Iraq Study Group presented its report to 12.00GNT today.",
+     "cer": 0.068
+    }
+   ]
+  },
+  {
+   "voice": "fr_FR-siwis-medium",
+   "lang": "fr",
+   "licence": "COMMERCIAL-OK (CC-BY-4.0)",
+   "n": 5,
+   "synth_ms_median": 956,
+   "audio_s_median": 5.74,
+   "size_mb": 60.3,
+   "rtf_median": 0.163,
+   "roundtrip_cer_median": 0.126,
+   "roundtrip_cer_worst": 0.217,
+   "roundtrip": [
+    {
+     "text": "« Nous avons à présent des souris de 4 mois qui ne sont pas diabétiques alors qu'elles l'étaient auparavant », a-t-il ajouté.",
+     "heard": "Nous avons appréhendé souris de quatre mois qui ne sont pas diabétiques alors qu'elle était au paravant,  à t'y l'ajouter.",
+     "cer": 0.217
+    },
+    {
+     "text": "L’annonce a été faite après que M. Trump ait eu une conversation téléphonique avec le président turc Recep Tayyip Erdoğan.",
+     "heard": "L'annonce a été fait après que M. Trump est une conversation téléphonique avec le président turc  recette équipe Erdogan.",
+     "cer": 0.126
+    },
+    {
+     "text": "Le groupe d’étude sur l’Irak a présenté son rapport aujourd’hui à 12 h GMT.",
+     "heard": "Le groupe d'études sur l'Irak a présenté son rapport aujourd'hui à 12 âges j'aime t.",
+     "cer": 0.141
+    }
+   ]
+  },
+  {
+   "voice": "es_ES-davefx-medium",
+   "lang": "es",
+   "licence": "COMMERCIAL-OK (CC0)",
+   "n": 5,
+   "synth_ms_median": 961,
+   "audio_s_median": 6.08,
+   "size_mb": 60.3,
+   "rtf_median": 0.15,
+   "roundtrip_cer_median": 0.055,
+   "roundtrip_cer_worst": 0.131,
+   "roundtrip": [
+    {
+     "text": "«Actualmente, tenemos ratones de cuatro meses de edad que antes solían ser diabéticos y que ya no lo son», agregó.",
+     "heard": "actualmente, tenemos ratones de cuatro meses de edad que antes solían ser diabéticos y que  lléhnolo son, arregó.",
+     "cer": 0.055
+    },
+    {
+     "text": "El anuncio se hizo tras la conversación telefónica que Trump mantuvo con con el presidente de Turquía, Recep Tayyip Erdoğan.",
+     "heard": "El anuncio se hizo tras la conversación telefónica que Trump mantuvo con el presidente de  tu quilla, recerta y di perdogan.",
+     "cer": 0.131
+    },
+    {
+     "text": "El Grupo de Estudio de Irak elevó hoy su informe a las 12:00 GMT.",
+     "heard": "El grupo de estudio de Irak levo hoy su informe a las 12.00GMT.",
+     "cer": 0.048
+    }
+   ]
+  },
+  {
+   "voice": "ar_JO-kareem-medium",
+   "lang": "ar",
+   "licence": "UNCLEAR (dataset states no licence)",
+   "n": 5,
+   "synth_ms_median": 1456,
+   "audio_s_median": 10.24,
+   "size_mb": 60.3,
+   "rtf_median": 0.141,
+   "roundtrip_cer_median": 0.136,
+   "roundtrip_cer_worst": 0.388,
+   "roundtrip": [
+    {
+     "text": "أضاف قائلاً، \"لدينا الآن فئران تبلغ من العمر 4 أشهر التي كانت تعاني في السابق من مرض السكري، ولكنها لم تعد تعاني منه الآن.",
+     "heard": "أضاف قائلاً لدينا الآن في إراني تبله من العمر أربع أشهر التي كانت تعاني في السابق من مرض السكره  ولكنها لم تعطعني منه الآن",
+     "cer": 0.119
+    },
+    {
+     "text": "تم عمل الإعلان بعد أن قام ترامب بمحادثة هاتفية مع الرئيس التركي رجب الطيب أردوغان.",
+     "heard": "تم عمل الى اعلان بعد ان قامة رام بمحادفة هاتفية مع الرئيس التركي رجب الطيب ارضوان",
+     "cer": 0.136
+    },
+    {
+     "text": "قدمت مجموعة دراسة العراق تقريرها في الساعة ١٢:٠٠ بتوقيت جرينتش اليوم.",
+     "heard": "قد متمجموعة دراسة العراق تقريرةها في الساعة ثناء عشر الصفر الصفر بتوقيت جرنت شليوم",
+     "cer": 0.388
+    }
+   ],
+   "heard_script_share": 1.0
+  },
+  {
+   "voice": "hi_IN-pratham-medium",
+   "lang": "hi",
+   "licence": "NON-COMMERCIAL (CC-BY-NC-SA-4.0)",
+   "n": 5,
+   "synth_ms_median": 1006,
+   "audio_s_median": 6.22,
+   "size_mb": 60.6,
+   "rtf_median": 0.161,
+   "roundtrip_cer_median": 0.862,
+   "roundtrip_cer_worst": 1.136,
+   "roundtrip": [
+    {
+     "text": "उन्होंने कहा “कि अब हमारे पास 4 महीने उम्र वाले चूहे हैं जिन्हें मधुमेह नहीं है जो मधुमेह के रोगी थे। ”",
+     "heard": "انھوں نے کہا کہ اب ہمارے پاس چار مہینے امروالے چوہے ہیں جنہے مدھ میں نہیں ہے جو مدھ میں کے روگی تھے",
+     "cer": 0.859
+    },
+    {
+     "text": "तुर्की के राष्ट्रपति रजब तैयब इरदुगान के साथ ट्रंप की फ़ोन पर चर्चा होने के बाद घोषणा की गई थी.",
+     "heard": "ترکی کے راش چھپتی رجب تیئا بیڑ دوگان کے ساتھ چھپ کی فون پر چھرچہ ہونے کے بعد گھوشنا کی گئی تھے",
+     "cer": 0.862
+    },
+    {
+     "text": "आज 12.00 GMT पर इराक स्टडी ग्रुप ने अपनी रिपोर्ट प्रस्तुत की.",
+     "heard": "آج بارها 10 سملوش شن نشن نیاد جیر  انتی پر راکستڈی گروپنے اپنی ریپوٹ پرستتت کی",
+     "cer": 1.136
+    }
+   ],
+   "heard_script_share": 0.0
+  },
+  {
+   "voice": "ur_PK-fasih-medium",
+   "lang": "ur",
+   "licence": "UNCLEAR (declares MIT, base is IndicTTS)",
+   "n": 5,
+   "synth_ms_median": 853,
+   "audio_s_median": 5.74,
+   "size_mb": 60.6,
+   "rtf_median": 0.146,
+   "roundtrip_cer_median": 0.211,
+   "roundtrip_cer_worst": 0.5,
+   "roundtrip": [
+    {
+     "text": "انہوں نے مزید بتایا کہ، \"اب ہمارے پاس غیر ذیابیس والے 4 مہینے کی عمر کے چوہے ہیں جنہیں شوگر ہوجایا کرتا تھا۔\"",
+     "heard": "انہوں نے مزید بتایا کہ اب ہمارے پاس رہی زیابیس والے چار مہین کی امر کے چوہ ہے جنے شبر ہو جا کرتا تھا۔",
+     "cer": 0.19
+    },
+    {
+     "text": "یہ اعلان ٹرمپ کی جانب سے ترکی کے صدر رجب طیب ایردوان کے ساتھ فون پر بات چیت کے بعد کیا گیا۔",
+     "heard": "یہ لنٹرمب کی جانف سے ترکی کے سدر رجب تیئا بید روان کے ساک فون پر باتجیت کے بعد کیا دیا۔",
+     "cer": 0.211
+    },
+    {
+     "text": "عراق اسٹڈی گروپ نے اپنی رپورٹ آج 12:00 جی ایم ٹی پر پیش کر دی۔",
+     "heard": "راک ایسٹی گروگ نے اپنی رپوٹ آج بار آ رہا بطا سفر صفر جی انتی پر پیش کر دی",
+     "cer": 0.5
+    }
+   ],
+   "heard_script_share": 1.0
+  },
+  {
+   "voice": "ur_PK-aegis_female-medium",
+   "lang": "ur",
+   "licence": "UNCLEAR (declares MIT, no dataset named)",
+   "n": 5,
+   "synth_ms_median": 1119,
+   "audio_s_median": 6.99,
+   "size_mb": 60.6,
+   "rtf_median": 0.162,
+   "roundtrip_cer_median": 0.152,
+   "roundtrip_cer_worst": 0.3,
+   "roundtrip": [
+    {
+     "text": "انہوں نے مزید بتایا کہ، \"اب ہمارے پاس غیر ذیابیس والے 4 مہینے کی عمر کے چوہے ہیں جنہیں شوگر ہوجایا کرتا تھا۔\"",
+     "heard": "انہوں نے مزید بتایا کہ اب ہمارے پاس رہز یابی سوالے چار مہینی کی امر کے چوحے ہیں جنہی شوگر ہو جاہ کرتا تھا۔",
+     "cer": 0.152
+    },
+    {
+     "text": "یہ اعلان ٹرمپ کی جانب سے ترکی کے صدر رجب طیب ایردوان کے ساتھ فون پر بات چیت کے بعد کیا گیا۔",
+     "heard": "یہ ایلان ترمپ کی جانب سے ترکی کے سدر رجب تھی  اب ایردوان کے ساتھ فون پر بات چیت کے بعد کیا گیا۔",
+     "cer": 0.078
+    },
+    {
+     "text": "عراق اسٹڈی گروپ نے اپنی رپورٹ آج 12:00 جی ایم ٹی پر پیش کر دی۔",
+     "heard": "ارعق اسل گروط نے اپنی رپوٹ آج بار ایلی جی امتی پر پیش کر دی۔",
+     "cer": 0.3
+    }
+   ],
+   "heard_script_share": 1.0
+  },
+  {
+   "voice": "en_US-ljspeech-medium",
+   "lang": "en",
+   "licence": "COMMERCIAL-OK (public domain)",
+   "n": 5,
+   "synth_ms_median": 966,
+   "audio_s_median": 6.03,
+   "size_mb": 60.6,
+   "rtf_median": 0.16,
+   "roundtrip_cer_median": 0.05,
+   "roundtrip_cer_worst": 0.074,
+   "roundtrip": [
+    {
+     "text": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added.",
+     "heard": "We now have four month old mice that are non-diabetic that used to be diabetic.  He added.",
+     "cer": 0.074
+    },
+    {
+     "text": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan.",
+     "heard": "The announcement was made after Trump had a phone conversation with Turkish President  Receptive Erdogan.",
+     "cer": 0.066
+    },
+    {
+     "text": "The Iraq Study Group presented its report at 12.00 GMT today.",
+     "heard": "The Iraq Study Group presented its report at 12.00GMT today.",
+     "cer": 0.017
+    }
+   ]
+  },
+  {
+   "voice": "de_DE-thorsten-medium",
+   "lang": "de",
+   "licence": "COMMERCIAL-OK (CC0)",
+   "n": 5,
+   "synth_ms_median": 964,
+   "audio_s_median": 5.89,
+   "size_mb": 60.3,
+   "rtf_median": 0.158,
+   "roundtrip_cer_median": 0.071,
+   "roundtrip_cer_worst": 0.247,
+   "roundtrip": [
+    {
+     "text": "„Wir haben jetzt 4 Monate alte Mäuse, die Diabetes hatten und jetzt keinen mehr haben“, fügte er hinzu.",
+     "heard": "Wir haben jetzt vier Monate alte Meuse, die Diabetes hatten und jetzt kein mehr haben, fügte er hinzu.",
+     "cer": 0.071
+    },
+    {
+     "text": "Die Ankündigung erfolgte nach einem Telefongespräch von Trump mit dem türkischen Präsidenten Recep Tayyip Erdoğan.",
+     "heard": "Die Ankendigung erfolgte nach einem Telefongespräch von Trump mit dem tärkischen Präsidenten Rezip Tayyip Erdogan.",
+     "cer": 0.044
+    },
+    {
+     "text": "Die Studiengruppe zum Irak stellte heute um 12:00 Uhr GMT ihren Bericht vor.",
+     "heard": "Die Studiengruppe zu ihrer Kstellte heute und 12,00 Uhr genannte Ihren Bericht vor.",
+     "cer": 0.176
+    }
+   ]
+  },
+  {
+   "voice": "pt_BR-faber-medium",
+   "lang": "pt",
+   "licence": "COMMERCIAL-OK (CC0)",
+   "n": 5,
+   "synth_ms_median": 828,
+   "audio_s_median": 5.5,
+   "size_mb": 60.3,
+   "rtf_median": 0.157,
+   "roundtrip_cer_median": 0.048,
+   "roundtrip_cer_worst": 0.192,
+   "roundtrip": [
+    {
+     "text": "\"Agora temos ratos de 4 meses de idade que não são diabéticos e que antes eram diabéticos,\"complementou.",
+     "heard": "Agora temos ratos de 4 meses de idade que não são diabéticos e que antes eram diabéticos complementou.",
+     "cer": 0.01
+    },
+    {
+     "text": "O anúncio foi feito após Trump ter uma conversa por telefone com o presidente turco Recep Tayyip Erdoğan.",
+     "heard": "O Onúncio foi feito aposta a um peter uma conversa por telefone com o presidente Tuku,  recepita IP do Gão.",
+     "cer": 0.192
+    },
+    {
+     "text": "O Grupo de Estudo do Iraque mostrou seu relatório às 12:00 GMT do dia de hoje.",
+     "heard": "O VOP de estudo do Irak mostrou seu relatório às 12.00GMT do dia de hoje.",
+     "cer": 0.105
+    }
+   ]
+  },
+  {
+   "voice": "zh_CN-chaowen-medium",
+   "lang": "zh",
+   "licence": "COMMERCIAL-OK (CC0)",
+   "error": "synthesize: Error: # channels not specified"
+  },
+  {
+   "voice": "zh_CN-huayan-medium",
+   "lang": "zh",
+   "licence": "UNCLEAR (dataset licence stated as Unknown)",
+   "n": 5,
+   "synth_ms_median": 857,
+   "audio_s_median": 5.93,
+   "size_mb": 60.3,
+   "rtf_median": 0.165,
+   "roundtrip_cer_median": 0.613,
+   "roundtrip_cer_worst": 0.702,
+   "roundtrip": [
+    {
+     "text": "他补充道：“我们现在有 4 个月大没有糖尿病的老鼠，但它们曾经得过该病。”",
+     "heard": "他補充到我们现在有4个月大没有糖尿病的老树蛋 他们曾经的过该病",
+     "cer": 0.281
+    },
+    {
+     "text": "特朗普与土耳其总统雷杰普·塔伊普·埃尔多安（Recep Tayyip Erdoğan）通话后发表了声明。",
+     "heard": "特朗普與土耳其總統雷傑普太一普二爾 段子被彼問通話後發表了聲明",
+     "cer": 0.702
+    },
+    {
+     "text": "伊拉克研究小组于格林尼治时间 (GMT) 今天 12 点提交了报告。",
+     "heard": "伊拉克言,就小組於隔0泥至時間電底今天12點提交了報告",
+     "cer": 0.613
+    }
+   ],
+   "heard_script_share": 1.0
+  },
+  {
+   "voice": "kokoro/zf_xiaoxiao",
+   "lang": "zh",
+   "licence": "COMMERCIAL-OK (Apache-2.0)",
+   "n": 5,
+   "synth_ms_median": 9883,
+   "audio_s_median": 6.5,
+   "size_mb": 315.1,
+   "rtf_median": 1.336,
+   "roundtrip_cer_median": 0.452,
+   "roundtrip_cer_worst": 0.681,
+   "roundtrip": [
+    {
+     "text": "他补充道：“我们现在有 4 个月大没有糖尿病的老鼠，但它们曾经得过该病。”",
+     "heard": "它不充道,我們現在有四個月大沒有糖尿病的老鼠,但它們曾經得過該病。",
+     "cer": 0.406
+    },
+    {
+     "text": "特朗普与土耳其总统雷杰普·塔伊普·埃尔多安（Recep Tayyip Erdoğan）通话后发表了声明。",
+     "heard": "特朗普與托爾奇總統雷傑·普塔伊普·埃爾多安業界帶一段通話後發表了聲明。",
+     "cer": 0.681
+    },
+    {
+     "text": "伊拉克研究小组于格林尼治时间 (GMT) 今天 12 点提交了报告。",
+     "heard": "伊拉克研究小組與格林尼智時間,也今天12點提交了報告。",
+     "cer": 0.452
+    }
+   ],
+   "heard_script_share": 1.0
+  }
+ ]
+}

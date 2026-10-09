@@ -51,3 +51,10 @@ test-output/*.wav
 
 # Server and launch logs from local verification runs.
 test-output/*.log
+
+# language-expansion benchmark model cache (large, never committed)
+.mtcache/
+
+# TTS sample renders from the language-expansion benchmark: regenerate with
+# bench/tts_check.py --keep-wavs; the measurements live in the results JSON.
+bench/tts-samples/

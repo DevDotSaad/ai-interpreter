@@ -11,6 +11,7 @@ GATE_TAIL_S after the audio finishes.
 from __future__ import annotations
 
 import collections
+import os
 import re
 import threading
 import time
@@ -64,6 +65,22 @@ VOICES = {
     "hi": "hi_IN-pratham-medium.onnx",
     "ar": "ar_JO-kareem-medium.onnx",
 }
+
+# Benchmark-only additions, as "lang=file.onnx,lang=file.onnx".
+#
+# The language-expansion benchmark needs to speak languages this product does
+# not ship a voice for - Urdu above all. Those voices are not added to the map
+# above on purpose: every Urdu voice found has an UNCLEAR licence
+# (bench/LICENSES.md), so putting one in the shipping map would quietly make it
+# shippable. An env var keeps the experiment possible and the product unchanged.
+#
+#   INTERPRETER_EXTRA_VOICES=ur=ur_PK-aegis_female-medium.onnx
+_extra = os.environ.get("INTERPRETER_EXTRA_VOICES", "").strip()
+if _extra:
+    for item in _extra.split(","):
+        if "=" in item:
+            lang, filename = item.split("=", 1)
+            VOICES[lang.strip()] = filename.strip()
 
 
 class PersistentOut:
