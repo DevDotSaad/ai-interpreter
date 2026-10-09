@@ -52,8 +52,46 @@ LANG = sys.argv[2]
 RUN = sys.argv[3] if len(sys.argv) > 3 else "1"
 TAG = f"{ENGINE}-{LANG}{RUN}"
 
-SPEAKERS = int(os.environ.get("SPEAKERS_DEV", "16"))
-CABLE_OUT_DEV = int(os.environ.get("CABLE_OUT_DEV", "17"))
+def _resolve_devices() -> tuple[int, int]:
+    """Find the two devices by what they are, not by where they sat last time.
+
+    The first attempt at this sweep hardcoded 16 and 17, which is how the
+    earlier French runs were written. Eleven of twenty runs then died with
+    "Invalid number of channels": a USB audio device was plugged in partway
+    through, every index after it shifted, and 17 stopped being the cable and
+    became an output with no input channels at all.
+
+    The far end has to be played to whatever Windows currently calls the
+    default output, because the worker captures incoming audio with
+    get_default_wasapi_loopback() - playing to a different output would leave
+    the incoming half silent while looking like a pipeline failure.
+    """
+    import sounddevice as sd
+
+    if os.environ.get("CABLE_OUT_DEV"):
+        cable = int(os.environ["CABLE_OUT_DEV"])
+    else:
+        cable = None
+        for i, d in enumerate(sd.query_devices()):
+            api = sd.query_hostapis(d["hostapi"])["name"]
+            if ("CABLE Output" in d["name"] and "WASAPI" in api
+                    and d["max_input_channels"] >= 2):
+                cable = i
+                break
+        if cable is None:
+            sys.exit("no WASAPI 'CABLE Output' with 2 input channels found")
+
+    if os.environ.get("SPEAKERS_DEV"):
+        speakers = int(os.environ["SPEAKERS_DEV"])
+    else:
+        speakers = sd.default.device[1]
+
+    print(f"[devices] far end -> [{speakers}] {sd.query_devices(speakers)['name']}"
+          f"   cable <- [{cable}] {sd.query_devices(cable)['name']}", flush=True)
+    return speakers, cable
+
+
+SPEAKERS, CABLE_OUT_DEV = _resolve_devices()
 
 # Argos keeps the product's gate; a new engine is allowed to try the pairs the
 # gate was built for. See the note above.
