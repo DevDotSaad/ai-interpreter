@@ -93,11 +93,25 @@ def _resolve_devices() -> tuple[int, int]:
 
 SPEAKERS, CABLE_OUT_DEV = _resolve_devices()
 
-# Argos keeps the product's gate; a new engine is allowed to try the pairs the
-# gate was built for. See the note above.
-IGNORE_STATUS = ENGINE != "argos"
-BLOCKED_INCOMING = {"es", "hi"}          # what PAIR_STATUS refuses today
-DUPLEX = IGNORE_STATUS or LANG not in BLOCKED_INCOMING
+# ENGINE can be:
+#   "default"  use the product's own per-pair routing (PAIR_ENGINE). This is
+#              what a shipping verification run wants, and the only mode whose
+#              numbers describe what a user would get.
+#   "argos" / "opusmt"  force that engine everywhere, for an A/B.
+#
+# The gate: a forced engine is allowed to attempt pairs PAIR_STATUS refuses,
+# because that is how we find out whether it fixes them. A "default" run keeps
+# the gate, because the point is to measure the product as configured.
+IGNORE_STATUS = ENGINE not in ("argos", "default")
+
+sys.path.insert(0, str(REPO / "services" / "local-worker"))
+from interpreter.translate import PAIR_STATUS           # noqa: E402
+
+# Duplex when the incoming half is not refused. Read from PAIR_STATUS rather
+# than a hardcoded list, so un-breaking a pair is picked up automatically -
+# Spanish incoming was refused when this harness was written and is not now.
+_incoming_state = PAIR_STATUS.get((LANG, "en"), ("unknown", ""))[0]
+DUPLEX = IGNORE_STATUS or _incoming_state != "broken"
 
 FAREND = OUT / f"farend_{LANG}.wav"
 ENGLISH = OUT / "our_side_english.wav"
@@ -115,8 +129,11 @@ HARD_CAP = 560
 RUN_S = int(HARD_CAP + 600)              # safety net; we stop it ourselves
 
 env = dict(os.environ)
-env["INTERPRETER_MT_ENGINE"] = ENGINE
 env["INTERPRETER_MT_DIR"] = str(REPO / ".mtcache" / "opusmt")
+if ENGINE != "default":
+    # Only a forced arm sets the override; a "default" run leaves it unset so
+    # the worker routes through PAIR_ENGINE exactly as an installed copy would.
+    env["INTERPRETER_MT_ENGINE"] = ENGINE
 if IGNORE_STATUS:
     env["INTERPRETER_MT_IGNORE_STATUS"] = "1"
 

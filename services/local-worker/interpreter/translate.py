@@ -27,16 +27,41 @@ from . import protect
 # a flag replaces is the one call that turns a masked source string into a
 # masked target string.
 #
-#   INTERPRETER_MT_ENGINE=argos    (default) Argos, exactly as before
-#   INTERPRETER_MT_ENGINE=opusmt   Opus-MT, CTranslate2 int8, one model per
-#                                  direction under INTERPRETER_MT_DIR
-#   INTERPRETER_MT_DIR=...         where those models live
-#                                  (default: <repo>/.mtcache/opusmt)
+# WHICH ENGINE TRANSLATES WHICH PAIR. Argos is the default for everything except
+# the pairs listed below, and the list is short on purpose: Opus-MT was better
+# than Argos on only a few directions and clearly worse on others
+# (bench/RESULTS-mt-expansion.md).
 #
-# A non-default engine is a measurement tool, not a shipping path: nothing reads
-# this flag in production, and PAIR_STATUS below is not consulted differently
-# because of it.
-MT_ENGINE = os.environ.get("INTERPRETER_MT_ENGINE", "argos").strip().lower()
+# Spanish is the case that justifies a second engine at all. The Argos es->en
+# model is defective - it returns a repeating loop for every input, measured at
+# 2.1 chrF and 4824 ms a sentence - so Spanish shipped outgoing-only. Opus-MT
+# translates the same 40 sentences at 57.9 chrF in 307 ms, which is what makes
+# Spanish a two-way language.
+#
+# en->es also routes to Opus-MT (56.2 against Argos 53.5) so that both halves of
+# a Spanish call come from one model rather than two with different habits.
+PAIR_ENGINE: dict[tuple[str, str], str] = {
+    ("en", "es"): "opusmt",
+    ("es", "en"): "opusmt",
+}
+DEFAULT_ENGINE = "argos"
+
+# Force one engine for every pair, ignoring the map above. Benchmark use only -
+# this is how the two arms of the end-to-end comparison were run. Unset in
+# production, where routing comes from PAIR_ENGINE.
+#
+#   INTERPRETER_MT_ENGINE=argos    force Argos everywhere
+#   INTERPRETER_MT_ENGINE=opusmt   force Opus-MT everywhere
+#   INTERPRETER_MT_DIR=...         where the Opus-MT models live
+#                                  (default: <repo>/.mtcache/opusmt)
+MT_ENGINE_OVERRIDE = os.environ.get("INTERPRETER_MT_ENGINE", "").strip().lower()
+
+
+def engine_for(src: str, tgt: str) -> str:
+    """The engine name that will translate this direction."""
+    if MT_ENGINE_OVERRIDE:
+        return MT_ENGINE_OVERRIDE
+    return PAIR_ENGINE.get((src, tgt), DEFAULT_ENGINE)
 
 # Benchmark-only escape hatch. PAIR_STATUS refuses pairs that were measured
 # broken, which is correct for the product and wrong for an experiment whose
@@ -57,12 +82,32 @@ MT_IGNORE_STATUS = os.environ.get("INTERPRETER_MT_IGNORE_STATUS", "") == "1"
 PAIR_STATUS: dict[tuple[str, str], tuple[str, str]] = {
     ("fr", "en"): ("ok", ""),
     ("en", "fr"): ("ok", ""),
-    ("en", "es"): ("review",
-                   "Spanish outgoing reached 18 and 15 of 20 sentences on the cable "
-                   "across two runs; the second is below the bar."),
-    ("es", "en"): ("broken",
-                   "The Spanish->English model is defective: it returns a repeating "
-                   "loop for every input. Spanish is supported outgoing only."),
+    # Spanish runs on Opus-MT, not Argos - see PAIR_ENGINE above. The Argos
+    # es->en model is still defective; it is simply no longer in the path.
+    # Measured on the shipping configuration, 2026-10-14: 20 and 20 of 20
+    # sentences recoverable from the cable recording, echo 0 on both runs. That
+    # is the best score any language has recorded here, French included.
+    ("en", "es"): ("ok", ""),
+    ("es", "en"): ("ok", ""),
+    # German, measured on the shipping configuration 2026-10-14: 18 and 18 of
+    # 20 on the cable, echo 0. It meets the bar, but it is the slowest pair that
+    # does - 7.0 and 8.5 s against French's 5.3 - so it is worth watching rather
+    # than assuming it behaves like French.
+    ("en", "de"): ("ok", ""),
+    ("de", "en"): ("ok", ""),
+    # Portuguese did NOT meet the bar and is therefore not a shipping language:
+    # 18 and 17 of 20 across two runs on 2026-10-14, and the bar is >=18 on
+    # both. Everything else about it is clean - 71.4/71.5 chrF in text, a CC0
+    # voice at RTF 0.16, 88% number retention - so this is one sentence short,
+    # not a broken language. It stays refused until another pair of runs clears
+    # the bar, and it is deliberately not promoted on the strength of being
+    # close.
+    ("en", "pt"): ("review",
+                   "Portuguese outgoing reached 18 and 17 of 20 sentences on the "
+                   "cable across two runs; the second is below the bar."),
+    ("pt", "en"): ("review",
+                   "Portuguese incoming has run end to end but the pair has not "
+                   "cleared the bar in both runs; see en->pt."),
     ("hi", "en"): ("broken",
                    "Hindi incoming does not work on this stack. Whisper returns Hindi "
                    "in Perso-Arabic script, which the Devanagari-trained hi->en model "
@@ -92,6 +137,7 @@ PAIR_STATUS: dict[tuple[str, str], tuple[str, str]] = {
 }
 
 LANGUAGE_NAMES = {"en": "English", "fr": "French", "es": "Spanish",
+                  "de": "German", "pt": "Portuguese",
                   "hi": "Hindi", "ar": "Arabic", "ur": "Urdu"}
 
 # Output whose most repeated token exceeds this share is degenerate, not a
@@ -157,13 +203,14 @@ def _mt_root() -> pathlib.Path:
 _OPUSMT: _OpusMT | None = None
 
 
-def _engine() -> _OpusMT | None:
-    """The non-default engine, or None when Argos is in charge."""
+def _engine(src: str, tgt: str) -> _OpusMT | None:
+    """The engine object for this direction, or None when Argos is in charge."""
     global _OPUSMT
-    if MT_ENGINE == "argos":
+    name = engine_for(src, tgt)
+    if name == "argos":
         return None
-    if MT_ENGINE != "opusmt":
-        raise UnsupportedPair(f"unknown INTERPRETER_MT_ENGINE: {MT_ENGINE!r}")
+    if name != "opusmt":
+        raise UnsupportedPair(f"unknown translation engine: {name!r}")
     if _OPUSMT is None:
         _OPUSMT = _OpusMT(_mt_root())
     return _OPUSMT
@@ -202,11 +249,12 @@ class Translator:
                 raise UnsupportedPair(reason)
         if (src, tgt) in self._checked:
             return
-        engine = _engine()
+        engine = _engine(src, tgt)
         if engine is not None:
             if not engine.available(src, tgt):
                 raise UnsupportedPair(
-                    f"{MT_ENGINE}: no model at {engine.model_dir(src, tgt)}")
+                    f"{engine_for(src, tgt)}: no model at "
+                    f"{engine.model_dir(src, tgt)}")
             self._checked.add((src, tgt))
             return
         import argostranslate.package as pkg
@@ -224,7 +272,7 @@ class Translator:
         warnings: list[str] = []
 
         masked, names = protect.mask_names(text, self.glossary)
-        engine = _engine()
+        engine = _engine(src, tgt)
         if engine is not None:
             raw = engine.translate(masked, src, tgt)
         else:

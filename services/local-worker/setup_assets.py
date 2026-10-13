@@ -26,18 +26,35 @@ import wave
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parent.parent
+sys.path.insert(0, str(HERE))      # so interpreter.translate is importable
 VOICES = REPO / "bench" / "voices" / "piper"
 SAMPLES = HERE / "samples"
 PIPER_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
 
 # One voice per language; medium is Piper's usual production quality.
+#
+# These must stay in step with VOICES in interpreter/tts.py. Every voice here
+# has a dataset licence permitting commercial use (bench/LICENSES.md, read
+# 2026-10-09). en_US-lessac was removed because the Blizzard 2013 corpus behind
+# it is research-licensed to a named licensee; en_US-ljspeech is public domain.
 PIPER_VOICES = {
-    "en": "en_US-lessac-medium",
-    "fr": "fr_FR-siwis-medium",
-    "es": "es_ES-davefx-medium",
-    "hi": "hi_IN-pratham-medium",
-    "ar": "ar_JO-kareem-medium",
+    "en": "en_US-ljspeech-medium",     # public domain
+    "fr": "fr_FR-siwis-medium",        # CC-BY-4.0
+    "es": "es_ES-davefx-medium",       # CC0
+    "de": "de_DE-thorsten-medium",     # CC0
+    "pt": "pt_BR-faber-medium",        # CC0
+    "hi": "hi_IN-pratham-medium",      # CC-BY-NC-SA-4.0 - not a shipping language
+    "ar": "ar_JO-kareem-medium",       # UNCLEAR - not a shipping language
 }
+
+# Opus-MT models, converted to CTranslate2 int8, for the pairs that PAIR_ENGINE
+# routes away from Argos. Spanish only: the Argos es->en model is defective.
+# Both are Apache-2.0 (bench/LICENSES.md).
+OPUSMT_PAIRS = {
+    ("en", "es"): "Helsinki-NLP/opus-mt-en-es",
+    ("es", "en"): "Helsinki-NLP/opus-mt-es-en",
+}
+OPUSMT_DIR = REPO / ".mtcache" / "opusmt"
 
 # Sample clips for --selftest, spoken by the local voice for that language.
 SAMPLE_TEXT = {
@@ -84,13 +101,52 @@ def fetch_piper(langs: list[str]) -> None:
                   f"in {time.perf_counter() - t0:.0f}s")
 
 
+def fetch_opusmt() -> None:
+    """Convert the Opus-MT Spanish models to CTranslate2 int8.
+
+    Converted here rather than downloaded pre-built, so the weights come from
+    Helsinki-NLP's own repository and not from a third-party re-upload. Each
+    model is ~300 MB as fp32 and ~76 MB once quantised, and conversion needs
+    roughly 1.2 GB of RAM - comfortable, unlike the multi-gigabyte candidates
+    that could not be converted on an 8 GB machine at all.
+    """
+    from ctranslate2.converters import TransformersConverter
+    from transformers import AutoTokenizer
+
+    OPUSMT_DIR.mkdir(parents=True, exist_ok=True)
+    for (src, tgt), hf in OPUSMT_PAIRS.items():
+        out = OPUSMT_DIR / f"{src}-{tgt}"
+        if (out / "model.bin").exists():
+            print(f"  {src}->{tgt} already converted")
+            continue
+        t0 = time.perf_counter()
+        print(f"  {src}->{tgt} converting {hf} to int8 ...", flush=True)
+        TransformersConverter(hf, copy_files=[]).convert(
+            str(out), quantization="int8", force=True)
+        AutoTokenizer.from_pretrained(hf).save_pretrained(str(out / "tok"))
+        size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file())
+        print(f"  {src}->{tgt} ready in {time.perf_counter() - t0:.0f}s "
+              f"({size / 2**20:.0f} MB)")
+
+
 def install_argos(langs: list[str]) -> None:
     import argostranslate.package as pkg
+
+    from interpreter.translate import PAIR_ENGINE
+
     pkg.update_package_index()
     available = {(p.from_code, p.to_code): p for p in pkg.get_available_packages()}
     installed = {(p.from_code, p.to_code) for p in pkg.get_installed_packages()}
     wanted = [(a, b) for lang in langs if lang != "en"
               for a, b in (("en", lang), (lang, "en"))]
+    # Pairs routed to another engine do not need an Argos package. Spanish is
+    # the whole of this today, and skipping it saves ~396 MB: the es->en package
+    # alone is 303 MB, and it is the defective one.
+    skipped = [k for k in wanted if PAIR_ENGINE.get(k, "argos") != "argos"]
+    for key in skipped:
+        print(f"  {key[0]}->{key[1]} skipped - routed to "
+              f"{PAIR_ENGINE[key]}, no Argos package needed")
+    wanted = [k for k in wanted if k not in skipped]
     for key in wanted:
         if key in installed:
             print(f"  {key[0]}->{key[1]} already installed")
@@ -144,6 +200,11 @@ def main() -> int:
     fetch_piper(langs)
     print("\nArgos language packages")
     install_argos(langs)
+    from interpreter.translate import PAIR_ENGINE
+    if any(PAIR_ENGINE.get((a, b)) == "opusmt"
+           for lang in langs for a, b in (("en", lang), (lang, "en"))):
+        print("\nOpus-MT models")
+        fetch_opusmt()
     if not args.skip_samples:
         print("\nSample clips")
         make_samples(langs)

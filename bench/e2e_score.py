@@ -44,9 +44,11 @@ REPO = HERE.parent
 OUT = REPO / "test-output"
 RESULTS = HERE / "results-mt-expansion"
 
-ENGINES = ("opusmt", "argos")
-LANGS = ("fr", "es", "ar", "hi", "ur")
-RUNS = ("1", "2")
+# "default" is the shipping configuration: no engine override, so the
+# worker routes through PAIR_ENGINE as an installed copy would.
+ENGINES = ("default", "opusmt", "argos")
+LANGS = ("fr", "es", "de", "pt", "ar", "hi", "ur")
+RUNS = ("1", "2", "3", "4")   # Spanish got a second pair after the es->en fix
 
 WORD = re.compile(r"[^\W_]+", re.UNICODE)
 
@@ -88,6 +90,17 @@ def transcribe(wav: pathlib.Path, lang: str):
 
 
 def main() -> None:
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", default="",
+                    help="comma list of tags to score, e.g. default-es3. "
+                         "Everything else is kept from the existing file - "
+                         "re-transcribing 20+ recordings to add one row is "
+                         "half an hour of Whisper for no new information.")
+    args = ap.parse_args()
+    only = {t.strip() for t in args.only.split(",") if t.strip()}
+
     english = json.loads(
         (OUT / "our_side_english.json").read_text(encoding="utf-8")
     )["script"]
@@ -102,6 +115,8 @@ def main() -> None:
             ref_words = [w for s in script for w in words(s)]
             for run in RUNS:
                 tag = f"{engine}-{lang}{run}"
+                if only and tag not in only:
+                    continue
                 jf = RESULTS / f"e2e-{tag}.json"
                 if not jf.exists():
                     continue
@@ -160,6 +175,13 @@ def main() -> None:
               f"{r['cable']:>10}{r['echo']:>6}{str(r['lat']):>8}{acc:>10}")
 
     dest = RESULTS / "e2e-scores.json"
+    if only and dest.exists():
+        # Keep rows this invocation did not re-score. Re-transcribing twenty
+        # recordings to add one is half an hour of Whisper for no new fact.
+        prev = json.loads(dest.read_text(encoding="utf-8"))
+        fresh = {(r["engine"], r["lang"], r["run"]) for r in rows}
+        rows = [r for r in prev
+                if (r["engine"], r["lang"], r["run"]) not in fresh] + rows
     dest.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"\nwrote {dest} ({len(rows)} runs)")
 

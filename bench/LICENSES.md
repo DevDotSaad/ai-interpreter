@@ -8,8 +8,15 @@ problems turned out to be.
 
 **The rule for this task.** `COMMERCIAL-OK` may ship. `NON-COMMERCIAL` and
 `UNCLEAR` may be run only as a quality ceiling, to find out what we are giving
-up. Anything needing a paid key or paid licence is out entirely. Nothing in this
-file changes `PAIR_STATUS`, the Languages page, or the default translator.
+up. Anything needing a paid key or paid licence is out entirely.
+
+**WHAT ACTUALLY SHIPS, as of 2026-10-14.** Marked `(SHIPPING)` in the tables
+below. Translation: Argos (MIT/CC0) for every pair except Spanish, which routes
+to Opus-MT `en-es` and `es-en`, both **Apache-2.0**. Voices: `en_US-ljspeech`
+(public domain), `fr_FR-siwis` (CC-BY-4.0), `es_ES-davefx` (CC0),
+`de_DE-thorsten` (CC0). `en_US-lessac` was removed for the research-licence
+reason below. Engine: `piper-tts` 1.8.0, GPL-3.0-or-later, because no MIT build
+installs on Windows — see the Piper section.
 
 `UNCLEAR` is not a soft no. It is used here for three distinct situations, all
 of which block shipping until someone with authority resolves them: no licence
@@ -61,7 +68,8 @@ cleanly shippable as it stands.
 | Candidate | URL read 2026-10-09 | Licence as stated | Mark |
 |---|---|---|---|
 | Opus-MT `en-fr`, `fr-en` | huggingface.co/Helsinki-NLP/opus-mt-en-fr, /opus-mt-fr-en | Apache-2.0 | COMMERCIAL-OK |
-| Opus-MT `en-es`, `es-en` | /opus-mt-en-es, /opus-mt-es-en | Apache-2.0 | COMMERCIAL-OK |
+| **Opus-MT `en-es`** (SHIPPING) | huggingface.co/Helsinki-NLP/opus-mt-en-es | **Apache-2.0** | COMMERCIAL-OK |
+| **Opus-MT `es-en`** (SHIPPING) | huggingface.co/Helsinki-NLP/opus-mt-es-en | **Apache-2.0** | COMMERCIAL-OK |
 | Opus-MT `en-ar`, `ar-en` | /opus-mt-en-ar, /opus-mt-ar-en | Apache-2.0 | COMMERCIAL-OK |
 | Opus-MT `en-hi`, `hi-en` | /opus-mt-en-hi, /opus-mt-hi-en | Apache-2.0 | COMMERCIAL-OK |
 | Opus-MT `en-ur`, `ur-en` | /opus-mt-en-ur, /opus-mt-ur-en | Apache-2.0 | COMMERCIAL-OK |
@@ -107,9 +115,25 @@ the ROMANCE multi-model (Apache-2.0).
 
 Piper's licence is a product decision, not a licence failure: GPL-3.0-or-later
 permits commercial use, but distributing it inside a proprietary desktop app
-triggers copyleft. The pre-1.0 `rhasspy/piper` was MIT and `piper-tts==1.2.0` is
-still on PyPI, so pinning back is a real option if the GPL obligation is
-unwanted. Flagging, not deciding.
+triggers copyleft.
+
+**Pinning back to the MIT release is not possible on Windows.** Checked on
+2026-10-14, when the attempt was made:
+
+- `piper-tts==1.2.0` is MIT, but ships only `piper_tts-1.2.0-py3-none-any.whl`
+  and hard-depends on `piper-phonemize~=1.1.0`.
+- `piper-phonemize` 1.1.0 publishes **no Windows wheel of any kind** — macOS and
+  manylinux only — and no source build path without a C++ toolchain and an
+  espeak-ng build.
+- Every `piper-tts` release that has a `win_amd64` wheel — 1.3.0, 1.4.1, 1.4.2,
+  1.5.0, 1.6.0, 1.6.1, 1.7.0, 1.8.0 — is **GPL-3.0-or-later**.
+
+So on this platform there is no MIT Piper, and 1.8.0 stays pinned. The route out,
+if the copyleft obligation has to go, is to stop using the Piper package at all:
+the voice weights are public domain or CC0 and are not affected, and the same
+`.onnx` files run on `onnxruntime` with espeak-ng phonemisation, which is a
+dependency the project already has. That is an engineering task, not a version
+pin, and it is not done.
 
 ## Text to speech — voices, per voice
 
