@@ -24,8 +24,9 @@ export function shortDate(iso) {
   } catch { return ''; }
 }
 
-const NAMES = { en: 'English', fr: 'French', es: 'Spanish', hi: 'Hindi',
-                ar: 'Arabic', ur: 'Urdu' };
+const NAMES = { en: 'English', fr: 'French', es: 'Spanish', de: 'German',
+                pt: 'Portuguese', hi: 'Hindi', ar: 'Arabic', ur: 'Urdu',
+                zh: 'Chinese' };
 export function pair(from, to) {
   if (!from || !to) return '—';
   return `${NAMES[from] || from.toUpperCase()} → ${NAMES[to] || to.toUpperCase()}`;

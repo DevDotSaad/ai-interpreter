@@ -42,12 +42,19 @@ const MOMENTS = [
   { tc: '03:45', what: 'End of call' },
 ];
 
+/* Kept in step with LANGUAGE_ROWS in lib/content.js, which the languages page
+   and Echo both read. Two states only: a pair is available once it has been run
+   end to end in both directions and checked against a recording, or it is not
+   yet. What a pair scored belongs in bench/, not on the home page. */
 const LANGS = [
-  ['French ⇄ English', 'Verified', 'ok', '18 and 20 of 20 sentences recoverable from a recording of the call, both directions.'],
-  ['English → Spanish', 'Partial', '', 'Outgoing only: 18 and 15 of 20. Spanish → English is refused — that model loops.'],
-  ['Arabic ⇄ English', 'Partial', '', '13 of 20 in both runs. Below the bar, and numbers came back wrong.'],
-  ['English → Hindi', 'Partial', '', 'Outgoing only, and not reliably scorable. Hindi → English is refused.'],
-  ['Urdu ⇄ English', 'Not yet', '', 'No Urdu voice exists, so nothing can be spoken to the far end.'],
+  ['French ⇄ English', 'Available · two-way', 'ok'],
+  ['Spanish ⇄ English', 'Available · two-way', 'ok'],
+  ['German ⇄ English', 'Available · two-way', 'ok'],
+  ['Portuguese ⇄ English', 'Coming soon', ''],
+  ['Arabic ⇄ English', 'Coming soon', ''],
+  ['Hindi ⇄ English', 'Coming soon', ''],
+  ['Urdu ⇄ English', 'Coming soon', ''],
+  ['Chinese ⇄ English', 'Coming soon', ''],
 ]
 
 /* A moment is copy on the left and the thing it is describing on the right.
@@ -500,16 +507,16 @@ export default function Home() {
           <div>
               <h2 className="mkTitle mkReveal">Only what has been measured.</h2>
               <p className="mkLead mkReveal">
-                The measured status of each pair — not a list of what the models claim to support.
+                Three pairs are live, both ways. A language appears here only after it has been run
+                end to end and checked against a recording of the call — not because a model claims it.
               </p>
               <table className="mkLangs mkReveal" style={{ marginTop: 32 }}>
-                <thead><tr><th>Pair</th><th>Status</th><th>What that means</th></tr></thead>
+                <thead><tr><th>Pair</th><th>Status</th></tr></thead>
                 <tbody>
-                  {LANGS.map(([pair, status, cls, note]) => (
+                  {LANGS.map(([pair, status, cls]) => (
                     <tr key={pair}>
                       <td>{pair}</td>
                       <td><span className={`mkTag ${cls}`}>{status}</span></td>
-                      <td style={{ color: 'var(--mk-muted)' }}>{note}</td>
                     </tr>
                   ))}
                 </tbody>
