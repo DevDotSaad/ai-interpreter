@@ -316,3 +316,41 @@ button.primary[disabled] { opacity: .5; cursor: default; filter: none; }
   .wrap { padding: var(--s6) var(--s4) var(--s9); }
   .stats { gap: var(--s6); }
 }
+
+/* ------------------------------------------------------------------ phone
+   The app pages are tables of facts, and a five-column table has nowhere to go
+   on a 375px screen: it either squashes every column to illegibility or pushes
+   the page sideways. Scrolling the table itself keeps the page fixed and the
+   columns readable, and pinning the first column means the row you are reading
+   across never loses its label.
+
+   NOT VERIFIED AGAINST REAL DATA: these pages render a sign-in prompt without a
+   session, and the Supabase project this machine points at returns 400, so the
+   tables could not be photographed with rows in them. The rules are written
+   from the markup, and the dashboard still needs a look on a phone with a real
+   account before anyone calls it done.
+
+   Layout only - no colour or type changes. */
+@media (max-width: 640px) {
+  /* display:block is what makes a table scrollable without a wrapper element,
+     which would mean touching the markup of four pages. */
+  .wrap table { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .wrap table thead, .wrap table tbody { display: table; width: 100%; min-width: 440px; }
+  .wrap table th:first-child, .wrap table td:first-child {
+    position: sticky; left: 0; z-index: 1; background: var(--paper);
+  }
+
+  /* 16px or iOS zooms the page when a field takes focus. The typed selectors
+     are spelled out because the form rule above is
+     `input[type="email"], input[type="password"], select`, and an attribute
+     selector outranks a bare `input` - a plain `input { font-size: 16px }`
+     here looks right and changes nothing. */
+  input, textarea, button,
+  input[type="email"], input[type="password"], input[type="text"],
+  input[type="search"], input[type="tel"], input[type="number"],
+  select { font-size: 16px; }
+
+  /* Thumb targets: rail items and anything that acts as a button. */
+  .rail nav a, .rail .foot a, .btn, button { min-height: 44px; }
+  .rail nav a { display: inline-flex; align-items: center; }
+}

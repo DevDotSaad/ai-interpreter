@@ -4,7 +4,7 @@ Phase 0 exists to answer one question before any pipeline code is written:
 **can we put generated audio into a call as if it were a microphone, and does
 doing so create an echo loop?**
 
-This is the one part of the PRD with no equivalent in SalesCoach, so it is
+This is the one part of the PRD with no equivalent in the earlier project, so it is
 tested in isolation first.
 
 ## Results

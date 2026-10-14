@@ -553,6 +553,46 @@
   .mkHeroStage { height: 340px; margin-top: 40px; }
   .mkStageInner { right: -8%; width: 108%; transform: rotateY(-10deg) rotateX(5deg); }
   .mkFoot .cols { gap: 28px; }
+
+  /* ---------------------------------------------------------------- phone
+     Measured at 375 before these rules existed: form fields rendered at 14px,
+     which makes iOS zoom the page on focus; 28 of 36 touch targets on the home
+     page were under 44px tall; the hero's two buttons sat at their content
+     width beside each other; and the "type your own line" field clipped its
+     own placeholder because the row never allowed it to shrink.
+
+     Layout and spacing only - no colour, type family or copy changes. */
+
+  /* 16px is the threshold below which iOS zooms a focused field. Typed
+     selectors, because globals.css styles email and password fields by
+     attribute and that outranks a bare `input`. */
+  input, textarea,
+  input[type="email"], input[type="password"], input[type="text"],
+  input[type="search"], select { font-size: 16px; }
+
+  /* A button is a thumb target before it is a rectangle. */
+  .mkBtn { min-height: 44px; }
+
+  /* The hero's calls to action run full width rather than sitting at their
+     text width, which left a ragged right edge on a narrow screen. */
+  .mkHeroBtns { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+  .mkHeroBtns .mkBtn { width: 100%; justify-content: center; }
+
+  /* The free-text row: the input must be allowed to shrink (min-width: 0) or
+     flex gives it its content width and the placeholder is cut off. */
+  .mkTryFree { flex-wrap: wrap; }
+  .mkTryFree input { flex: 1 1 100%; min-width: 0; }
+  .mkTryFree .mkBtn { width: 100%; justify-content: center; }
+
+  /* Footer and nav links are the other half of the 44px problem: they are
+     text, so they inherit line-height and land at ~20px. */
+  .mkFoot .col a, .mkFoot .bar a { display: block; padding: 13px 0; }
+  .mkNav .links a { padding: 13px 6px; }
+
+  /* The pill floats over the page, so whatever scrolls beneath it shows
+     through. Raising the opacity keeps it readable as a bar instead of
+     letting body text print through the glass. */
+  .mkNav .pill { background: color-mix(in srgb, var(--mk-bg) 88%, transparent); }
 }
 
 /* -------------------------------------------------------- reduced motion
@@ -1889,4 +1929,17 @@
   .mkReveal, [data-stagger-item] { opacity: 1 !important; transform: none !important; }
   /* The icon is shown complete rather than drawn. */
   .mkFlat svg .mkStroke { stroke-dasharray: none; stroke-dashoffset: 0; transition: none; }
+}
+
+
+/* ======================================================================
+   PHONE: THE LAST TWO OVERRIDES
+   These sit at the end of the file on purpose. Both targets are styled further
+   up with a selector of equal specificity, so an earlier block loses on source
+   order no matter how it is written - .mkTryFree input sets its size through a
+   `font:` shorthand at line ~1818, which resets font-size as a side effect.
+   ====================================================================== */
+@media (max-width: 720px) {
+  /* Below 16px iOS zooms the page when the field takes focus. */
+  .mkTryFree input { font-size: 16px; }
 }

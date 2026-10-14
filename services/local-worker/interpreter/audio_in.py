@@ -1,6 +1,6 @@
 """Capture the meeting audio and the microphone at once.
 
-The system-audio half is the piece carried over from SalesCoach, because it is
+The system-audio half is the piece carried over from an earlier project, because it is
 the part that is genuinely hard on Windows and it already works: PyAudioWPatch
 opens the default render endpoint as a WASAPI *loopback* input, which is what
 the other participant's voice arrives on.
@@ -16,7 +16,7 @@ Callbacks avoid both: nothing is created off-thread, and stopping is a plain
 stop_stream() from the caller with no thread to unblock.
 
 Audio is converted to the 16 kHz mono float32 Whisper wants, using the same
-chain SalesCoach used (int16 -> mono downmix -> polyphase resample).
+chain that project used (int16 -> mono downmix -> polyphase resample).
 """
 
 from __future__ import annotations

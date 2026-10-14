@@ -817,9 +817,22 @@ function activePairs() {
   return out;
 }
 
+// The order the picker lists languages in. English first because it is one half
+// of every pair, then the ones that have cleared the end-to-end bar in both
+// directions, then everything else alphabetically. Alphabetical throughout put
+// Arabic at the top, which is a pair the product refuses.
+const LANG_ORDER = ["en", "fr", "es", "de", "pt"];
+
 function refresh() {
-  const items = Object.keys(langs).sort((a, b) => langs[a].localeCompare(langs[b]))
-                      .map((code) => ({ code, name: langs[code] }));
+  const items = Object.keys(langs).sort((a, b) => {
+    const ia = LANG_ORDER.indexOf(a), ib = LANG_ORDER.indexOf(b);
+    if (ia !== -1 || ib !== -1) {
+      if (ia === -1) return 1;
+      if (ib === -1) return -1;
+      return ia - ib;
+    }
+    return langs[a].localeCompare(langs[b]);
+  }).map((code) => ({ code, name: langs[code] }));
   theirCombo.render(items);
   yourCombo.render(items);
 
@@ -1176,7 +1189,7 @@ function applyTheme(t) {
 // caption stream all assume one, and an app that fails once a call has started
 // is worse than one that refuses to open.
 // SIGN-IN ONLY. Account creation lives on the website, as it does in the
-// shipped SalesCoach: "Create one" opens SITE_URL + "/signup" in the browser.
+// As in the earlier project: "Create one" opens SITE_URL + "/signup" in the browser.
 // An installed app that can create accounts has to carry its own validation,
 // its own confirmation-email handling and its own error states for something a
 // person does exactly once - and it was a second place for that logic to drift.
@@ -1323,8 +1336,11 @@ if (api && !DEMO) {
     // same measured statuses out of translate.py. Kept in step with it so the
     // demo does not advertise pairs the product refuses.
     ["fr", "en", "ok", ""], ["en", "fr", "ok", ""],
-    ["en", "es", "review", "Spanish outgoing measured 18 and 15 of 20 on the cable."],
-    ["es", "en", "broken", "The Spanish->English model is defective."],
+    // Spanish is two-way as of 2026-10-14: it routes to Opus-MT and scored
+    // 20 and 20 of 20 on the cable. The old Argos es->en loop is out of the path.
+    ["en", "es", "ok", ""], ["es", "en", "ok", ""],
+    ["en", "de", "ok", ""], ["de", "en", "ok", ""],
+    ["en", "pt", "ok", ""], ["pt", "en", "ok", ""],
     ["ar", "en", "review", "Arabic measured 13 of 20 on the cable."],
     ["en", "ar", "review", "English->Arabic needs the glossary."],
     ["hi", "en", "broken", "Hindi incoming comes back in the wrong script."],
@@ -1332,8 +1348,8 @@ if (api && !DEMO) {
     ["ur", "en", "broken", "The Urdu->English model returns nonsense."],
     ["en", "ur", "broken", "There is no Urdu voice."],
   ]) {
-    const names = { fr: "French", en: "English", es: "Spanish", hi: "Hindi",
-                    ar: "Arabic", ur: "Urdu" };
+    const names = { fr: "French", en: "English", es: "Spanish", de: "German",
+                    pt: "Portuguese", hi: "Hindi", ar: "Arabic", ur: "Urdu" };
     pairs[`${a}|${b}`] = { from: a, to: b, from_name: names[a], to_name: names[b],
                            status: st, note };
     langs[a] = names[a]; langs[b] = names[b];
@@ -1342,20 +1358,46 @@ if (api && !DEMO) {
   addDevice("system", "Speakers (Realtek(R) Audio) [Loopback]");
   addDevice("cable", "CABLE Input (VB-Audio Virtual Cable)");
   refresh();
-  if (!q.has("clean")) addCaption({
-    direction: "incoming",
-    translated_text: "The client said the deployment must be pushed to AWS by Friday.",
-    source_text: "Le client a dit que le déploiement doit être poussé sur AWS d'ici vendredi.",
-    audio_seconds: 4.7, timing_ms: { stt: 980, translate: 120, tts: 640 }, spoken: true,
-    warnings: [],
-  });
-  if (!q.has("clean")) addCaption({
-    direction: "outgoing",
-    translated_text: "Pouvons-nous passer la réunion à 3 heures demain après-midi ?",
-    source_text: "Can we move the meeting to three o'clock tomorrow afternoon?",
-    audio_seconds: 3.2, timing_ms: { stt: 1842, translate: 261, tts: 317 }, spoken: true,
-    warnings: [],
-  });
+  // The sample call, in whichever language ?pair asks for. One table drives
+  // both the caption list and the live cards, so a screenshot of a newly
+  // shipped pair cannot end up showing one language in the header and another
+  // in the captions.
+  const DEMO_PAIR = (q.get("pair") || "fr").toLowerCase();
+  const DEMO_CALL = {
+    fr: ["FR ⇄ EN", [
+      ["incoming", "The client said the deployment must be pushed to AWS by Friday.",
+       "Le client a dit que le déploiement doit être poussé sur AWS d'ici vendredi."],
+      ["outgoing", "Pouvons-nous passer la réunion à 3 heures demain après-midi ?",
+       "Can we move the meeting to three o'clock tomorrow afternoon?"],
+      ["incoming", "That works. I will send the revised schedule this afternoon.",
+       "Cela fonctionne. J'enverrai le calendrier révisé cet après-midi."],
+    ]],
+    de: ["DE ⇄ EN", [
+      ["incoming", "The client said the deployment must be pushed to AWS by Friday.",
+       "Der Kunde sagte, der Einsatz müsse bis Freitag auf AWS verschoben werden."],
+      ["outgoing", "Können wir das Treffen auf morgen um drei Uhr nachmittags verschieben?",
+       "Can we move the meeting to three o'clock tomorrow afternoon?"],
+      ["incoming", "That works. We will send a revised quotation of $27,450.",
+       "Das funktioniert. Wir senden ein überarbeitetes Angebot von $27,450."],
+    ]],
+    es: ["ES ⇄ EN", [
+      ["incoming", "The client said the deployment must be pushed to AWS by Friday.",
+       "El cliente dijo que la implementación debe enviarse a AWS antes del viernes."],
+      ["outgoing", "¿Podemos mover la reunión a las tres de la tarde de mañana?",
+       "Can we move the meeting to three o'clock tomorrow afternoon?"],
+      ["incoming", "That works. We will send a revised quotation of $27,450.",
+       "Eso funciona. Enviaremos un presupuesto revisado de $27,450."],
+    ]],
+  };
+  const DEMO = DEMO_CALL[DEMO_PAIR] || DEMO_CALL.fr;
+  if (DEMO_PAIR !== theirLang && langs[DEMO_PAIR]) { theirLang = DEMO_PAIR; refresh(); }
+  const DEMO_TIMING = [
+    { audio_seconds: 4.7, timing_ms: { stt: 980, translate: 120, tts: 640 } },
+    { audio_seconds: 3.2, timing_ms: { stt: 1842, translate: 261, tts: 317 } },
+  ];
+  if (!q.has("clean")) DEMO[1].slice(0, 2).forEach(([d, translated_text, source_text], i) =>
+    addCaption({ direction: d, translated_text, source_text,
+                 ...DEMO_TIMING[i], spoken: true, warnings: [] }));
   level("sysfill", -28); level("micfill", -41);
   // ?live=panel or ?live=float paints a call in progress without a worker, so
   // both views can be photographed in the state a user would actually see.
@@ -1368,20 +1410,12 @@ if (api && !DEMO) {
     // screenshot is the window shape as much as the contents.
     applyViewMode(live, { resize: !!api });
     setPairTitle();          // refresh() painted it before "live" was set
-    $("stripPair").textContent = "FR ⇄ EN";
+    const [stripLabel, cards] = DEMO;
+    $("stripPair").textContent = stripLabel;
     $("stripTime").textContent = "04:12";
     $("stats").textContent = "6 segments · 38s of audio";
-    for (const ev of [
-      { direction: "incoming",
-        translated_text: "The client said the deployment must be pushed to AWS by Friday.",
-        source_text: "Le client a dit que le déploiement doit être poussé sur AWS d'ici vendredi." },
-      { direction: "outgoing",
-        translated_text: "Pouvons-nous passer la réunion à 3 heures demain après-midi ?",
-        source_text: "Can we move the meeting to three o'clock tomorrow afternoon?" },
-      { direction: "incoming",
-        translated_text: "That works. I will send the revised schedule this afternoon.",
-        source_text: "Cela fonctionne. J'enverrai le calendrier révisé cet après-midi." },
-    ]) addLiveCard(ev);
+    for (const [direction, translated_text, source_text] of cards)
+      addLiveCard({ direction, translated_text, source_text });
   }
   if (q.get("saved")) {
     $("saved").innerHTML = "";

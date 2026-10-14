@@ -11,6 +11,7 @@ GATE_TAIL_S after the audio finishes.
 from __future__ import annotations
 
 import collections
+import os
 import re
 import threading
 import time
@@ -57,13 +58,47 @@ class UnsupportedVoice(RuntimeError):
     pass
 
 
+# One voice per shipping language. Every entry here has a dataset licence that
+# permits commercial use, read on 2026-10-09 and recorded in bench/LICENSES.md.
+#
+# en_US-lessac was removed: its dataset is the Blizzard 2013 Lessac corpus, which
+# is licensed for research only, to a named licensee, with each download manually
+# approved. en_US-ljspeech is public domain and measured the same speed
+# (RTF 0.16) and a comparable round trip (CER 0.05) in bench/tts_check.py.
+#
+# fr_FR-siwis, es_ES-davefx and ar_JO-kareem were each finetuned FROM lessac, so
+# the same question reaches them; siwis (CC-BY-4.0) and davefx (CC0) have clean
+# dataset licences of their own, and Arabic is untouched by this change and
+# remains unshipped.
 VOICES = {
-    "en": "en_US-lessac-medium.onnx",
-    "fr": "fr_FR-siwis-medium.onnx",
-    "es": "es_ES-davefx-medium.onnx",
-    "hi": "hi_IN-pratham-medium.onnx",
-    "ar": "ar_JO-kareem-medium.onnx",
+    "en": "en_US-ljspeech-medium.onnx",   # public domain
+    "fr": "fr_FR-siwis-medium.onnx",      # CC-BY-4.0
+    "es": "es_ES-davefx-medium.onnx",     # CC0
+    "de": "de_DE-thorsten-medium.onnx",   # CC0
+    "pt": "pt_BR-faber-medium.onnx",      # CC0
+    "hi": "hi_IN-pratham-medium.onnx",    # CC-BY-NC-SA-4.0 - NOT shipped; hi is
+    "ar": "ar_JO-kareem-medium.onnx",     # UNCLEAR - NOT shipped; see PAIR_STATUS
 }
+
+# Benchmark-only additions, as "lang=file.onnx,lang=file.onnx".
+#
+# The language-expansion benchmark needs to speak languages this product does
+# not ship a voice for - Urdu above all. Those voices are not added to the map
+# above on purpose: every Urdu voice found has an UNCLEAR licence
+# (bench/LICENSES.md), so putting one in the shipping map would quietly make it
+# shippable. An env var keeps the experiment possible and the product unchanged.
+#
+#   INTERPRETER_EXTRA_VOICES=ur=ur_PK-aegis_female-medium.onnx
+#
+# NOTHING THAT SHIPS SETS THIS. It is set only from a bench harness shell, so an
+# installed copy of this worker has no Urdu voice and cannot acquire one by
+# accident. Verified by grep across the repo.
+_extra = os.environ.get("INTERPRETER_EXTRA_VOICES", "").strip()
+if _extra:
+    for item in _extra.split(","):
+        if "=" in item:
+            lang, filename = item.split("=", 1)
+            VOICES[lang.strip()] = filename.strip()
 
 
 class PersistentOut:

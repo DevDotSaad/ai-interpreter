@@ -1,0 +1,469 @@
+{
+ "engine": "opusmt",
+ "licence": "Apache-2.0 / CC-BY-4.0 per pair",
+ "beam_size": 1,
+ "set": "40 call-register English sentences, en->xx, no references",
+ "rows": [
+  {
+   "pair": "en->fr",
+   "n": 40,
+   "ms_median": 226,
+   "ms_p95": 311,
+   "ms_max": 510,
+   "protected_spans": 17,
+   "spans_kept": 14,
+   "spans_lost": 3,
+   "spans_kept_pct": 82.4,
+   "script_failures": 0,
+   "worst_repetition": 0.286,
+   "lost_examples": [
+    {
+     "src": "We're looking at 27,450 dollars for the first phase.",
+     "out": "Nous examinons 27 450 dollars pour la première phase.",
+     "lost": [
+      "27,450"
+     ]
+    },
+    {
+     "src": "Can we push the call to 3.30 on Thursday?",
+     "out": "Pouvons-nous passer l'appel à 3h30 jeudi ?",
+     "lost": [
+      "3.30"
+     ]
+    },
+    {
+     "src": "My flight lands at 6.45 in the morning.",
+     "out": "Mon vol atterrit à 6h45 du matin.",
+     "lost": [
+      "6.45"
+     ]
+    }
+   ],
+   "script_examples": [],
+   "samples": [
+    {
+     "src": "Hi, can you hear me okay?",
+     "out": "Bonjour, vous m'entendez bien ?"
+    },
+    {
+     "src": "We're looking at 27,450 dollars for the first phase.",
+     "out": "Nous examinons 27 450 dollars pour la première phase."
+    },
+    {
+     "src": "The invoice is dated March 2nd and it's still unpaid.",
+     "out": "La facture est datée du 2 mars et elle est toujours impayée."
+    },
+    {
+     "src": "It's 4, 8, 2, 1, double 7.",
+     "out": "C'est 4, 8, 2, 1, double 7."
+    },
+    {
+     "src": "Send it to ahmed at northfield dot com.",
+     "out": "Envoie-le à Ahmed à Northfield dot com."
+    }
+   ]
+  },
+  {
+   "pair": "en->es",
+   "n": 40,
+   "ms_median": 148,
+   "ms_p95": 215,
+   "ms_max": 238,
+   "protected_spans": 17,
+   "spans_kept": 16,
+   "spans_lost": 1,
+   "spans_kept_pct": 94.1,
+   "script_failures": 0,
+   "worst_repetition": 0.333,
+   "lost_examples": [
+    {
+     "src": "Can we push the call to 3.30 on Thursday?",
+     "out": "¿Podemos hacer la llamada a las 3:30 el jueves?",
+     "lost": [
+      "3.30"
+     ]
+    }
+   ],
+   "script_examples": [],
+   "samples": [
+    {
+     "src": "Hi, can you hear me okay?",
+     "out": "Hola, ¿puedes oírme bien?"
+    },
+    {
+     "src": "We're looking at 27,450 dollars for the first phase.",
+     "out": "Estamos buscando 27,450 dólares para la primera fase."
+    },
+    {
+     "src": "The invoice is dated March 2nd and it's still unpaid.",
+     "out": "La factura está fechada el 2 de marzo y aún no se ha pagado."
+    },
+    {
+     "src": "It's 4, 8, 2, 1, double 7.",
+     "out": "Son 4, 8, 2, 1, doble 7."
+    },
+    {
+     "src": "Send it to ahmed at northfield dot com.",
+     "out": "Envíalo a Ahmed en Northfield punto com."
+    }
+   ]
+  },
+  {
+   "pair": "en->ar",
+   "n": 40,
+   "ms_median": 111,
+   "ms_p95": 154,
+   "ms_max": 191,
+   "protected_spans": 17,
+   "spans_kept": 12,
+   "spans_lost": 5,
+   "spans_kept_pct": 70.6,
+   "script_failures": 0,
+   "worst_repetition": 0.5,
+   "lost_examples": [
+    {
+     "src": "We're looking at 27,450 dollars for the first phase.",
+     "out": "نحن نبحث عن 27.450 دولار للمرحلة الأولى",
+     "lost": [
+      "27,450"
+     ]
+    },
+    {
+     "src": "Can we push the call to 3.30 on Thursday?",
+     "out": "هل يمكننا تأجيل المكالمة إلى 3030 يوم الخميس؟",
+     "lost": [
+      "3.30"
+     ]
+    },
+    {
+     "src": "The invoice is dated March 2nd and it's still unpaid.",
+     "out": "الفاتورة مؤرخة في الثاني من مارس ومازالت غير مدفوعة",
+     "lost": [
+      "2"
+     ]
+    },
+    {
+     "src": "My flight lands at 6.45 in the morning.",
+     "out": "طائرتي تهبط في السادسة وربع صباحاً",
+     "lost": [
+      "6.45"
+     ]
+    }
+   ],
+   "script_examples": [],
+   "samples": [
+    {
+     "src": "Hi, can you hear me okay?",
+     "out": "مرحباً، هل يمكنك سماعي بخير؟"
+    },
+    {
+     "src": "We're looking at 27,450 dollars for the first phase.",
+     "out": "نحن نبحث عن 27.450 دولار للمرحلة الأولى"
+    },
+    {
+     "src": "The invoice is dated March 2nd and it's still unpaid.",
+     "out": "الفاتورة مؤرخة في الثاني من مارس ومازالت غير مدفوعة"
+    },
+    {
+     "src": "It's 4, 8, 2, 1, double 7.",
+     "out": "انها 4, 8, 2, 2, 1, 7"
+    },
+    {
+     "src": "Send it to ahmed at northfield dot com.",
+     "out": "أرسلها إلى (أحمد) في شمال (دوت كوم)"
+    }
+   ]
+  },
+  {
+   "pair": "en->hi",
+   "n": 40,
+   "ms_median": 141,
+   "ms_p95": 232,
+   "ms_max": 296,
+   "protected_spans": 17,
+   "spans_kept": 14,
+   "spans_lost": 3,
+   "spans_kept_pct": 82.4,
+   "script_failures": 0,
+   "worst_repetition": 0.25,
+   "lost_examples": [
+    {
+     "src": "Can we push the call to 3.30 on Thursday?",
+     "out": "क्या हम गुरुवार को 330 कॉल को धक्का दे सकते हैं?",
+     "lost": [
+      "3.30"
+     ]
+    },
+    {
+     "src": "It's 4, 8, 2, 1, double 7.",
+     "out": "यह 4, 8, 2, दोगुना है.",
+     "lost": [
+      "1",
+      "7"
+     ]
+    }
+   ],
+   "script_examples": [],
+   "samples": [
+    {
+     "src": "Hi, can you hear me okay?",
+     "out": "हाय, तुम मुझे ठीक सुन सकते हो?"
+    },
+    {
+     "src": "We're looking at 27,450 dollars for the first phase.",
+     "out": "हम पहले चरण के लिए 27450 डॉलर देख रहे हैं."
+    },
+    {
+     "src": "The invoice is dated March 2nd and it's still unpaid.",
+     "out": "वेविट में मार्च 2रा की तारीख लिखी जाती है और यह अभी भी अविकृत है."
+    },
+    {
+     "src": "It's 4, 8, 2, 1, double 7.",
+     "out": "यह 4, 8, 2, दोगुना है."
+    },
+    {
+     "src": "Send it to ahmed at northfield dot com.",
+     "out": "उत्तर क्षेत्र में एक खफा के लिए भेजें डोट कॉम."
+    }
+   ]
+  },
+  {
+   "pair": "en->ur",
+   "n": 40,
+   "ms_median": 154,
+   "ms_p95": 329,
+   "ms_max": 425,
+   "protected_spans": 17,
+   "spans_kept": 6,
+   "spans_lost": 11,
+   "spans_kept_pct": 35.3,
+   "script_failures": 0,
+   "worst_repetition": 0.333,
+   "lost_examples": [
+    {
+     "src": "We're looking at 27,450 dollars for the first phase.",
+     "out": "ہم پہلے مرحلے کے لئے 34 ڈالر دیکھ رہے ہیں.",
+     "lost": [
+      "27,450"
+     ]
+    },
+    {
+     "src": "Can we push the call to 3.30 on Thursday?",
+     "out": "کیا ہم الیعزر کو صبح ۳۳۰ کی طرف بلا سکتے ہیں ؟",
+     "lost": [
+      "3.30"
+     ]
+    },
+    {
+     "src": "The invoice is dated March 2nd and it's still unpaid.",
+     "out": "گزشتہ مارچ ۲ کو کی تاریخ میں نمبر ۲ ہے اور یہ اب بھی گزشتہ ہے.",
+     "lost": [
+      "2"
+     ]
+    },
+    {
+     "src": "It should arrive within 7 to 10 working days.",
+     "out": "اس کے اندر سات دن کام کرنے کے اندر جانا چاہئے.",
+     "lost": [
+      "7",
+      "10"
+     ]
+    }
+   ],
+   "script_examples": [],
+   "samples": [
+    {
+     "src": "Hi, can you hear me okay?",
+     "out": "ہیلو، تم ٹھیک سن سکتے ہیں؟"
+    },
+    {
+     "src": "We're looking at 27,450 dollars for the first phase.",
+     "out": "ہم پہلے مرحلے کے لئے 34 ڈالر دیکھ رہے ہیں."
+    },
+    {
+     "src": "The invoice is dated March 2nd and it's still unpaid.",
+     "out": "گزشتہ مارچ ۲ کو کی تاریخ میں نمبر ۲ ہے اور یہ اب بھی گزشتہ ہے."
+    },
+    {
+     "src": "It's 4, 8, 2, 1, double 7.",
+     "out": "یہ ہے، چار، دو، دو، پانچ"
+    },
+    {
+     "src": "Send it to ahmed at northfield dot com.",
+     "out": "یہ شمالی خطے کے ایک خط میں بھیجا گیا ہے."
+    }
+   ]
+  },
+  {
+   "pair": "en->de",
+   "n": 40,
+   "ms_median": 117,
+   "ms_p95": 231,
+   "ms_max": 246,
+   "protected_spans": 17,
+   "spans_kept": 15,
+   "spans_lost": 2,
+   "spans_kept_pct": 88.2,
+   "script_failures": 0,
+   "worst_repetition": 0.25,
+   "lost_examples": [
+    {
+     "src": "We're looking at 27,450 dollars for the first phase.",
+     "out": "Wir sehen uns 27.450 Dollar für die erste Phase an.",
+     "lost": [
+      "27,450"
+     ]
+    },
+    {
+     "src": "Let's wrap up - I have another call at 11.",
+     "out": "Ich habe noch einen Anruf um elf.",
+     "lost": [
+      "11"
+     ]
+    }
+   ],
+   "script_examples": [],
+   "samples": [
+    {
+     "src": "Hi, can you hear me okay?",
+     "out": "Hallo, kannst du mich hören?"
+    },
+    {
+     "src": "We're looking at 27,450 dollars for the first phase.",
+     "out": "Wir sehen uns 27.450 Dollar für die erste Phase an."
+    },
+    {
+     "src": "The invoice is dated March 2nd and it's still unpaid.",
+     "out": "Die Rechnung ist vom 2. März und ist noch nicht bezahlt."
+    },
+    {
+     "src": "It's 4, 8, 2, 1, double 7.",
+     "out": "Es ist 4, 8, 2, 1, Doppel 7."
+    },
+    {
+     "src": "Send it to ahmed at northfield dot com.",
+     "out": "Schicken Sie ihn an Northfield Dot Com."
+    }
+   ]
+  },
+  {
+   "pair": "en->pt",
+   "n": 40,
+   "ms_median": 262,
+   "ms_p95": 434,
+   "ms_max": 506,
+   "protected_spans": 17,
+   "spans_kept": 14,
+   "spans_lost": 3,
+   "spans_kept_pct": 82.4,
+   "script_failures": 0,
+   "worst_repetition": 0.333,
+   "lost_examples": [
+    {
+     "src": "We're looking at 27,450 dollars for the first phase.",
+     "out": "Estamos a ver 27.450 dólares para a primeira fase.",
+     "lost": [
+      "27,450"
+     ]
+    },
+    {
+     "src": "Can we push the call to 3.30 on Thursday?",
+     "out": "Podemos fazer a chamada às 15h30 de quinta-feira?",
+     "lost": [
+      "3.30"
+     ]
+    },
+    {
+     "src": "My flight lands at 6.45 in the morning.",
+     "out": "O meu voo aterra às 6h45 da manhã.",
+     "lost": [
+      "6.45"
+     ]
+    }
+   ],
+   "script_examples": [],
+   "samples": [
+    {
+     "src": "Hi, can you hear me okay?",
+     "out": "Olá, consegues ouvir-me bem?"
+    },
+    {
+     "src": "We're looking at 27,450 dollars for the first phase.",
+     "out": "Estamos a ver 27.450 dólares para a primeira fase."
+    },
+    {
+     "src": "The invoice is dated March 2nd and it's still unpaid.",
+     "out": "A fatura é datada de 2 de março e ainda não está paga."
+    },
+    {
+     "src": "It's 4, 8, 2, 1, double 7.",
+     "out": "São 4, 8, 2, 1, duplo 7."
+    },
+    {
+     "src": "Send it to ahmed at northfield dot com.",
+     "out": "Envie-o para ahmed em Northfield Dot Com."
+    }
+   ]
+  },
+  {
+   "pair": "en->zh",
+   "n": 40,
+   "ms_median": 243,
+   "ms_p95": 1973,
+   "ms_max": 2715,
+   "protected_spans": 17,
+   "spans_kept": 14,
+   "spans_lost": 3,
+   "spans_kept_pct": 82.4,
+   "script_failures": 0,
+   "worst_repetition": 1.0,
+   "lost_examples": [
+    {
+     "src": "Can we push the call to 3.30 on Thursday?",
+     "out": "周四能把电话推到3点30吗?",
+     "lost": [
+      "3.30"
+     ]
+    },
+    {
+     "src": "It's 4, 8, 2, 1, double 7.",
+     "out": "4 8 2 1 双七",
+     "lost": [
+      "7"
+     ]
+    },
+    {
+     "src": "My flight lands at 6.45 in the morning.",
+     "out": "我的航班在早上6点45分降落",
+     "lost": [
+      "6.45"
+     ]
+    }
+   ],
+   "script_examples": [],
+   "samples": [
+    {
+     "src": "Hi, can you hear me okay?",
+     "out": "嗨,你能听到我说话吗?"
+    },
+    {
+     "src": "We're looking at 27,450 dollars for the first phase.",
+     "out": "第一阶段我们需要27450美元"
+    },
+    {
+     "src": "The invoice is dated March 2nd and it's still unpaid.",
+     "out": "发票日期是3月2日 仍未付款"
+    },
+    {
+     "src": "It's 4, 8, 2, 1, double 7.",
+     "out": "4 8 2 1 双七"
+    },
+    {
+     "src": "Send it to ahmed at northfield dot com.",
+     "out": "寄给北野区点通讯中心 赫姆德"
+    }
+   ]
+  }
+ ],
+ "skipped": []
+}

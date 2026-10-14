@@ -22,7 +22,7 @@ Track kinds:
   ("sd", device_index)   - a normal WASAPI input via sounddevice
   ("loopback", None)     - what the default speakers are rendering, via
                            PyAudioWPatch WASAPI loopback (the same capture path
-                           SalesCoach uses for system audio)
+                           an earlier project used for system audio)
 """
 
 from __future__ import annotations

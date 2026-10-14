@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 
 /**
- * Account creation lives on the web, as it does in the shipped SalesCoach.
+ * Account creation lives on the web, as it did in the earlier project this
+ * team shipped.
  *
  * The overlay's own sign-up form is gone: it opens this page in the browser
  * instead. An installed desktop app that can create accounts has to carry its

@@ -45,7 +45,7 @@ Measured after VB-Audio Virtual Cable was installed, output on Speakers
 |---|---|
 | Host API to use | **WASAPI** — ~2–3 ms device latency at 48 kHz. MME reports ~90 ms at 44.1 kHz and truncates device names. WDM-KS refuses streams. |
 | Cable endpoints | `CABLE Input` [14] / `CABLE Output` [17], WASAPI, 48 kHz stereo |
-| System-audio capture | PyAudioWPatch WASAPI loopback works here (`Speakers (Realtek) [Loopback]`, 48 kHz) — the SalesCoach capture path carries over |
+| System-audio capture | PyAudioWPatch WASAPI loopback works here (`Speakers (Realtek) [Loopback]`, 48 kHz) — the earlier capture path carries over |
 | Laptop speaker → mic | **114 ms** with a freshly reset mic processing chain; **296–376 ms** after it had been running a while. The air gap is ~1 ms; the rest is this laptop's audio processing. |
 | Mic processing | Waves MaxxAudio + Realtek + Intel SST. Its shared-mode chain drifted into a state that added ~250 ms latency *and* injected cable audio into the mic; opening the mic in exclusive mode reset it. Details: `phase0/RESULTS.md` §5. |
 | Free RAM during tests | 175–585 MB — scheduling stalls are plausible and show up in the timing tests |
@@ -68,7 +68,7 @@ cores at 1.8 GHz, the realistic options are:
 | `large-v3` | ~3.1 GB | ~6 GB+ | Not viable. |
 
 Note the model must be the **multilingual** build, not the `.en` build. The
-SalesCoach listener uses `base.en`, which cannot transcribe Urdu at all.
+The earlier listener uses `base.en`, which cannot transcribe Urdu at all.
 
 ### The RAM conflict worth naming early
 

@@ -1,0 +1,459 @@
+{
+ "engine": "nllb200_600m_distilled",
+ "licence": "CC-BY-NC-4.0 (NON-COMMERCIAL, ceiling only)",
+ "threads": 7,
+ "beam_size": 1,
+ "sentences": 40,
+ "test_set": "FLORES-200 devtest, stride 25 from index 0",
+ "rows": [
+  {
+   "pair": "en->fr",
+   "n": 40,
+   "ms_median": 1932,
+   "ms_mean": 2067,
+   "ms_p95": 3257,
+   "size_mb": 593.8,
+   "chrf2": 68.65,
+   "bleu": 48.2,
+   "bleu_tokenize": "13a",
+   "samples": [
+    {
+     "src": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added.",
+     "hyp": "\"Nous avons maintenant des souris de 4 mois qui ne sont pas diabétiques et qui étaient auparavant diabétiques\", a- t- il ajouté.",
+     "ref": "« Nous avons à présent des souris de 4 mois qui ne sont pas diabétiques alors qu'elles l'étaient auparavant », a-t-il ajouté."
+    },
+    {
+     "src": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan.",
+     "hyp": "L'annonce a été faite après que Trump ait eu une conversation téléphonique avec le président turc Recep Tayyip Erdoğan.",
+     "ref": "L’annonce a été faite après que M. Trump ait eu une conversation téléphonique avec le président turc Recep Tayyip Erdoğan."
+    },
+    {
+     "src": "The Iraq Study Group presented its report at 12.00 GMT today.",
+     "hyp": "Le groupe d'étude sur l'Irak a présenté son rapport à 12 h GMT aujourd'hui.",
+     "ref": "Le groupe d’étude sur l’Irak a présenté son rapport aujourd’hui à 12 h GMT."
+    }
+   ]
+  },
+  {
+   "pair": "fr->en",
+   "n": 40,
+   "ms_median": 1556,
+   "ms_mean": 1695,
+   "ms_p95": 2638,
+   "size_mb": 593.8,
+   "chrf2": 69.01,
+   "bleu": 45.65,
+   "bleu_tokenize": "13a",
+   "samples": [
+    {
+     "src": "« Nous avons à présent des souris de 4 mois qui ne sont pas diabétiques alors qu'elles l'étaient auparavant », a-t-il ajouté.",
+     "hyp": " We now have four-month-old mice that are not diabetic as they were before , he added.",
+     "ref": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added."
+    },
+    {
+     "src": "L’annonce a été faite après que M. Trump ait eu une conversation téléphonique avec le président turc Recep Tayyip Erdoğan.",
+     "hyp": "The announcement was made after Mr Trump had a telephone conversation with Turkish President Recep Tayyip Erdoğan.",
+     "ref": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan."
+    },
+    {
+     "src": "Le groupe d’étude sur l’Irak a présenté son rapport aujourd’hui à 12 h GMT.",
+     "hyp": "The study group on Iraq presented its report today at 12 noon GMT.",
+     "ref": "The Iraq Study Group presented its report at 12.00 GMT today."
+    }
+   ]
+  },
+  {
+   "pair": "en->es",
+   "n": 40,
+   "ms_median": 1840,
+   "ms_mean": 1844,
+   "ms_p95": 2894,
+   "size_mb": 593.8,
+   "chrf2": 55.5,
+   "bleu": 29.17,
+   "bleu_tokenize": "13a",
+   "samples": [
+    {
+     "src": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added.",
+     "hyp": "\"Ahora tenemos ratones de 4 meses de edad que no tienen diabetes y que antes eran diabéticos\", agregó.",
+     "ref": "«Actualmente, tenemos ratones de cuatro meses de edad que antes solían ser diabéticos y que ya no lo son», agregó."
+    },
+    {
+     "src": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan.",
+     "hyp": "El anuncio se hizo después de que Trump tuviera una conversación telefónica con el presidente turco Recep Tayyip Erdoğan.",
+     "ref": "El anuncio se hizo tras la conversación telefónica que Trump mantuvo con con el presidente de Turquía, Recep Tayyip Erdoğan."
+    },
+    {
+     "src": "The Iraq Study Group presented its report at 12.00 GMT today.",
+     "hyp": "El Grupo de Estudio de Irak presentó su informe a las 12.00 GMT hoy.",
+     "ref": "El Grupo de Estudio de Irak elevó hoy su informe a las 12:00 GMT."
+    }
+   ]
+  },
+  {
+   "pair": "es->en",
+   "n": 40,
+   "ms_median": 1542,
+   "ms_mean": 1701,
+   "ms_p95": 2494,
+   "size_mb": 593.8,
+   "chrf2": 60.99,
+   "bleu": 33.34,
+   "bleu_tokenize": "13a",
+   "samples": [
+    {
+     "src": "«Actualmente, tenemos ratones de cuatro meses de edad que antes solían ser diabéticos y que ya no lo son», agregó.",
+     "hyp": "Currently, we have four-month-old mice that used to be diabetic and are no longer, he added.",
+     "ref": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added."
+    },
+    {
+     "src": "El anuncio se hizo tras la conversación telefónica que Trump mantuvo con con el presidente de Turquía, Recep Tayyip Erdoğan.",
+     "hyp": "The announcement came after Trump's phone conversation with Turkish President Recep Tayyip Erdoğan.",
+     "ref": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan."
+    },
+    {
+     "src": "El Grupo de Estudio de Irak elevó hoy su informe a las 12:00 GMT.",
+     "hyp": "The Iraq Study Group raised its report today to 12:00 GMT.",
+     "ref": "The Iraq Study Group presented its report at 12.00 GMT today."
+    }
+   ]
+  },
+  {
+   "pair": "en->ar",
+   "n": 40,
+   "ms_median": 2023,
+   "ms_mean": 2154,
+   "ms_p95": 3205,
+   "size_mb": 593.8,
+   "chrf2": 52.62,
+   "bleu": 18.71,
+   "bleu_tokenize": "13a",
+   "samples": [
+    {
+     "src": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added.",
+     "hyp": "\"الآن لدينا فئران عمرها أربعة أشهر غير مرضى السكري كانت مصابة بالسكري\" ، أضاف.",
+     "ref": "أضاف قائلاً، \"لدينا الآن فئران تبلغ من العمر 4 أشهر التي كانت تعاني في السابق من مرض السكري، ولكنها لم تعد تعاني منه الآن."
+    },
+    {
+     "src": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan.",
+     "hyp": "أعلن هذا بعد محادثة هاتفية أجراها ترامب مع الرئيس التركي رجب طيب أردوغان.",
+     "ref": "تم عمل الإعلان بعد أن قام ترامب بمحادثة هاتفية مع الرئيس التركي رجب الطيب أردوغان."
+    },
+    {
+     "src": "The Iraq Study Group presented its report at 12.00 GMT today.",
+     "hyp": "مجموعة دراسة العراق قدمت تقريرها في الساعة 12 صباحاً بتوقيت جرينتش اليوم",
+     "ref": "قدمت مجموعة دراسة العراق تقريرها في الساعة ١٢:٠٠ بتوقيت جرينتش اليوم."
+    }
+   ]
+  },
+  {
+   "pair": "ar->en",
+   "n": 40,
+   "ms_median": 1622,
+   "ms_mean": 1731,
+   "ms_p95": 2562,
+   "size_mb": 593.8,
+   "chrf2": 62.28,
+   "bleu": 36.63,
+   "bleu_tokenize": "13a",
+   "samples": [
+    {
+     "src": "أضاف قائلاً، \"لدينا الآن فئران تبلغ من العمر 4 أشهر التي كانت تعاني في السابق من مرض السكري، ولكنها لم تعد تعاني منه الآن.",
+     "hyp": "He added, \"We now have a four-month-old rat who used to have diabetes, but no longer has it.",
+     "ref": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added."
+    },
+    {
+     "src": "تم عمل الإعلان بعد أن قام ترامب بمحادثة هاتفية مع الرئيس التركي رجب الطيب أردوغان.",
+     "hyp": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdogan.",
+     "ref": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan."
+    },
+    {
+     "src": "قدمت مجموعة دراسة العراق تقريرها في الساعة ١٢:٠٠ بتوقيت جرينتش اليوم.",
+     "hyp": "The Iraq Study Group submitted its report at 12:00 GMT today.",
+     "ref": "The Iraq Study Group presented its report at 12.00 GMT today."
+    }
+   ]
+  },
+  {
+   "pair": "en->hi",
+   "n": 40,
+   "ms_median": 1825,
+   "ms_mean": 1907,
+   "ms_p95": 2953,
+   "size_mb": 593.8,
+   "chrf2": 57.56,
+   "bleu": 32.11,
+   "bleu_tokenize": "13a",
+   "samples": [
+    {
+     "src": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added.",
+     "hyp": "उन्होंने कहा, \"अब हमारे पास चार महीने के बच्चे हैं जो मधुमेह से पीड़ित नहीं हैं और पहले मधुमेह वाले थे।",
+     "ref": "उन्होंने कहा “कि अब हमारे पास 4 महीने उम्र वाले चूहे हैं जिन्हें मधुमेह नहीं है जो मधुमेह के रोगी थे। ”"
+    },
+    {
+     "src": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan.",
+     "hyp": "ट्रम्प ने तुर्की के राष्ट्रपति रेजेप ताइप एर्दोगन के साथ टेलीफोन वार्ता के बाद यह घोषणा की।",
+     "ref": "तुर्की के राष्ट्रपति रजब तैयब इरदुगान के साथ ट्रंप की फ़ोन पर चर्चा होने के बाद घोषणा की गई थी."
+    },
+    {
+     "src": "The Iraq Study Group presented its report at 12.00 GMT today.",
+     "hyp": "इराक अध्ययन समूह ने आज 12 बजे अपनी रिपोर्ट प्रस्तुत की।",
+     "ref": "आज 12.00 GMT पर इराक स्टडी ग्रुप ने अपनी रिपोर्ट प्रस्तुत की."
+    }
+   ]
+  },
+  {
+   "pair": "hi->en",
+   "n": 40,
+   "ms_median": 1477,
+   "ms_mean": 1601,
+   "ms_p95": 2437,
+   "size_mb": 593.8,
+   "chrf2": 66.06,
+   "bleu": 38.1,
+   "bleu_tokenize": "13a",
+   "samples": [
+    {
+     "src": "उन्होंने कहा “कि अब हमारे पास 4 महीने उम्र वाले चूहे हैं जिन्हें मधुमेह नहीं है जो मधुमेह के रोगी थे। ”",
+     "hyp": "He said that now we have four months old rats without diabetes who were diabetic.",
+     "ref": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added."
+    },
+    {
+     "src": "तुर्की के राष्ट्रपति रजब तैयब इरदुगान के साथ ट्रंप की फ़ोन पर चर्चा होने के बाद घोषणा की गई थी.",
+     "hyp": "The announcement was made after Trump's telephone conversation with Turkish President Rajab Tayyip Erdogan.",
+     "ref": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan."
+    },
+    {
+     "src": "आज 12.00 GMT पर इराक स्टडी ग्रुप ने अपनी रिपोर्ट प्रस्तुत की.",
+     "hyp": "Today at 12.00 GMT, the Iraq Study Group presented its report.",
+     "ref": "The Iraq Study Group presented its report at 12.00 GMT today."
+    }
+   ]
+  },
+  {
+   "pair": "en->ur",
+   "n": 40,
+   "ms_median": 1782,
+   "ms_mean": 1990,
+   "ms_p95": 3052,
+   "size_mb": 593.8,
+   "chrf2": 46.77,
+   "bleu": 20.7,
+   "bleu_tokenize": "13a",
+   "samples": [
+    {
+     "src": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added.",
+     "hyp": "انہوں نے مزید کہا: \"ہمارے پاس اب چار ماہ کے چوہوں ہیں جو ذیابیطس نہیں ہیں اور پہلے ذیابیطس تھے۔\"",
+     "ref": "انہوں نے مزید بتایا کہ، \"اب ہمارے پاس غیر ذیابیس والے 4 مہینے کی عمر کے چوہے ہیں جنہیں شوگر ہوجایا کرتا تھا۔\""
+    },
+    {
+     "src": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan.",
+     "hyp": "ٹرمپ نے ترکی کے صدر رجب طیب اردگان سے ٹیلی فون پر بات چیت کے بعد یہ اعلان کیا تھا۔",
+     "ref": "یہ اعلان ٹرمپ کی جانب سے ترکی کے صدر رجب طیب ایردوان کے ساتھ فون پر بات چیت کے بعد کیا گیا۔"
+    },
+    {
+     "src": "The Iraq Study Group presented its report at 12.00 GMT today.",
+     "hyp": "عراق اسٹڈی گروپ نے آج 12 بجے اپنی رپورٹ پیش کی ہے۔",
+     "ref": "عراق اسٹڈی گروپ نے اپنی رپورٹ آج 12:00 جی ایم ٹی پر پیش کر دی۔"
+    }
+   ]
+  },
+  {
+   "pair": "ur->en",
+   "n": 40,
+   "ms_median": 1555,
+   "ms_mean": 1666,
+   "ms_p95": 2402,
+   "size_mb": 593.8,
+   "chrf2": 58.17,
+   "bleu": 30.86,
+   "bleu_tokenize": "13a",
+   "samples": [
+    {
+     "src": "انہوں نے مزید بتایا کہ، \"اب ہمارے پاس غیر ذیابیس والے 4 مہینے کی عمر کے چوہے ہیں جنہیں شوگر ہوجایا کرتا تھا۔\"",
+     "hyp": "He added, \"We now have non-diabetic four-month-old rats that used to be sugary\".",
+     "ref": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added."
+    },
+    {
+     "src": "یہ اعلان ٹرمپ کی جانب سے ترکی کے صدر رجب طیب ایردوان کے ساتھ فون پر بات چیت کے بعد کیا گیا۔",
+     "hyp": "The announcement was made after Trump spoke on the phone with Turkish President Recep Tayyip Erdogan.",
+     "ref": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan."
+    },
+    {
+     "src": "عراق اسٹڈی گروپ نے اپنی رپورٹ آج 12:00 جی ایم ٹی پر پیش کر دی۔",
+     "hyp": "The Iraq Study Group submitted its report today at 12:00 GMT.",
+     "ref": "The Iraq Study Group presented its report at 12.00 GMT today."
+    }
+   ]
+  },
+  {
+   "pair": "en->de",
+   "n": 40,
+   "ms_median": 1901,
+   "ms_mean": 1972,
+   "ms_p95": 2787,
+   "size_mb": 593.8,
+   "chrf2": 62.7,
+   "bleu": 36.01,
+   "bleu_tokenize": "13a",
+   "samples": [
+    {
+     "src": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added.",
+     "hyp": "\"Wir haben jetzt vier Monate alte Mäuse, die nicht unter Diabetes leiden, die früher Diabetiker waren\", fügte er hinzu.",
+     "ref": "„Wir haben jetzt 4 Monate alte Mäuse, die Diabetes hatten und jetzt keinen mehr haben“, fügte er hinzu."
+    },
+    {
+     "src": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan.",
+     "hyp": "Die Ankündigung erfolgte nach einem Telefonat mit dem türkischen Präsidenten Recep Tayyip Erdogan.",
+     "ref": "Die Ankündigung erfolgte nach einem Telefongespräch von Trump mit dem türkischen Präsidenten Recep Tayyip Erdoğan."
+    },
+    {
+     "src": "The Iraq Study Group presented its report at 12.00 GMT today.",
+     "hyp": "Die Irak-Studiegruppe hat heute um 12.00 Uhr GMT ihren Bericht vorgestellt.",
+     "ref": "Die Studiengruppe zum Irak stellte heute um 12:00 Uhr GMT ihren Bericht vor."
+    }
+   ]
+  },
+  {
+   "pair": "de->en",
+   "n": 40,
+   "ms_median": 1554,
+   "ms_mean": 1655,
+   "ms_p95": 2527,
+   "size_mb": 593.8,
+   "chrf2": 66.86,
+   "bleu": 40.82,
+   "bleu_tokenize": "13a",
+   "samples": [
+    {
+     "src": "„Wir haben jetzt 4 Monate alte Mäuse, die Diabetes hatten und jetzt keinen mehr haben“, fügte er hinzu.",
+     "hyp": "We now have 4 month old mice who had diabetes and now have none, he added.",
+     "ref": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added."
+    },
+    {
+     "src": "Die Ankündigung erfolgte nach einem Telefongespräch von Trump mit dem türkischen Präsidenten Recep Tayyip Erdoğan.",
+     "hyp": "The announcement came after Trump spoke on the phone with Turkish President Recep Tayyip Erdogan.",
+     "ref": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan."
+    },
+    {
+     "src": "Die Studiengruppe zum Irak stellte heute um 12:00 Uhr GMT ihren Bericht vor.",
+     "hyp": "The study group on Iraq presented its report at 12:00 GMT today.",
+     "ref": "The Iraq Study Group presented its report at 12.00 GMT today."
+    }
+   ]
+  },
+  {
+   "pair": "en->pt",
+   "n": 40,
+   "ms_median": 1861,
+   "ms_mean": 1849,
+   "ms_p95": 2705,
+   "size_mb": 593.8,
+   "chrf2": 69.67,
+   "bleu": 50.41,
+   "bleu_tokenize": "13a",
+   "samples": [
+    {
+     "src": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added.",
+     "hyp": "\"Agora temos ratos de quatro meses de idade que não são diabéticos e que costumavam ser diabéticos\", acrescentou.",
+     "ref": "\"Agora temos ratos de 4 meses de idade que não são diabéticos e que antes eram diabéticos,\"complementou."
+    },
+    {
+     "src": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan.",
+     "hyp": "O anúncio foi feito depois que Trump teve uma conversa telefônica com o presidente turco, Recep Tayyip Erdoğan.",
+     "ref": "O anúncio foi feito após Trump ter uma conversa por telefone com o presidente turco Recep Tayyip Erdoğan."
+    },
+    {
+     "src": "The Iraq Study Group presented its report at 12.00 GMT today.",
+     "hyp": "O Grupo de Estudos do Iraque apresentou o seu relatório às 12h00 GMT hoje.",
+     "ref": "O Grupo de Estudo do Iraque mostrou seu relatório às 12:00 GMT do dia de hoje."
+    }
+   ]
+  },
+  {
+   "pair": "pt->en",
+   "n": 40,
+   "ms_median": 1547,
+   "ms_mean": 1638,
+   "ms_p95": 2500,
+   "size_mb": 593.8,
+   "chrf2": 70.78,
+   "bleu": 49.53,
+   "bleu_tokenize": "13a",
+   "samples": [
+    {
+     "src": "\"Agora temos ratos de 4 meses de idade que não são diabéticos e que antes eram diabéticos,\"complementou.",
+     "hyp": "\"We now have four-month-old rats who are not diabetic and who used to be diabetic\", he added.",
+     "ref": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added."
+    },
+    {
+     "src": "O anúncio foi feito após Trump ter uma conversa por telefone com o presidente turco Recep Tayyip Erdoğan.",
+     "hyp": "The announcement came after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan.",
+     "ref": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan."
+    },
+    {
+     "src": "O Grupo de Estudo do Iraque mostrou seu relatório às 12:00 GMT do dia de hoje.",
+     "hyp": "The Iraq Study Group showed its report at 12:00 GMT today.",
+     "ref": "The Iraq Study Group presented its report at 12.00 GMT today."
+    }
+   ]
+  },
+  {
+   "pair": "en->zh",
+   "n": 40,
+   "ms_median": 1297,
+   "ms_mean": 1401,
+   "ms_p95": 2206,
+   "size_mb": 593.8,
+   "chrf2": 23.83,
+   "bleu": 24.02,
+   "bleu_tokenize": "zh",
+   "samples": [
+    {
+     "src": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added.",
+     "hyp": "他补充说:\"现在我们有4个月的小鼠,",
+     "ref": "他补充道：“我们现在有 4 个月大没有糖尿病的老鼠，但它们曾经得过该病。”"
+    },
+    {
+     "src": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan.",
+     "hyp": "总统特朗普与土耳其总统埃尔多安进行电话对话后宣布这一消息.",
+     "ref": "特朗普与土耳其总统雷杰普·塔伊普·埃尔多安（Recep Tayyip Erdoğan）通话后发表了声明。"
+    },
+    {
+     "src": "The Iraq Study Group presented its report at 12.00 GMT today.",
+     "hyp": "伊拉克研究小组今天在格林特时12点提交了报告.",
+     "ref": "伊拉克研究小组于格林尼治时间 (GMT) 今天 12 点提交了报告。"
+    }
+   ]
+  },
+  {
+   "pair": "zh->en",
+   "n": 40,
+   "ms_median": 1548,
+   "ms_mean": 1677,
+   "ms_p95": 2659,
+   "size_mb": 593.8,
+   "chrf2": 54.6,
+   "bleu": 27.27,
+   "bleu_tokenize": "13a",
+   "samples": [
+    {
+     "src": "他补充道：“我们现在有 4 个月大没有糖尿病的老鼠，但它们曾经得过该病。”",
+     "hyp": "He added: \"Oh, we have rats that have been without diabetes for four months now, but they have had the disease.",
+     "ref": "\"We now have 4-month-old mice that are non-diabetic that used to be diabetic,\" he added."
+    },
+    {
+     "src": "特朗普与土耳其总统雷杰普·塔伊普·埃尔多安（Recep Tayyip Erdoğan）通话后发表了声明。",
+     "hyp": "Trump issued a statement after a phone call with Turkish President Recep Tayyip Erdoğan.",
+     "ref": "The announcement was made after Trump had a phone conversation with Turkish President Recep Tayyip Erdoğan."
+    },
+    {
+     "src": "伊拉克研究小组于格林尼治时间 (GMT) 今天 12 点提交了报告。",
+     "hyp": "The Iraqi research team submitted its report today at 12 pm GMT.",
+     "ref": "The Iraq Study Group presented its report at 12.00 GMT today."
+    }
+   ]
+  }
+ ],
+ "skipped": []
+}

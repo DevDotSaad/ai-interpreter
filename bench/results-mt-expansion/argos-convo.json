@@ -1,0 +1,61 @@
+{
+ "engine": "argos",
+ "licence": "MIT or CC0 (engine); models carry no licence file",
+ "beam_size": "library default",
+ "set": "40 call-register English sentences, en->xx, no references",
+ "rows": [
+  {
+   "pair": "en->zh",
+   "n": 40,
+   "ms_median": 159,
+   "ms_p95": 233,
+   "ms_max": 279,
+   "protected_spans": 17,
+   "spans_kept": 15,
+   "spans_lost": 2,
+   "spans_kept_pct": 88.2,
+   "script_failures": 0,
+   "worst_repetition": 1.0,
+   "lost_examples": [
+    {
+     "src": "Can we push the call to 3.30 on Thursday?",
+     "out": "我们可以把电话推到星期四的3点30分吗?",
+     "lost": [
+      "3.30"
+     ]
+    },
+    {
+     "src": "My flight lands at 6.45 in the morning.",
+     "out": "我的航班早上6点45分降落",
+     "lost": [
+      "6.45"
+     ]
+    }
+   ],
+   "script_examples": [],
+   "samples": [
+    {
+     "src": "Hi, can you hear me okay?",
+     "out": "嗨,你能听到我吗?"
+    },
+    {
+     "src": "We're looking at 27,450 dollars for the first phase.",
+     "out": "一期票房票价27450元."
+    },
+    {
+     "src": "The invoice is dated March 2nd and it's still unpaid.",
+     "out": "发票日期为3月2日,仍未支付."
+    },
+    {
+     "src": "It's 4, 8, 2, 1, double 7.",
+     "out": "它的4,8,2,1,双 7."
+    },
+    {
+     "src": "Send it to ahmed at northfield dot com.",
+     "out": "把它送到北外野点中心"
+    }
+   ]
+  }
+ ],
+ "skipped": []
+}

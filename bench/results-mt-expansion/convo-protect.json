@@ -1,0 +1,79 @@
+{
+ "reference": "fr",
+ "bar_pct": 82.4,
+ "rows": [
+  {
+   "pair": "en->fr",
+   "engine": "argos",
+   "n": 40,
+   "spans": 17,
+   "kept": 14,
+   "lost": 3,
+   "kept_pct": 82.4,
+   "ms_median": 140,
+   "sentences_with_warnings": 4,
+   "lost_examples": [
+    {
+     "src": "We're looking at 27,450 dollars for the first phase.",
+     "out": "Nous examinons 27 450 dollars pour la première phase.",
+     "lost": [
+      "27,450"
+     ]
+    },
+    {
+     "src": "Can we push the call to 3.30 on Thursday?",
+     "out": "Pouvons-nous pousser l'appel à 3h30 jeudi ?",
+     "lost": [
+      "3.30"
+     ]
+    },
+    {
+     "src": "My flight lands at 6.45 in the morning.",
+     "out": "Mon vol atterrit à 6h45.",
+     "lost": [
+      "6.45"
+     ]
+    }
+   ]
+  },
+  {
+   "pair": "en->de",
+   "engine": "argos",
+   "n": 40,
+   "spans": 17,
+   "kept": 17,
+   "lost": 0,
+   "kept_pct": 100.0,
+   "ms_median": 188,
+   "sentences_with_warnings": 40,
+   "lost_examples": []
+  },
+  {
+   "pair": "en->pt",
+   "engine": "argos",
+   "n": 40,
+   "spans": 17,
+   "kept": 15,
+   "lost": 2,
+   "kept_pct": 88.2,
+   "ms_median": 155,
+   "sentences_with_warnings": 40,
+   "lost_examples": [
+    {
+     "src": "Can we push the call to 3.30 on Thursday?",
+     "out": "Podemos adiar a chamada para as 15h30 na quinta-feira?",
+     "lost": [
+      "3.30"
+     ]
+    },
+    {
+     "src": "My flight lands at 6.45 in the morning.",
+     "out": "O meu voo chega às 6h45 da manhã.",
+     "lost": [
+      "6.45"
+     ]
+    }
+   ]
+  }
+ ]
+}

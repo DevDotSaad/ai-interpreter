@@ -18,8 +18,8 @@ import { supabaseBrowser } from '../../lib/supabase-browser';
  * settings follow you to another computer.
  */
 const LANGS = [
-  ['fr', 'French'], ['en', 'English'], ['es', 'Spanish'],
-  ['hi', 'Hindi'], ['ar', 'Arabic'], ['ur', 'Urdu'],
+  ['en', 'English'], ['fr', 'French'], ['es', 'Spanish'], ['de', 'German'],
+  ['pt', 'Portuguese'], ['ar', 'Arabic'], ['hi', 'Hindi'], ['ur', 'Urdu'],
 ];
 
 const ghost = {

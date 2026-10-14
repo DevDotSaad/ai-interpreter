@@ -57,7 +57,7 @@ export const QA = [
   ['How fast is it?',
    'On the machine it was built and measured on, the far end hears the translation about three seconds after the sentence ends. Most of that is transcription.'],
   ['Which languages actually work?',
-   'French and English are verified in both directions. The rest are listed with their measured status on the languages page — including the ones that are not shipped.'],
+   'Four languages work in both directions today: French, Spanish, German and Portuguese, each paired with English. Everything else is listed as coming soon on the languages page. A pair only becomes verified after it has been run end to end and checked against a recording of the call.'],
   ['What do I need?',
    'Windows 10 or 11, and roughly 1.4 GB of disk once the models are downloaded. It runs on four CPU cores; more cores means lower latency.'],
   ['Is there a macOS version?',
@@ -66,27 +66,23 @@ export const QA = [
    'Not by default, anywhere. If that changes it will be something you turn on, not something you discover.'],
 ];
 
-/* Every row measured end to end; see bench/RESULTS-multilang-pipeline.md. */
+/* A pair is "available" only once it has been run end to end, in both
+   directions, twice, and scored on a recording of the call path. Everything
+   else says "coming soon" and nothing more - what it scored, and why it did not
+   pass, is engineering detail that belongs in bench/, not on a public page. */
 export const LANGUAGE_ROWS = [
-  ['French ⇄ English', 'Verified', 'ok',
-   'Both directions, twice. 18 and 20 of 20 sentences recoverable from a recording of the call path.',
-   '18 / 20 · 20 / 20', '5.3–7.0 s', 'Yes'],
-  ['English → Spanish', 'Partial', '',
-   'Outgoing only, and the second run fell below the bar. Spanish → English is refused: that model returns the same loop for every input.',
-   '18 / 20 · 15 / 20', '4.3 s', 'Yes'],
-  ['Arabic ⇄ English', 'Partial', '',
-   'Both directions run and neither met the bar. Numbers came back wrong in particular — a phone number became a sum of millions.',
-   '13 / 20 · 13 / 20', '8.0–8.2 s', 'Yes'],
-  ['English → Hindi', 'Partial', '',
-   'Outgoing only, and it could not be scored reliably: the same measurement gave 11 of 21 and 0 of 20 on two identical runs. Hindi → English is refused — the transcriber returns Hindi in Perso-Arabic script, which the Devanagari model cannot read, so the English came out as nonsense.',
-   'not scorable', '9.2–9.5 s', 'Yes'],
-  ['Urdu ⇄ English', 'Not yet', '',
-   'No Urdu voice exists, so nothing can be spoken to the far end at all. The translation is wrong in both directions as well: “pushed to AWS” came back as “pushed into a clay pot”.',
-   '—', '—', 'No'],
+  ['French ⇄ English', 'Verified · two-way', 'ok'],
+  ['Spanish ⇄ English', 'Verified · two-way', 'ok'],
+  ['German ⇄ English', 'Verified · two-way', 'ok'],
+  ['Portuguese ⇄ English', 'Verified · two-way', 'ok'],
+  ['Arabic ⇄ English', 'Coming soon', ''],
+  ['Hindi ⇄ English', 'Coming soon', ''],
+  ['Urdu ⇄ English', 'Coming soon', ''],
+  ['Chinese ⇄ English', 'Coming soon', ''],
 ];
 
 export const LANGUAGE_CAVEAT =
-  'Machine accuracy is not a native-speaker check. These are transcribers scoring transcribers. No native speaker of Spanish, Hindi, Arabic or Urdu has reviewed any of this output, and the test sentences in those languages were written by a machine too.';
+  'Machine accuracy is not a native-speaker check. The testing behind this is transcribers scoring transcribers: no native speaker has reviewed the output for any language here, and the non-English test sentences were written by a machine too.';
 
 export const REQUIREMENTS = 'Windows 10 and 11. Roughly 1.4 GB once the models are downloaded. macOS is not available yet.';
 
@@ -97,7 +93,7 @@ export function knowledgeText() {
     return `- ${p.name}: ${p.price}, about ${p.minutes} conversation minutes a month. ${p.includes}`;
   };
   return [
-    'PRODUCT: AI Interpreter — real-time interpreting for online calls, by Thelaywala (Karachi).',
+    'PRODUCT: AI Interpreter — real-time interpreting for online calls.',
     'It gives you live captions of what the other person says, and speaks what you say into a virtual microphone in their language.',
     '',
     'HOW IT WORKS',
@@ -114,8 +110,19 @@ export function knowledgeText() {
     PRIVACY.offline,
     '',
     'LANGUAGES (measured status — do not describe any pair as working beyond this)',
-    ...LANGUAGE_ROWS.map(([pair, status, , note, cable, lat, voice]) =>
-      `- ${pair}: ${status}. Sentences recovered from a recording of the call: ${cable}. Latency ${lat}. Voice available: ${voice}. ${note}`),
+    ...LANGUAGE_ROWS.map(([pair, status]) => `- ${pair}: ${status}`),
+    '',
+    'Answer language questions from that list and nothing else. Four pairs are',
+    'verified and work in both directions today: French, Spanish, German and',
+    'Portuguese, each with English.',
+    'Arabic, Hindi, Urdu and Chinese are not available yet - say',
+    '"coming soon" and do not promise a date, because none has been set.',
+    'If asked why one is not ready, the honest answer is that it has not passed',
+    'the end-to-end check yet, or there is no voice we can ship for it. Do not',
+    'quote scores, model names or licences: those are internal.',
+    'Urdu specifically: if it arrives it will be captions only at first, because',
+    'there is no Urdu voice available to speak it. It is not available now, and',
+    'that is a plan rather than a promise.',
     LANGUAGE_CAVEAT,
     '',
     'PRICING (provisional — the PRD sets these and real cost per conversation minute must be calculated before launch)',

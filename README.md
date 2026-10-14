@@ -7,7 +7,7 @@ theirs — as a layer over Zoom, Meet, Teams and Discord rather than a
 replacement for them.
 
 Built to `Universal_AI_Interpreter_PRD_SRS_v1.pdf`. This is a new, separate
-codebase; the Thelaywala SalesCoach project is a read-only reference only.
+codebase; an earlier in-house project is a read-only reference only.
 
 ## Stack
 
@@ -38,7 +38,7 @@ official platform API integrations, CRM/summary features, fine-tuning, mobile.
 ```
 docs/
   machine-profile.md            hardware profile + local model sizing
-  salescoach-reuse-report.md    what carries over from SalesCoach, what does not
+  prior-project-reuse-report.md what carries over from the earlier project, what does not
   adr/                          architecture decision records (PRD s37)
   DEFERRED.md                   what is postponed, why, and what would unpark it
 bench/
