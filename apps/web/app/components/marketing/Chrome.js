@@ -185,7 +185,6 @@ export function Footer() {
               AI Interpreter
             </Link>
             <p>Real-time interpreting for online calls, processed on your own machine.</p>
-            <p className="by">Built by Thelaywala · Karachi</p>
           </div>
           <div className="col">
             <h4>Product</h4>
@@ -195,8 +194,7 @@ export function Footer() {
             <Link href="/download">Download</Link>
           </div>
           <div className="col">
-            <h4>Company</h4>
-            <a href="https://thelaywala.com" target="_blank" rel="noreferrer">Thelaywala</a>
+            <h4>About</h4>
             <Link href="/privacy">Privacy</Link>
             <Link href="/faq">FAQ</Link>
           </div>
@@ -207,7 +205,7 @@ export function Footer() {
           </div>
         </div>
         <div className="bar">
-          <span>© {new Date().getFullYear()} Thelaywala</span>
+          <span>© {new Date().getFullYear()} AI Interpreter</span>
           <span className="spacer" />
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>

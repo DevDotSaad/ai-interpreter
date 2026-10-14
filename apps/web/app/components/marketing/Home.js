@@ -370,7 +370,6 @@ export default function Home() {
             Speech, translation and voice all run on this machine. Your call
             audio never leaves it.
           </p>
-          <p className="mkTrust">Built by Thelaywala · Karachi · PSEB certified</p>
           </div>
           <div className="mkHeroStage">
             <div className="mkStageInner" ref={stageRef}>

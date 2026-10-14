@@ -7,7 +7,7 @@ import { reduced } from './Chrome';
  * ECHO - this product's character. Reusable: the marketing home, the app's
  * empty state, and the shape a favicon can be cut from.
  *
- * Deliberately NOT a chrome robot, and deliberately not Thelaywala's mascot -
+ * Deliberately NOT a chrome robot, and not a mascot -
  * this is a different brand. It is a soft navy capsule with a cyan visor and a
  * headset that is part of the silhouette rather than an accessory sitting on
  * top of it. No arms, no body: it floats, because it is a voice, not a machine

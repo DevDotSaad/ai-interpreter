@@ -8,7 +8,7 @@ Resampling note: the cable endpoint has its own native sample rate (usually
 44100 or 48000). WAV files from SAPI are typically 16000/22050. sounddevice
 will NOT resample for us, so we do a cheap linear resample here. Phase 2 should
 use a proper polyphase resample (scipy.signal.resample_poly, the same call the
-SalesCoach listener already uses on the capture side) - linear is fine for a
+the earlier listener already used on the capture side) - linear is fine for a
 routing smoke test but will audibly alias on real speech.
 
 Usage:

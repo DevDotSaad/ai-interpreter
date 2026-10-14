@@ -52,7 +52,7 @@ function createWindow() {
       contextIsolation: true, nodeIntegration: false,
     },
   });
-  // Carried over from SalesCoach - each of these earns its place for an
+  // Carried over from an earlier project - each of these earns its place for an
   // overlay that sits on top of a call:
   win.setContentProtection(true);                       // hidden from screen shares
   win.setAlwaysOnTop(true, 'screen-saver');             // stays above full-screen calls

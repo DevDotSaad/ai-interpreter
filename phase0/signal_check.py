@@ -26,7 +26,7 @@ def to_mono(x: np.ndarray) -> np.ndarray:
 
 
 def resample_to(x: np.ndarray, src: int, dst: int) -> np.ndarray:
-    """Polyphase resample (same approach as the SalesCoach capture path)."""
+    """Polyphase resample (same approach as the earlier capture path)."""
     if src == dst:
         return x.astype(np.float32)
     from math import gcd

@@ -93,7 +93,7 @@ export function knowledgeText() {
     return `- ${p.name}: ${p.price}, about ${p.minutes} conversation minutes a month. ${p.includes}`;
   };
   return [
-    'PRODUCT: AI Interpreter — real-time interpreting for online calls, by Thelaywala (Karachi).',
+    'PRODUCT: AI Interpreter — real-time interpreting for online calls.',
     'It gives you live captions of what the other person says, and speaks what you say into a virtual microphone in their language.',
     '',
     'HOW IT WORKS',

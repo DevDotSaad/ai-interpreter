@@ -6,8 +6,8 @@
 
 ## Context
 
-The brief was to reuse SalesCoach's `ai_usage` pattern. There isn't one. The
-survey in [salescoach-reuse-report.md](../salescoach-reuse-report.md) found the
+The brief was to reuse the earlier project's `ai_usage` pattern. There isn't one. The
+survey in [prior-project-reuse-report.md](../prior-project-reuse-report.md) found the
 entire usage schema to be:
 
 ```sql
@@ -18,7 +18,7 @@ Start and stop timestamps keyed on `os.userInfo().username` — no provider, no
 cost, no mode, no per-direction split — and **no authentication at all**: the
 desktop client held a Supabase **service-role** key, which can read and write
 every row in the database regardless of policy. So Phase 3 is build-new, and
-the one thing to carry over from SalesCoach is the knowledge of what not to
+the one thing to carry over from the earlier project is the knowledge of what not to
 repeat.
 
 ## Decisions

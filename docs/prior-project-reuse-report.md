@@ -1,14 +1,14 @@
-# What is reusable from Thelaywala SalesCoach
+# What is reusable from the earlier in-house project
 
 Survey done before writing pipeline code, per the build brief. Nothing in the
-SalesCoach tree was modified — this was read-only.
+the earlier project tree was modified — this was read-only.
 
 ## What was actually surveyed
 
 | Path | What it is |
 |---|---|
-| `Desktop/SalesCoach-Install/test_both.py` | The Python STT sidecar (the important one) |
-| `Desktop/SalesCoach-Install/overlay/` | Electron overlay, installer-shipped version |
+| `Desktop/EarlierProject-Install/test_both.py` | The Python STT sidecar (the important one) |
+| `Desktop/EarlierProject-Install/overlay/` | Electron overlay, installer-shipped version |
 | `C:\coach-overlay\` | Electron overlay, **newer** installed version (main.js 4.7 KB vs 2.6 KB) |
 | `C:\coach-stt\listener.spec` | PyInstaller packaging spec for the sidecar |
 | `Desktop/ai-sales-coach/ai-sales-coach/` | Next.js + Supabase web app |
@@ -130,7 +130,7 @@ base read from environment/build config.
 ### 1. There is no `ai_usage` table, and no cost metering
 
 This is the biggest gap between what the brief assumed and what exists. The
-entire usage schema in SalesCoach is:
+entire usage schema in the earlier project is:
 
 ```sql
 create table if not exists usage_sessions (
@@ -154,7 +154,7 @@ usage_records: user_id, session_id, provider, processing_mode,
                billable_seconds, estimated_cost
 ```
 
-is a from-scratch build, not an adaptation. It also needs something SalesCoach
+is a from-scratch build, not an adaptation. It also needs something the earlier project
 never had: idempotent commits, because PRD s30 requires that usage cannot be
 double-counted after a reconnect or retry.
 
@@ -182,7 +182,7 @@ s6.2 ("No CRM, sales coaching..."), none of this comes across.
 No translation of any kind, no TTS, no virtual microphone or audio output
 routing, no provider abstraction, no model router, no fallback / retry /
 circuit breaker, no processing-mode selection, no latency instrumentation.
-SalesCoach is a one-way listener; this product is a two-way pipeline. That
+the earlier project is a one-way listener; this product is a two-way pipeline. That
 difference is most of the work.
 
 ### 5. The web app is a fresh scaffold

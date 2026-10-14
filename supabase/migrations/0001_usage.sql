@@ -51,7 +51,7 @@ create index if not exists usage_records_user_started_idx
 alter table public.usage_records enable row level security;
 
 -- A desktop client holds only the anon key plus the signed-in user's token, so
--- every rule below has to hold against a caller who can see that key. SalesCoach
+-- every rule below has to hold against a caller who can see that key. The earlier project
 -- shipped a service-role key in the client and had no policies at all; this is
 -- the specific thing not to repeat.
 drop policy if exists "own rows: select" on public.usage_records;

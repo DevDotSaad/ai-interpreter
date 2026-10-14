@@ -120,7 +120,7 @@ loopback device it will listen to.
 ## Output
 
 One JSON object per line on stdout; logs go to stderr so the stream stays
-parseable. This replaces SalesCoach's 800 ms HTTP poll — that could not express
+parseable. This replaces the earlier project's 800 ms HTTP poll — that could not express
 partial-versus-final and added up to 800 ms of pure lag to a 1–3 s budget.
 
 ```json
