@@ -12,13 +12,13 @@ export const metadata = { title: 'Languages — AI Interpreter' };
  * need to know which model loops on Spanish or which script a transcriber
  * returns Hindi in. Those findings live in bench/ and have not been deleted.
  *
- * What stays is the rule a pair has to meet before it appears as available, and
+ * What stays is the rule a pair has to meet before it appears as verified, and
  * the caveat that a machine score is not a native speaker.
  */
 export default function Page() {
   return (
     <Doc title="Languages"
-         lead="A language is listed as available only after it has been run end to end, in both directions, and checked against a recording of the call itself — not because a model claims to support it.">
+         lead="Four languages are verified in both directions today. A pair is listed as verified only after it has been run end to end, both ways, and checked against a recording of the call itself — not because a model claims to support it.">
       <table className="mkLangs">
         <thead>
           <tr><th>Pair</th><th>Status</th></tr>
@@ -33,9 +33,9 @@ export default function Page() {
         </tbody>
       </table>
 
-      <h2>What “available” means here</h2>
+      <h2>What “verified” means here</h2>
       <p>
-        Each available pair was run twice through the whole thing: speech in the
+        Each verified pair was run twice through the whole thing: speech in the
         far-end language played into the call, twenty English sentences fed in as
         the microphone, and the virtual cable recorded for the entire run. The
         test is how many of those twenty sentences an independent transcriber

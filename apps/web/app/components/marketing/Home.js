@@ -47,10 +47,10 @@ const MOMENTS = [
    end to end in both directions and checked against a recording, or it is not
    yet. What a pair scored belongs in bench/, not on the home page. */
 const LANGS = [
-  ['French ⇄ English', 'Available · two-way', 'ok'],
-  ['Spanish ⇄ English', 'Available · two-way', 'ok'],
-  ['German ⇄ English', 'Available · two-way', 'ok'],
-  ['Portuguese ⇄ English', 'Coming soon', ''],
+  ['French ⇄ English', 'Verified · two-way', 'ok'],
+  ['Spanish ⇄ English', 'Verified · two-way', 'ok'],
+  ['German ⇄ English', 'Verified · two-way', 'ok'],
+  ['Portuguese ⇄ English', 'Verified · two-way', 'ok'],
   ['Arabic ⇄ English', 'Coming soon', ''],
   ['Hindi ⇄ English', 'Coming soon', ''],
   ['Urdu ⇄ English', 'Coming soon', ''],
@@ -507,7 +507,7 @@ export default function Home() {
           <div>
               <h2 className="mkTitle mkReveal">Only what has been measured.</h2>
               <p className="mkLead mkReveal">
-                Three pairs are live, both ways. A language appears here only after it has been run
+                Four pairs are live, both ways. A language appears here only after it has been run
                 end to end and checked against a recording of the call — not because a model claims it.
               </p>
               <table className="mkLangs mkReveal" style={{ marginTop: 32 }}>

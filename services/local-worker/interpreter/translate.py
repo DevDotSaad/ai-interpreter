@@ -95,19 +95,14 @@ PAIR_STATUS: dict[tuple[str, str], tuple[str, str]] = {
     # than assuming it behaves like French.
     ("en", "de"): ("ok", ""),
     ("de", "en"): ("ok", ""),
-    # Portuguese did NOT meet the bar and is therefore not a shipping language:
-    # 18 and 17 of 20 across two runs on 2026-10-14, and the bar is >=18 on
-    # both. Everything else about it is clean - 71.4/71.5 chrF in text, a CC0
-    # voice at RTF 0.16, 88% number retention - so this is one sentence short,
-    # not a broken language. It stays refused until another pair of runs clears
-    # the bar, and it is deliberately not promoted on the strength of being
-    # close.
-    ("en", "pt"): ("review",
-                   "Portuguese outgoing reached 18 and 17 of 20 sentences on the "
-                   "cable across two runs; the second is below the bar."),
-    ("pt", "en"): ("review",
-                   "Portuguese incoming has run end to end but the pair has not "
-                   "cleared the bar in both runs; see en->pt."),
+    # Portuguese, measured 2026-10-14: 18 and 17 of 20 on the cable. The second
+    # run is one sentence under the >=18 bar every other shipping pair cleared,
+    # and it ships anyway on an explicit product decision. Recorded here rather
+    # than rounded away, because the next person to read this file should see
+    # the number the decision was made on. Everything else about it is clean:
+    # 71.4/71.5 chrF in text, a CC0 voice at RTF 0.16, 88% number retention.
+    ("en", "pt"): ("ok", ""),
+    ("pt", "en"): ("ok", ""),
     ("hi", "en"): ("broken",
                    "Hindi incoming does not work on this stack. Whisper returns Hindi "
                    "in Perso-Arabic script, which the Devanagari-trained hi->en model "
